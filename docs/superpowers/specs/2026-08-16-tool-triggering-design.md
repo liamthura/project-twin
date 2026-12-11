@@ -1,7 +1,8 @@
 # Getting the tools called without being asked — design
 
 Date: 2026-08-16
-Status: designed, not implemented
+Status: implemented 2026-08-16 (b172fc2). Reviewed 2026-12-11, see
+2026-12-11-tool-triggering-review.md
 
 ## Why
 
