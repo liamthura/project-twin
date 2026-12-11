@@ -137,7 +137,7 @@ would have to cover lists of strings.
 
 This belongs in this review because the trigger sends agents to write a
 preference that the reads then lose. It should be fixed before the persona
-digest ships (MYGIST-1), which places that field in a file.
+export ships (MYGIST-1), which places that field in a file.
 
 ## Finding 6: what Scout's findings change
 
@@ -199,3 +199,23 @@ Either:
 
 Recommendation: re-scope it. All three steps are small, and the history stays
 in one place.
+
+## Amendment, 2026-12-11: the export is not an instruction file
+
+Later the same day, Liam decided that a repository's instruction files are
+the wrong home for persona content, and that MyGist stays MCP-first. The
+persona digest for `AGENTS.md` is superseded by a personal Markdown export:
+`2026-12-11-persona-export-design.md`.
+
+- **Finding 6, second bullet, and all of Finding 7** described a file that
+  MyGist would place in a repository's instruction file. MyGist will not do
+  that, so neither describes anything planned.
+- **What still holds.** An agent that reads the export needs no `get_context`
+  call for what the file already says, and the export says so in its last
+  paragraph. A user may still put the file wherever they like, including an
+  instruction file. That is their choice, and MyGist does not design for it.
+- **Steps 5 and 6 of the order of work become:**
+  5. The read trigger is in the last paragraph of the export. This is
+     delivered by MYGIST-1.
+  6. Two weeks after the export is in use, read `/api/watchtower` again and
+     compare it with the baseline. The rest of that step is unchanged.

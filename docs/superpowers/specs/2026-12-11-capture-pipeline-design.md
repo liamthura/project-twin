@@ -220,7 +220,7 @@ Any observer, for any client, must meet all of these.
 4. A quote is always words the user wrote. It is the shortest span that
    supports the proposal, and at most 500 characters.
 5. It drops a quote that looks like a password or a key, using the same
-   patterns as the persona digest (`backend/secret_patterns.py`).
+   patterns as the persona export (`backend/secret_patterns.py`).
 6. It sends at most five proposals in one call, and only with confidence of
    0.7 or more. The floor for an interactive agent is 0.5. An unattended
    source is held to a higher one, because nobody is there to notice a bad
@@ -365,8 +365,9 @@ the calls. If two weeks of it raise `propose_update` calls enough, the
 observer may not be worth building yet. If they do not, that is the evidence
 for building it.
 
-This sentence is not part of the persona digest. A digest is committed to a
-repository, where it would tell every agent that reads it to propose things.
+This sentence is not part of the persona export. The export describes the person. An
+instruction to propose things would change how every agent that reads it
+behaves, and the user has not asked for that.
 
 ### 9. Docs
 
@@ -485,7 +486,7 @@ connected by a token that may propose but not write:
 ## Order of work
 
 1. **Baseline.** Record `propose_update` calls per client from
-   `/api/watchtower`. This is the same baseline as the persona digest's.
+   `/api/watchtower`. This is the same baseline as the persona export's.
 2. **The standing instruction.** Add the sentence in section 8 to
    `capture.mdx`. No code. The two weeks of measurement start here.
 3. **Migration and store (MYGIST-3).** `origin`, the evidence table, the

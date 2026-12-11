@@ -1,8 +1,15 @@
 # Persona digest for AGENTS.md — design
 
 Date: 2026-12-11
-Status: designed, not implemented
+Status: superseded on 2026-12-11, before it was built. The export is now a
+personal Markdown file named after the user. See
+`2026-12-11-persona-export-design.md`, which carries forward what still
+applies from this document.
 Issue: MYGIST-1 (Phase 0: auto-trigger)
+
+**Why it was superseded.** On 2026-12-11 Liam confirmed that a repository's
+instruction files are the wrong home for persona content, and that MyGist
+stays MCP-first. Nothing below was implemented.
 
 ## Why
 
