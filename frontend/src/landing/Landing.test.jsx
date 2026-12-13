@@ -370,6 +370,12 @@ describe("Landing: interactive Hero and Export demos", () => {
 
     await user.click(screen.getByRole("button", { name: "Decisions only" }));
     expect(screen.getByText(/Agreed: June ran too long\./i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Code review" }));
+    expect(
+      screen.getByText(/Why is our nightly Postgres audit query timing out\?/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/CREATE INDEX CONCURRENTLY/i)).toBeInTheDocument();
   });
 
   it("personalises NAME.md filename live and demonstrates the credential guard", async () => {

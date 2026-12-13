@@ -7,22 +7,44 @@
  */
 import { useId, useState } from "react";
 import {
+  ArrowUp,
   Check,
   ChevronDown,
   Copy,
+  FolderKanban,
+  Inbox,
   Pencil,
   Plus,
   RotateCcw,
   Search,
-  Sparkles,
+  Settings,
+  Target,
+  User,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Mark } from "./Brand";
 
 /* -------------------------------------------------------------------------- */
-/* Hero interactive presets                                                   */
+/* Hero interactive presets & scenarios                                       */
 /* -------------------------------------------------------------------------- */
+
+export const HERO_SCENARIOS = [
+  {
+    id: "newsletter",
+    label: "Newsletter reply",
+    prompt: "Draft a reply to the Northgate newsletter feedback.",
+    contextUsed: "Preferences & Projects",
+    activeTags: ["Northgate newsletter", "British English"],
+  },
+  {
+    id: "code-review",
+    label: "Code review",
+    prompt: "Why is our nightly Postgres audit query timing out?",
+    contextUsed: "Preferences & Code style",
+    activeTags: ["Python", "Postgres", "SQL"],
+  },
+];
 
 export const HERO_PRESETS = [
   {
@@ -31,12 +53,17 @@ export const HERO_PRESETS = [
     tone: "Short. No exclamation marks.",
     detail: "The answer first, then why.",
     locale: "British English",
-    paragraphs: [
-      "Thanks for reading, and for taking the time to write. You are right that the June issue ran long.",
-      "We are cutting it back this month: one lead story, two short notes, and the events list moves to the site. If it still runs over, tell me and I will trim it again.",
-    ],
-    footnote:
-      "Short, British spelling, no exclamation marks. Drawn from Maya's saved preferences.",
+    appliedRules: ["Answer first", "British spelling", "Plain punctuation"],
+    replies: {
+      newsletter: [
+        "Thanks for reading, and for taking the time to write. You are right that the June issue ran long.",
+        "We are cutting it back this month: one lead story, two short notes, and the events list moves to the site. If it still runs over, tell me and I will trim it again.",
+      ],
+      "code-review": [
+        "Add a composite index on (account_id, updated_at desc): the nightly query is scanning the whole table before sorting.",
+        "Run EXPLAIN ANALYZE on Postgres first to confirm the seq scan, then add the index concurrently in your next migration so writes stay unblocked.",
+      ],
+    },
   },
   {
     id: "warm",
@@ -44,12 +71,17 @@ export const HERO_PRESETS = [
     tone: "Warm, unhurried, plain British English.",
     detail: "Context first, then the plan.",
     locale: "British English",
-    paragraphs: [
-      "Thank you for taking the trouble to send such a clear note. Several readers told us the June issue felt denser than usual once the events calendar doubled in size.",
-      "For July we are moving the full events calendar onto the website and keeping the email to one lead piece and two brief notes, so it reads comfortably in five minutes.",
-    ],
-    footnote:
-      "Warm tone and context-first structure applied automatically from the same saved record.",
+    appliedRules: ["Warm tone", "Context first", "British spelling"],
+    replies: {
+      newsletter: [
+        "Thank you for taking the trouble to send such a clear note. Several readers told us the June issue felt denser than usual once the events calendar doubled in size.",
+        "For July we are moving the full events calendar onto the website and keeping the email to one lead piece and two brief notes, so it reads comfortably in five minutes.",
+      ],
+      "code-review": [
+        "As the table has grown, Postgres is falling back to a full sequential scan and sorting rows in memory before applying the nightly filter.",
+        "The safest fix is adding a composite index on (account_id, updated_at desc) concurrently. Once that lands, the audit job should settle back under a second without locking active traffic.",
+      ],
+    },
   },
   {
     id: "terse",
@@ -57,12 +89,17 @@ export const HERO_PRESETS = [
     tone: "Terse. Two sentences maximum, no filler.",
     detail: "Decisions and dates only.",
     locale: "British English",
-    paragraphs: [
-      "Agreed: June ran too long.",
-      "From the 4 July issue we are capping the email at one lead story and two short notes, with events hosted on the site.",
-    ],
-    footnote:
-      "Two-sentence ceiling applied automatically without repeating rules in the prompt.",
+    appliedRules: ["Two-sentence cap", "Decisions only", "No filler"],
+    replies: {
+      newsletter: [
+        "Agreed: June ran too long.",
+        "From the 4 July issue we are capping the email at one lead story and two short notes, with events hosted on the site.",
+      ],
+      "code-review": [
+        "Missing composite index on (account_id, updated_at desc) is causing a full table scan.",
+        "Add CREATE INDEX CONCURRENTLY in the next migration and re-run EXPLAIN ANALYZE.",
+      ],
+    },
   },
 ];
 
@@ -1116,7 +1153,18 @@ export function Terminal() {
 /* Hero left & right live frames                                              */
 /* -------------------------------------------------------------------------- */
 
-export function PreferencesMock({ preset = HERO_PRESETS[0] }) {
+const MINI_RAIL_ICONS = [
+  { id: "review", Icon: Inbox, active: false },
+  { id: "profile", Icon: User, active: false },
+  { id: "preferences", Icon: Settings, active: true },
+  { id: "projects", Icon: FolderKanban, active: false },
+  { id: "goals", Icon: Target, active: false },
+];
+
+export function PreferencesMock({
+  preset = HERO_PRESETS[0],
+  scenario = HERO_SCENARIOS[0],
+}) {
   const fields = [
     ["Tone", preset.tone, true],
     ["Detail level", preset.detail, true],
@@ -1124,47 +1172,78 @@ export function PreferencesMock({ preset = HERO_PRESETS[0] }) {
   ];
 
   return (
-    <div className="flex h-full flex-col bg-card text-left">
-      {/* Minimal clean window bar */}
-      <div className="flex items-center justify-between border-b border-border bg-secondary/50 px-5 py-3">
-        <div className="flex items-center gap-2">
-          <Mark className="h-4 w-4 text-primary" />
-          <span className="font-display text-sm font-semibold leading-normal tracking-tight text-foreground">
-            MyGist
-          </span>
+    <div className="flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-[0_24px_60px_-24px_hsl(24_10%_10%/0.26)]">
+      {/* Realistic browser/app title bar */}
+      <div className="flex items-center justify-between gap-3 border-b border-border bg-secondary/50 px-4 py-2.5">
+        <div className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-muted-foreground/30" />
+          <span className="h-2.5 w-2.5 rounded-full bg-muted-foreground/30" />
+          <span className="h-2.5 w-2.5 rounded-full bg-muted-foreground/30" />
         </div>
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium leading-normal text-muted-foreground">
+
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-background px-3 py-1 font-mono text-[11px] leading-normal text-muted-foreground">
+          <Mark className="h-3 w-3 text-primary" />
+          <span>mygist.app / preferences</span>
+        </span>
+
+        <span className="inline-flex items-center gap-1 text-xs font-medium leading-normal text-muted-foreground">
           <Check className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          <span>Saved</span>
+          <span className="hidden sm:inline">Saved</span>
         </span>
       </div>
 
-      {/* Persona header + preferences */}
-      <div className="flex flex-1 flex-col p-5 sm:p-6">
+      {/* App body: compact mini icon strip + editor fields */}
+      <div className="flex flex-1 flex-col p-5">
         <div className="flex items-center justify-between gap-3 pb-4">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold leading-normal text-foreground">
-              Maya Ellis
-            </p>
-            <p className="text-xs leading-normal text-muted-foreground">
-              Preferences · Communication
-            </p>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-1">
+              {MINI_RAIL_ICONS.map(({ id, Icon, active }) => (
+                <span
+                  key={id}
+                  className={cn(
+                    "flex h-6 w-6 items-center justify-center rounded-md",
+                    active
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-secondary/60 text-muted-foreground",
+                  )}
+                >
+                  <Icon className="h-3 w-3" aria-hidden="true" />
+                </span>
+              ))}
+            </div>
           </div>
           <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium leading-normal text-foreground">
             Always on
           </span>
         </div>
 
-        <dl className="divide-y divide-border border-t border-border">
+        <div className="pb-4">
+          <p className="text-sm font-semibold leading-normal text-foreground">
+            Preferences
+          </p>
+          <p className="text-xs leading-normal text-muted-foreground">
+            Maya Ellis · Communication
+          </p>
+        </div>
+
+        <dl className="space-y-3 border-t border-border pt-4">
           {fields.map(([label, value, dynamic]) => (
-            <div key={label} className="py-3 last:pb-0">
-              <dt className="text-xs leading-normal text-muted-foreground">
-                {label}
+            <div key={label}>
+              <dt className="flex items-center justify-between text-xs leading-normal text-muted-foreground">
+                <span>{label}</span>
+                {dynamic && label === "Tone" ? (
+                  <span className="font-medium text-link">Live</span>
+                ) : null}
               </dt>
               <dd
                 key={dynamic ? `${label}-${preset.id}` : label}
                 data-motion="fade"
-                className="mt-1 text-sm font-medium leading-normal text-foreground"
+                className={cn(
+                  "mt-1 rounded-lg px-3 py-2 text-[13px] font-medium leading-normal text-foreground",
+                  dynamic
+                    ? "bg-accent/70 dark:bg-secondary"
+                    : "bg-secondary/60",
+                )}
               >
                 {value}
               </dd>
@@ -1172,64 +1251,111 @@ export function PreferencesMock({ preset = HERO_PRESETS[0] }) {
           ))}
         </dl>
 
-        <p className="mt-auto border-t border-border pt-4 text-xs leading-normal text-muted-foreground">
-          Updated once in MyGist, ready in every connected assistant.
-        </p>
+        <div className="mt-auto border-t border-border pt-4">
+          <p className="text-[11px] font-medium leading-normal text-muted-foreground">
+            Active context shared with assistant
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {scenario.activeTags.map((tag) => (
+              <span
+                key={tag}
+                className="rounded-md bg-secondary px-2.5 py-1 text-xs font-medium leading-normal text-foreground"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
 }
 
 /**
- * The hero pair, right: a spacious, unbranded assistant reading Maya's saved
- * preferences. Deliberately plain: no chat client chrome or brand names.
+ * The hero pair, right: a realistic, unbranded AI chat window reading Maya's
+ * saved context. Deliberately carries zero third-party client names or chrome.
  */
-export function AssistantMock({ preset = HERO_PRESETS[0] }) {
+export function AssistantMock({
+  preset = HERO_PRESETS[0],
+  scenario = HERO_SCENARIOS[0],
+}) {
+  const paragraphs =
+    preset.replies[scenario.id] ?? preset.replies.newsletter;
+
   return (
-    <div className="flex h-full flex-col bg-card text-left">
-      <div className="flex items-center justify-between border-b border-border bg-secondary/50 px-5 py-3">
+    <div className="flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-xl">
+      {/* Chat header */}
+      <div className="flex items-center justify-between border-b border-border bg-secondary/50 px-5 py-2.5">
         <span className="text-xs font-medium leading-normal text-muted-foreground">
-          New conversation
+          New chat
         </span>
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium leading-normal text-link">
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Connected to MyGist</span>
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium leading-normal text-foreground">
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 rounded-full bg-verdigris"
+          />
+          <span>MyGist connected</span>
         </span>
       </div>
 
-      <div className="flex flex-1 flex-col gap-4 p-5 sm:p-6">
-        <div className="border-b border-border pb-4">
-          <p className="text-xs font-medium leading-normal text-muted-foreground">
-            You
-          </p>
-          <p className="mt-1 text-sm font-medium leading-relaxed text-foreground">
-            Draft a reply to the Northgate newsletter feedback.
-          </p>
+      {/* Realistic conversation thread */}
+      <div className="flex flex-1 flex-col gap-4 p-5">
+        {/* User message bubble */}
+        <div className="flex justify-end">
+          <div className="max-w-[88%] rounded-2xl rounded-br-sm bg-secondary px-4 py-2.5 text-sm leading-relaxed text-foreground">
+            {scenario.prompt}
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 text-xs leading-normal text-muted-foreground">
-          <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-          <span>
-            Read Maya&rsquo;s Preferences ·{" "}
-            <span className="font-medium text-foreground">
-              Tone &amp; Locale
+        {/* Assistant response with context read pill */}
+        <div className="space-y-3">
+          <div className="inline-flex flex-wrap items-center gap-2 rounded-lg bg-secondary/60 px-3 py-1.5 text-xs leading-normal text-muted-foreground">
+            <Check
+              className="h-3.5 w-3.5 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <span>
+              Used Maya&rsquo;s{" "}
+              <span className="font-medium text-foreground">
+                {scenario.contextUsed}
+              </span>
             </span>
+          </div>
+
+          <div
+            key={`${preset.id}-${scenario.id}`}
+            data-motion="fade"
+            className="space-y-2.5 text-sm leading-[1.68] text-foreground"
+          >
+            {paragraphs.map((paragraph, idx) => (
+              <p key={idx}>{paragraph}</p>
+            ))}
+          </div>
+
+          {/* Applied rules summary pills */}
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            {preset.appliedRules.map((rule) => (
+              <span
+                key={rule}
+                className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-medium leading-normal text-muted-foreground"
+              >
+                <Check
+                  className="h-3 w-3 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+                <span>{rule}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Quiet composer bar at the foot of the chat pane */}
+        <div className="mt-auto flex items-center justify-between border-t border-border pt-3 text-xs leading-normal text-muted-foreground">
+          <span>Ask a follow-up…</span>
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+            <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
         </div>
-
-        <div
-          key={preset.id}
-          data-motion="fade"
-          className="space-y-3 text-sm leading-[1.65] text-foreground"
-        >
-          {preset.paragraphs.map((paragraph, idx) => (
-            <p key={idx}>{paragraph}</p>
-          ))}
-        </div>
-
-        <p className="mt-auto border-t border-border pt-4 text-xs leading-normal text-muted-foreground">
-          {preset.footnote}
-        </p>
       </div>
     </div>
   );

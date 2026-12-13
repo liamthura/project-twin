@@ -5,25 +5,34 @@ import { isMonochrome } from "@/lib/clients.js";
 import { cn } from "@/lib/utils";
 
 import { HERO, CLIENTS } from "./content";
-import { AssistantMock, HERO_PRESETS, PreferencesMock } from "./mini";
+import {
+  AssistantMock,
+  HERO_PRESETS,
+  HERO_SCENARIOS,
+  PreferencesMock,
+} from "./mini";
 import { Column } from "./primitives";
 import { WaitlistForm } from "./WaitlistForm";
+import { Mark } from "./Brand";
 
 /**
  * The hero.
  *
  * Left-aligned editorial opening on solid paper ground (guaranteeing crisp
- * WCAG AA contrast on every line of copy), followed by a full-bleed edge-to-
- * edge atmospheric stage carrying the interactive MyGist <-> Assistant demo.
- *
- * The background artwork spans the entire viewport width and fades smoothly to
- * paper top and bottom so it feels immersive and never clips abruptly.
+ * WCAG AA contrast on every line of copy), followed by an interactive control
+ * strip and a full-bleed atmospheric stage carrying the realistic MyGist <->
+ * AI Assistant live workbench.
  */
 export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
   const authPrompt = signedIn ? HERO.openApp : HERO.signIn;
   const [presetId, setPresetId] = useState(HERO_PRESETS[0].id);
+  const [scenarioId, setScenarioId] = useState(HERO_SCENARIOS[0].id);
+
   const activePreset =
     HERO_PRESETS.find((preset) => preset.id === presetId) ?? HERO_PRESETS[0];
+  const activeScenario =
+    HERO_SCENARIOS.find((scenario) => scenario.id === scenarioId) ??
+    HERO_SCENARIOS[0];
 
   return (
     <section
@@ -59,11 +68,11 @@ export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
           </div>
         </div>
 
-        {/* Interactive tone bar sitting cleanly on paper above the stage */}
+        {/* Interactive control bar sitting cleanly on paper above the stage */}
         <div className="mx-auto mt-12 max-w-[1040px] md:mt-16">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-muted-foreground">
+              <span className="text-xs font-medium leading-normal text-muted-foreground">
                 Try changing Maya&rsquo;s tone:
               </span>
               <div
@@ -95,17 +104,42 @@ export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
                 })}
               </div>
             </div>
-            <p
-              aria-live="polite"
-              className="text-xs leading-normal text-muted-foreground"
-            >
-              Saved in MyGist · applied automatically in your next chat
-            </p>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium leading-normal text-muted-foreground">
+                Prompt:
+              </span>
+              <div
+                role="group"
+                aria-label="Preview chat scenario"
+                className="inline-flex rounded-full bg-secondary p-0.5"
+              >
+                {HERO_SCENARIOS.map((scenario) => {
+                  const selected = scenario.id === activeScenario.id;
+                  return (
+                    <button
+                      key={scenario.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setScenarioId(scenario.id)}
+                      className={cn(
+                        "landing-press rounded-full px-3 py-1 text-xs font-medium leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        selected
+                          ? "bg-card text-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {scenario.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
       </Column>
 
-      {/* Full-bleed atmospheric stage: spans viewport edge-to-edge and melts
+      {/* Full-bleed atmospheric stage: spans viewport edge-to-edge and fades
           smoothly into paper above and below so the gradient never cuts off. */}
       <div className="relative mt-4 w-full py-10 md:py-14 lg:py-16">
         <div
@@ -114,7 +148,7 @@ export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
         />
 
         <Column className="relative z-10">
-          <ProductShot preset={activePreset} />
+          <ProductShot preset={activePreset} scenario={activeScenario} />
         </Column>
       </div>
 
@@ -126,29 +160,21 @@ export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
 }
 
 /**
- * The pair: what you save once in MyGist, and how any unbranded assistant
- * writes back using those rules.
- *
- * Spacious 5:7 split on desktop (sidebar-proportioned editor + full chat reply)
- * with no rigid aspect-ratio squeeze. Marked `aria-hidden="true"` so decorative
- * demo copy stays out of the heading outline.
+ * The realistic live pair: MyGist web app on the left, unbranded AI chat
+ * window on the right, linked by a clear directional handoff badge.
  */
-function ProductShot({ preset }) {
+function ProductShot({ preset, scenario }) {
   return (
     <div
       aria-hidden="true"
       className="landing-stage-enter mx-auto max-w-[1040px]"
     >
       <div className="grid items-stretch gap-3 lg:grid-cols-[minmax(0,5fr)_auto_minmax(0,7fr)] lg:gap-4">
-        <div className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-[0_24px_56px_-24px_hsl(24_10%_10%/0.24)]">
-          <PreferencesMock preset={preset} />
-        </div>
+        <PreferencesMock preset={preset} scenario={scenario} />
 
         <Connector />
 
-        <div className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
-          <AssistantMock preset={preset} />
-        </div>
+        <AssistantMock preset={preset} scenario={scenario} />
       </div>
     </div>
   );
@@ -157,12 +183,13 @@ function ProductShot({ preset }) {
 function Connector() {
   return (
     <div className="flex shrink-0 flex-col items-center justify-center lg:flex-row">
-      <span className="h-3 w-px bg-border lg:h-px lg:w-3" />
-      <span className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm">
-        <ArrowDown className="h-4 w-4 lg:hidden" />
-        <ArrowRight className="hidden h-4 w-4 lg:block" />
+      <span className="h-3 w-px bg-foreground/20 lg:h-px lg:w-3" />
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1.5 text-xs font-medium leading-normal text-foreground shadow-sm">
+        <Mark className="h-3.5 w-3.5 text-primary" />
+        <ArrowDown className="h-3.5 w-3.5 text-muted-foreground lg:hidden" />
+        <ArrowRight className="hidden h-3.5 w-3.5 text-muted-foreground lg:block" />
       </span>
-      <span className="h-3 w-px bg-border lg:h-px lg:w-3" />
+      <span className="h-3 w-px bg-foreground/20 lg:h-px lg:w-3" />
     </div>
   );
 }
