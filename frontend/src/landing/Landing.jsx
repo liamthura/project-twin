@@ -4,6 +4,7 @@ import { Nav } from "./Nav";
 import { Hero } from "./Hero";
 import { HowItWorks } from "./HowItWorks";
 import { ExportShowcase } from "./ExportShowcase";
+import { EditorShowcase } from "./EditorShowcase";
 import { Bento } from "./Bento";
 import { Faq } from "./Faq";
 import { Closing } from "./Closing";
@@ -54,6 +55,7 @@ export default function Landing({ onSignIn, onOpenApp, signedIn = false }) {
         />
         <HowItWorks />
         <ExportShowcase />
+        <EditorShowcase />
         <Bento />
         <Faq />
         <Closing joined={joined} onJoined={() => setJoined(true)} />

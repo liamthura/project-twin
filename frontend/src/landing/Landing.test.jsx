@@ -514,3 +514,72 @@ describe("Landing: interactive feature demos", () => {
     writeText.mockRestore();
   });
 });
+
+describe("Landing: interactive web editor showcase", () => {
+  it("edits preferences and adds/removes stack tools live", async () => {
+    const user = userEvent.setup();
+    render(<Landing />);
+
+    const editorSection = document.getElementById("editor");
+    expect(editorSection).not.toBeNull();
+    const scoped = within(editorSection);
+
+    const toneInput = scoped.getByLabelText("Tone");
+    await user.clear(toneInput);
+    await user.type(toneInput, "Concise and friendly.");
+    expect(toneInput).toHaveValue("Concise and friendly.");
+
+    const addToolInput = scoped.getByLabelText("Add a language or tool");
+    await user.type(addToolInput, "Go{Enter}");
+    expect(scoped.getByText("Go")).toBeInTheDocument();
+
+    await user.click(scoped.getByRole("button", { name: "Remove Docker" }));
+    expect(scoped.queryByText("Docker")).not.toBeInTheDocument();
+  });
+
+  it("approves a suggestion in Review and reflects it live in Projects", async () => {
+    const user = userEvent.setup();
+    render(<Landing />);
+
+    const editorSection = document.getElementById("editor");
+    const scoped = within(editorSection);
+
+    // Open Review inbox from the desktop rail
+    const rail = scoped.getByRole("navigation", { name: "App editor navigation" });
+    await user.click(within(rail).getByRole("button", { name: /Review/i }));
+    expect(scoped.getByText(/suggested by Claude/i)).toBeInTheDocument();
+
+    const approveButtons = scoped.getAllByRole("button", { name: "Approve" });
+    await user.click(approveButtons[0]);
+
+    // Jump straight to Projects via the confirmation link
+    await user.click(scoped.getByRole("button", { name: "View in Projects" }));
+    expect(
+      scoped.getByText("Maya owns this end to end from June."),
+    ).toBeInTheDocument();
+  });
+
+  it("switches to Profile and adds a new project in Projects", async () => {
+    const user = userEvent.setup();
+    render(<Landing />);
+
+    const editorSection = document.getElementById("editor");
+    const scoped = within(editorSection);
+    const rail = scoped.getByRole("navigation", { name: "App editor navigation" });
+
+    await user.click(within(rail).getByRole("button", { name: "Profile" }));
+    const nameInput = scoped.getByLabelText("Preferred name");
+    await user.clear(nameInput);
+    await user.type(nameInput, "Sam");
+    expect(scoped.getByText("Sam")).toBeInTheDocument();
+
+    await user.click(within(rail).getByRole("button", { name: "Projects" }));
+    await user.click(scoped.getByRole("button", { name: /Add project/i }));
+    await user.type(scoped.getByLabelText("Project name"), "Solterra");
+    await user.type(scoped.getByLabelText("Notes"), "Solar output tracker.");
+    await user.click(scoped.getByRole("button", { name: "Save project" }));
+
+    expect(scoped.getByText("Solterra")).toBeInTheDocument();
+    expect(scoped.getByText("Solar output tracker.")).toBeInTheDocument();
+  });
+});

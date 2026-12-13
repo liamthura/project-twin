@@ -206,6 +206,18 @@ level. It is a copy, so it can be out of date.
 };
 
 /**
+ * Interactive web editor showcase — mirrors the real app's Header, Rail,
+ * SubsectionCard hairline structure, autosave tick and Review inbox loop.
+ * Source: frontend/src/shell/Rail.jsx, Header.jsx, SubsectionCard.jsx
+ */
+export const EDITOR_SHOWCASE = {
+  headline: "Two doors, one store. Edit in the app anytime.",
+  sub: "Assistants connect over MCP first, and the web editor gives you direct control over every word. Try editing fields, adding tools, or approving a suggestion in the live app preview below.",
+  source:
+    "PRODUCT.md, frontend/src/shell/Rail.jsx, frontend/src/shell/Header.jsx, frontend/src/renderers/SubsectionCard.jsx",
+};
+
+/**
  * Capability showcase.
  * Every tile cites its real backing file in `source` while keeping visible
  * prose plain, clear and jargon-free.
@@ -364,6 +376,7 @@ export const FOOTER = {
       links: [
         { label: "How it works", href: "#how-it-works" },
         { label: "Markdown export", href: "#export" },
+        { label: "Web editor", href: "#editor" },
         { label: "What it does", href: "#what-it-does" },
         { label: "FAQ", href: "#faq" },
         { label: "Docs", href: "/docs" },
