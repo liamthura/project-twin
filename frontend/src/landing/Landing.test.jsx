@@ -351,3 +351,164 @@ describe("Landing: waitlist sync, worst-case email, and theme toggle", () => {
     expect(lightToggle).toHaveAttribute("aria-pressed", "true");
   });
 });
+
+describe("Landing: interactive Hero and Export demos", () => {
+  it("switches hero communication presets and updates both editor and assistant reply", async () => {
+    const user = userEvent.setup();
+    render(<Landing />);
+
+    await user.click(screen.getByRole("button", { name: "Warm & thorough" }));
+    expect(
+      screen.getByText(/Warm, unhurried, plain British English\./i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/moving the full events calendar onto the website/i),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Decisions only" }));
+    expect(screen.getByText(/Agreed: June ran too long\./i)).toBeInTheDocument();
+  });
+
+  it("personalises NAME.md filename live and demonstrates the credential guard", async () => {
+    const user = userEvent.setup();
+    render(<Landing />);
+
+    const nameInput = screen.getByRole("textbox", {
+      name: /Your first name for the sample export/i,
+    });
+    await user.clear(nameInput);
+    await user.type(nameInput, "alex");
+
+    expect(screen.getByText("ALEX.md")).toBeInTheDocument();
+    expect(screen.getByText(/MyGist export: ALEX\.md, standard/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Test credential guard/i }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /contains a password or a key, so MyGist will not export it/i,
+    );
+    expect(screen.getByRole("button", { name: /Copy sample/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Download/i })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: /Clear test secret/i }));
+    expect(screen.getByRole("button", { name: /Copy sample/i })).toBeEnabled();
+  });
+});
+
+describe("Landing: interactive feature demos", () => {
+  it("Scoped reads: switches scopes and toggles index/full detail", async () => {
+    const user = userEvent.setup();
+    render(<Landing />);
+
+    expect(
+      screen.getByText('get_context(scope="professional", detail="index")'),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "detail: index" }));
+    expect(
+      screen.getByText('get_context(scope="professional", detail="full")'),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "learning" }));
+    expect(screen.getByText(/Postgres pgvector HNSW/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "minimal" }));
+    expect(screen.getByText('get_context(scope="minimal")')).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "detail: full" })).toBeDisabled();
+  });
+
+  it("Lean hybrid search: filters entries and expands get_entity on click", async () => {
+    const user = userEvent.setup();
+    render(<Landing />);
+
+    await user.click(screen.getByRole("button", { name: "postgres" }));
+    const hit = screen.getByRole("button", { name: /Query audit pipeline/i });
+    await user.click(hit);
+
+    expect(screen.getByText(/get_entity\("proj_audit_05"\)/)).toBeInTheDocument();
+  });
+
+  it("Approval-gated proposals: edits, approves, rejects and replays queue", async () => {
+    const user = userEvent.setup();
+    render(<Landing />);
+
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const editInput = screen.getByRole("textbox", { name: /Edit proposed value/i });
+    await user.clear(editInput);
+    await user.type(editInput, "Maya owns Northgate from July.");
+    await user.click(screen.getByRole("button", { name: /Save & approve/i }));
+
+    // Advances to second proposal (Cursor)
+    expect(screen.getByText(/Python test style/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reject" }));
+
+    expect(
+      screen.getByText(/Review queue clear · 1 approved, 1 rejected/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Maya owns Northgate from July\./i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Replay queue/i }));
+    expect(screen.getByText(/proposed by Claude \(2 pending\)/i)).toBeInTheDocument();
+  });
+
+  it("Explicit consent: toggles OAuth scopes while keeping Read locked", async () => {
+    const user = userEvent.setup();
+    render(<Landing />);
+
+    const readSwitch = screen.getByRole("switch", { name: "Read your persona" });
+    const proposeSwitch = screen.getByRole("switch", {
+      name: "Suggest changes for your approval",
+    });
+    const writeSwitch = screen.getByRole("switch", {
+      name: "Change your persona directly",
+    });
+
+    expect(readSwitch).toBeDisabled();
+    expect(proposeSwitch).toHaveAttribute("aria-checked", "true");
+
+    await user.click(proposeSwitch);
+    expect(proposeSwitch).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByText(/Read-only connection/i)).toBeInTheDocument();
+
+    await user.click(writeSwitch);
+    expect(writeSwitch).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByText(/persona:write/)).toBeInTheDocument();
+  });
+
+  it("Open Agent Skills: inspects all four SKILL.md files", async () => {
+    const user = userEvent.setup();
+    render(<Landing />);
+
+    await user.click(screen.getByRole("button", { name: "mygist-capture" }));
+    expect(
+      screen.getByText("skill://mygist/mygist-capture/SKILL.md"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Will it still be true in a month\?/i)).toBeInTheDocument();
+  });
+
+  it("Declarative sections: toggles optional packs and adds a custom manifest", async () => {
+    const user = userEvent.setup();
+    render(<Landing />);
+
+    expect(screen.getByText("10 sections enabled")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Media" }));
+    expect(screen.getByText("9 sections enabled")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Coffee log" }));
+    expect(screen.getByText("10 sections enabled")).toBeInTheDocument();
+    expect(screen.getByText(/"key": "coffee_log"/)).toBeInTheDocument();
+  });
+
+  it("Self-host terminal: switches commands and copies to clipboard", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    render(<Landing />);
+
+    await user.click(screen.getByRole("button", { name: "MCP CLI" }));
+    expect(screen.getByText(/claude mcp add --transport http mygist/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Copy MCP CLI command" }));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("claude mcp add"));
+    writeText.mockRestore();
+  });
+});

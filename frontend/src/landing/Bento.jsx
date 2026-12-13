@@ -64,10 +64,7 @@ function Tile({ tile }) {
       </div>
 
       {Media ? (
-        <div
-          aria-hidden="true"
-          className="mt-auto border-t border-border bg-secondary/45 px-6 py-5 sm:px-8"
-        >
+        <div className="mt-auto border-t border-border bg-secondary/45 px-6 py-5 sm:px-8">
           <Media />
         </div>
       ) : null}

@@ -1,10 +1,11 @@
-import { ArrowDown, ArrowRight } from "lucide-react";
+import { useState } from "react";
+import { ArrowDown, ArrowRight, Check } from "lucide-react";
 
 import { isMonochrome } from "@/lib/clients.js";
 import { cn } from "@/lib/utils";
 
 import { HERO, CLIENTS } from "./content";
-import { AssistantMock, PreferencesMock } from "./mini";
+import { AssistantMock, HERO_PRESETS, PreferencesMock } from "./mini";
 import { Column } from "./primitives";
 import { WaitlistForm } from "./WaitlistForm";
 import { Safari } from "@/components/ui/safari";
@@ -13,14 +14,18 @@ import { Safari } from "@/components/ui/safari";
  * The hero.
  *
  * Left-aligned editorial header paired with the waitlist control on desktop so
- * every section down the page shares one strong vertical axis. No uppercase
- * eyebrow above the h1: "Explain yourself once." carries the opening directly.
+ * every section down the page shares one strong vertical axis. Directly below,
+ * a live tone switcher lets visitors change Maya's saved preference and watch
+ * the unbranded assistant rewrite its reply in real time.
  *
  * The gradient field stays anchored strictly behind `ProductShot` so no text
  * ever composites over artwork and contrast remains deterministically checkable.
  */
 export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
   const authPrompt = signedIn ? HERO.openApp : HERO.signIn;
+  const [presetId, setPresetId] = useState(HERO_PRESETS[0].id);
+  const activePreset =
+    HERO_PRESETS.find((preset) => preset.id === presetId) ?? HERO_PRESETS[0];
 
   return (
     <section
@@ -56,7 +61,53 @@ export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
           </div>
         </div>
 
-        <ProductShot />
+        {/* Interactive tone bar: sits outside the aria-hidden visual frames so
+            keyboard and screen-reader users can test-drive the live pairing. */}
+        <div className="mx-auto mt-12 max-w-[1040px] md:mt-16">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                Try editing Maya&rsquo;s tone:
+              </span>
+              <div
+                role="group"
+                aria-label="Preview communication presets"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                {HERO_PRESETS.map((preset) => {
+                  const selected = preset.id === activePreset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setPresetId(preset.id)}
+                      className={cn(
+                        "landing-press inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                        selected
+                          ? "bg-primary text-primary-foreground"
+                          : "border border-input bg-background text-foreground hover:bg-secondary",
+                      )}
+                    >
+                      {selected ? (
+                        <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      ) : null}
+                      <span>{preset.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <p
+              aria-live="polite"
+              className="font-mono text-xs leading-normal text-muted-foreground"
+            >
+              Saved in MyGist · read via get_context(scope=&quot;minimal&quot;)
+            </p>
+          </div>
+        </div>
+
+        <ProductShot preset={activePreset} />
         <ClientStrip />
       </Column>
     </section>
@@ -71,11 +122,11 @@ export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
  * pollute the page's document outline. The assistant pane carries no client
  * chrome, product name or trademark.
  */
-function ProductShot() {
+function ProductShot({ preset }) {
   return (
     <div
       aria-hidden="true"
-      className="landing-stage-enter relative mx-auto mt-14 max-w-[1040px] md:mt-20"
+      className="landing-stage-enter relative mx-auto max-w-[1040px]"
     >
       <div className="pointer-events-none absolute -inset-x-24 -bottom-12 -top-4 -z-10 bg-[url('/landing/hero-field-light.webp')] bg-cover bg-center bg-no-repeat [-webkit-mask-image:radial-gradient(ellipse_at_center,#000_55%,transparent_88%)] [mask-image:radial-gradient(ellipse_at_center,#000_55%,transparent_88%)] dark:bg-[url('/landing/hero-field-dark.webp')] md:-inset-x-48 md:-bottom-16" />
 
@@ -83,7 +134,7 @@ function ProductShot() {
         <div className="min-w-0 flex-1 drop-shadow-2xl">
           <Safari url="mygist.thuradev.qzz.io">
             <div className="h-full overflow-hidden bg-background">
-              <PreferencesMock />
+              <PreferencesMock preset={preset} />
             </div>
           </Safari>
         </div>
@@ -92,7 +143,7 @@ function ProductShot() {
 
         {/* Matched to the Safari screen aspect so the pair reads as one system. */}
         <div className="min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-card shadow-xl md:aspect-[1200/700]">
-          <AssistantMock />
+          <AssistantMock preset={preset} />
         </div>
       </div>
     </div>

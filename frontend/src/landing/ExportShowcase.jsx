@@ -1,21 +1,41 @@
-import { useRef, useState } from "react";
-import { Check, Copy, FileText, ShieldCheck } from "lucide-react";
+import { useId, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  Check,
+  Copy,
+  Download,
+  FileText,
+  ShieldCheck,
+} from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { EXPORT_SHOWCASE } from "./content";
 import { Section, SectionHeader } from "./primitives";
+
+function normalizeFirstName(raw) {
+  const cleaned = raw.replace(/[^A-Za-z0-9 _-]/g, "").trim();
+  if (!cleaned) return { display: "Liam", fileStem: "LIAM" };
+  const firstWord = cleaned.split(/\s+/)[0].slice(0, 24);
+  const display =
+    firstWord.charAt(0).toUpperCase() + firstWord.slice(1).toLowerCase();
+  const fileStem = firstWord.replace(/[^A-Za-z0-9_-]/g, "").toUpperCase() || "MYGIST";
+  return { display, fileStem };
+}
 
 /**
  * Interactive multi-level NAME.md export showcase.
  *
  * Demonstrates the four nested export levels (Minimal, Standard, Professional,
  * Full) from `docs/superpowers/specs/2026-12-11-persona-export-design.md`,
- * pairing the level selector and exclusion guarantees on the left with a flat,
- * single-surface Markdown specimen on the right (zero nested cards).
+ * complete with live filename personalisation, copy & download actions, and
+ * a playable credential-guard check.
  */
 export function ExportShowcase() {
   const [selectedKey, setSelectedKey] = useState("standard");
+  const [customName, setCustomName] = useState("Liam");
+  const [simulateSecret, setSimulateSecret] = useState(false);
   const [copied, setCopied] = useState(false);
+  const nameInputId = useId();
   const tabRefs = useRef([]);
 
   const levels = EXPORT_SHOWCASE.levels;
@@ -24,6 +44,25 @@ export function ExportShowcase() {
     levels.findIndex((level) => level.key === selectedKey),
   );
   const active = levels[activeIndex];
+
+  const { display, fileStem } = useMemo(
+    () => normalizeFirstName(customName),
+    [customName],
+  );
+  const filename = `${fileStem}.md`;
+
+  const renderedMarkdown = useMemo(() => {
+    return active.markdown
+      .replaceAll("LIAM.md", filename)
+      .replaceAll("Liam's", `${display}'s`)
+      .replaceAll("# Liam", `# ${display}`)
+      .replaceAll("**Call them** Liam.", `**Call them** ${display}.`);
+  }, [active.markdown, display, filename]);
+
+  const liveLineCount = useMemo(
+    () => renderedMarkdown.split("\n").length,
+    [renderedMarkdown],
+  );
 
   const handleKeyDown = (event, index) => {
     let nextIndex = null;
@@ -44,13 +83,29 @@ export function ExportShowcase() {
   };
 
   const handleCopy = async () => {
+    if (simulateSecret) return;
     try {
-      await navigator.clipboard?.writeText(active.markdown);
+      await navigator.clipboard?.writeText(renderedMarkdown);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Clipboard may be unavailable in non-secure contexts; stay quiet.
+      // Clipboard may be unavailable in restricted contexts.
     }
+  };
+
+  const handleDownload = () => {
+    if (simulateSecret || typeof URL?.createObjectURL !== "function") return;
+    const blob = new Blob([renderedMarkdown], {
+      type: "text/markdown;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -103,7 +158,7 @@ export function ExportShowcase() {
                       {level.budget}
                     </span>
                   </div>
-                  <p className="text-sm leading-snug text-muted-foreground">
+                  <p className="text-sm leading-normal text-muted-foreground">
                     {level.bestFor}
                   </p>
                 </button>
@@ -112,13 +167,28 @@ export function ExportShowcase() {
           </div>
 
           <div className="mt-8">
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <ShieldCheck
-                className="h-4 w-4 shrink-0 text-primary"
-                aria-hidden="true"
-              />
-              <span>{EXPORT_SHOWCASE.neverExportedTitle}</span>
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <ShieldCheck
+                  className="h-4 w-4 shrink-0 text-primary"
+                  aria-hidden="true"
+                />
+                <span>{EXPORT_SHOWCASE.neverExportedTitle}</span>
+              </h3>
+              <button
+                type="button"
+                aria-pressed={simulateSecret}
+                onClick={() => setSimulateSecret((v) => !v)}
+                className={cn(
+                  "landing-press rounded-full px-3 py-1 text-xs font-medium leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                  simulateSecret
+                    ? "bg-destructive text-destructive-foreground"
+                    : "border border-input bg-background text-foreground hover:bg-secondary",
+                )}
+              >
+                {simulateSecret ? "Clear test secret" : "Test credential guard"}
+              </button>
+            </div>
             <dl className="mt-4 space-y-3">
               {EXPORT_SHOWCASE.neverExported.map((rule) => (
                 <div key={rule.label} className="text-sm">
@@ -139,6 +209,7 @@ export function ExportShowcase() {
           aria-labelledby={`export-tab-${active.key}`}
           className="min-w-0 overflow-hidden rounded-xl border border-border bg-card lg:col-span-7"
         >
+          {/* File header + live name personaliser + Copy/Download controls */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-secondary/70 px-5 py-3.5">
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
               <span className="flex items-center gap-2 font-mono text-sm font-medium text-foreground">
@@ -146,7 +217,7 @@ export function ExportShowcase() {
                   className="h-4 w-4 shrink-0 text-primary"
                   aria-hidden="true"
                 />
-                <span>{EXPORT_SHOWCASE.filename}</span>
+                <span>{filename}</span>
               </span>
               <span
                 className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]"
@@ -156,37 +227,98 @@ export function ExportShowcase() {
               </span>
             </div>
 
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="landing-press inline-flex shrink-0 items-center gap-1.5 rounded-full border border-input bg-background px-3.5 py-1.5 text-xs font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-            >
-              {copied ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
-                  <span>Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                  <span>Copy sample</span>
-                </>
-              )}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor={nameInputId} className="sr-only">
+                Your first name for the sample export
+              </label>
+              <input
+                id={nameInputId}
+                type="text"
+                value={customName}
+                maxLength={24}
+                onChange={(e) => setCustomName(e.target.value)}
+                placeholder="Your name"
+                aria-label="Your first name for the sample export"
+                className="h-8 w-28 rounded-full border border-input bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card"
+              />
+              <button
+                type="button"
+                disabled={simulateSecret}
+                onClick={handleCopy}
+                className="landing-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-input bg-background px-3.5 text-xs font-medium text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {copied ? (
+                  <>
+                    <Check
+                      className="h-3.5 w-3.5 text-success"
+                      aria-hidden="true"
+                    />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy
+                      className="h-3.5 w-3.5 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <span>Copy sample</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={simulateSecret}
+                onClick={handleDownload}
+                className="landing-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Download</span>
+              </button>
+            </div>
           </div>
 
+          {/* Document body or credential-guard 422 refusal */}
           <div className="p-5 sm:p-6">
-            <pre
-              key={active.key}
-              data-motion="fade"
-              className="overflow-x-auto whitespace-pre-wrap font-mono text-[13px] leading-relaxed text-foreground [overflow-wrap:anywhere]"
-            >
-              {active.markdown}
-            </pre>
+            {simulateSecret ? (
+              <div role="alert" className="py-4">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle
+                    className="mt-0.5 h-5 w-5 shrink-0 text-destructive"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <p className="font-mono text-xs font-medium text-destructive">
+                      HTTP 422 · Export blocked by credential scanner
+                    </p>
+                    <p className="mt-2 text-sm font-medium leading-relaxed text-foreground">
+                      This looks like it contains a password or a key, so MyGist
+                      will not export it. Remove it from About in the editor.
+                    </p>
+                    <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                      Checked against backend/secret_patterns.py before anything
+                      is rendered. The matched secret is never echoed back.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <pre
+                key={`${active.key}-${fileStem}`}
+                data-motion="fade"
+                className="overflow-x-auto whitespace-pre-wrap font-mono text-[13px] leading-relaxed text-foreground [overflow-wrap:anywhere]"
+              >
+                {renderedMarkdown}
+              </pre>
+            )}
           </div>
 
-          <div className="border-t border-border px-5 py-3.5 text-xs text-muted-foreground sm:px-6">
-            {EXPORT_SHOWCASE.appSurface}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3.5 text-xs text-muted-foreground sm:px-6">
+            <span>{EXPORT_SHOWCASE.appSurface}</span>
+            <span className="font-mono tabular-nums">
+              {simulateSecret
+                ? "0 bytes emitted"
+                : `${renderedMarkdown.length.toLocaleString()} chars · ${liveLineCount} lines`}
+            </span>
           </div>
         </div>
       </div>
