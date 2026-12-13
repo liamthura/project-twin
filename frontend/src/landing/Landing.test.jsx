@@ -297,13 +297,14 @@ describe("Landing: multi-level NAME.md export showcase", () => {
     writeText.mockRestore();
   });
 
-  it("stays aligned with MCP-first + NAME.md positioning and keeps internal paths out of copy", () => {
+  it("stays aligned with MCP-first + Markdown export positioning and keeps internal paths out of copy", () => {
     const { container } = render(<Landing />);
     expect(container.textContent).not.toContain("AGENTS.md");
+    expect(container.textContent).not.toContain("NAME.md");
     expect(container.textContent).not.toContain("backend/");
     expect(container.textContent).not.toContain("secret_patterns.py");
     expect(container.textContent).toContain("Agent Skills");
-    expect(container.textContent).toContain("NAME.md");
+    expect(container.textContent).toContain("Markdown file");
   });
 });
 

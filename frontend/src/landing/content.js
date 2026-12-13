@@ -9,13 +9,13 @@ import { hasMark } from "@/lib/clients.js";
 
 export const HERO = {
   headline: "Explain yourself once.",
-  body: "Every new chat starts from nothing. MyGist keeps your role, stack, projects and writing style in one personal place, connected live to your AI assistants or exported as a clean NAME.md file for anywhere else.",
+  body: "Every new chat starts from nothing. MyGist keeps your role, stack, projects and writing style in one personal place, connected live to your AI assistants or exported as a clean Markdown file for anywhere else.",
   cta: "Join the waitlist",
   emailPlaceholder: "you@email.com",
   note: "Invite-only while it's small. One email when your invite lands.",
   signIn: { prefix: "Already have a code?", label: "Sign in." },
   openApp: { prefix: "You're signed in.", label: "Open the app." },
-  clientsCaption: "Works with any assistant that supports MCP, plus NAME.md export for everything else.",
+  clientsCaption: "Works with any assistant that supports MCP, plus a Markdown file export for everything else.",
   clientsNote:
     "MCP is the open standard AI tools use to connect to outside context. Open Agent Skills keep their habits consistent across apps.",
   source:
@@ -47,7 +47,7 @@ export const STEPS = {
     },
     {
       step: "Step 2",
-      title: "Connect over MCP, or export NAME.md.",
+      title: "Connect over MCP, or export a Markdown file.",
       body: "Paste one link into any MCP client and pick what it may do: read, suggest updates, or edit directly. For tools without MCP, copy or download a clean Markdown file.",
       source:
         "frontend/src/components/Consent.jsx, docs/superpowers/specs/2026-12-11-persona-export-design.md",
@@ -66,11 +66,11 @@ export const STEPS = {
  * Source: docs/superpowers/specs/2026-12-11-persona-export-design.md
  */
 export const EXPORT_SHOWCASE = {
-  headline: "Live over MCP. Portable as NAME.md.",
+  headline: "Live over MCP. Portable as a Markdown file.",
   sub: "Connected assistants read your context live over MCP. When you use ChatGPT Custom Instructions, Claude Projects or any tool without MCP, export a clean Markdown file at the exact level of detail you choose.",
   filename: "LIAM.md",
   appSurface: "Copy or download from Settings in the app, or ask a connected assistant to fetch it.",
-  neverExportedTitle: "What stays private in NAME.md",
+  neverExportedTitle: "What stays private in your Markdown file",
   neverExported: [
     {
       label: "People and private notes",
@@ -170,7 +170,7 @@ level. It is a copy, so it can be out of date.
 
 ## Goals
 
-- **Ship multi-level NAME.md export and open Agent Skills**
+- **Ship multi-level Markdown export and open Agent Skills**
 
 ## Knowledge
 
@@ -289,7 +289,7 @@ export const FAQ = {
       items: [
         {
           q: "Which AI clients does this work with?",
-          a: "Any client that supports MCP: Claude, Codex, Cursor, Raycast, Notion AI and Hermes. Clients with a browser connect with one link and a consent screen; terminal tools use a scoped token. For assistants without MCP, such as ChatGPT Custom Instructions or Claude Projects, export a clean NAME.md file.",
+          a: "Any client that supports MCP: Claude, Codex, Cursor, Raycast, Notion AI and Hermes. Clients with a browser connect with one link and a consent screen; terminal tools use a scoped token. For assistants without MCP, such as ChatGPT Custom Instructions or Claude Projects, export a clean Markdown file.",
         },
         {
           q: "How is this different from my client's built-in memory?",
@@ -327,7 +327,7 @@ export const FAQ = {
         },
         {
           q: "Can I get everything back out?",
-          a: "Yes. Download a complete backup archive from Settings anytime, or export a clean NAME.md file at Minimal, Standard, Professional or Full detail.",
+          a: "Yes. Download a complete backup archive from Settings anytime, or export a clean Markdown file at Minimal, Standard, Professional or Full detail.",
         },
         {
           q: "Can I run it myself?",
@@ -363,7 +363,7 @@ export const FOOTER = {
       label: "Product",
       links: [
         { label: "How it works", href: "#how-it-works" },
-        { label: "NAME.md export", href: "#export" },
+        { label: "Markdown export", href: "#export" },
         { label: "What it does", href: "#what-it-does" },
         { label: "FAQ", href: "#faq" },
         { label: "Docs", href: "/docs" },
