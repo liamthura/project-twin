@@ -34,10 +34,6 @@ export function Bento() {
           </div>
         </div>
       ))}
-
-      <p className="mt-10 font-mono text-xs text-muted-foreground">
-        {BENTO.sourcing}
-      </p>
     </Section>
   );
 }

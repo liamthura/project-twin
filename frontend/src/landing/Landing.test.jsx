@@ -297,9 +297,11 @@ describe("Landing: multi-level NAME.md export showcase", () => {
     writeText.mockRestore();
   });
 
-  it("stays aligned with MCP-first + NAME.md positioning and never pitches AGENTS.md", () => {
+  it("stays aligned with MCP-first + NAME.md positioning and keeps internal paths out of copy", () => {
     const { container } = render(<Landing />);
     expect(container.textContent).not.toContain("AGENTS.md");
+    expect(container.textContent).not.toContain("backend/");
+    expect(container.textContent).not.toContain("secret_patterns.py");
     expect(container.textContent).toContain("Agent Skills");
     expect(container.textContent).toContain("NAME.md");
   });
@@ -395,28 +397,24 @@ describe("Landing: interactive Hero and Export demos", () => {
 });
 
 describe("Landing: interactive feature demos", () => {
-  it("Scoped reads: switches scopes and toggles index/full detail", async () => {
+  it("Scoped reads: switches context slices and toggles overview/full detail", async () => {
     const user = userEvent.setup();
     render(<Landing />);
 
-    expect(
-      screen.getByText('get_context(scope="professional", detail="index")'),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Work slice · Compact summaries/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "detail: index" }));
-    expect(
-      screen.getByText('get_context(scope="professional", detail="full")'),
-    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Overview only" }));
+    expect(screen.getByText(/Work slice · Full entries/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "learning" }));
-    expect(screen.getByText(/Postgres pgvector HNSW/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Learning" }));
+    expect(screen.getByText(/Postgres vector index tuning/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "minimal" }));
-    expect(screen.getByText('get_context(scope="minimal")')).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "detail: full" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Minimal" }));
+    expect(screen.getByText(/Minimal slice · Full entries/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Full detail" })).toBeDisabled();
   });
 
-  it("Lean hybrid search: filters entries and expands get_entity on click", async () => {
+  it("Smart search: filters entries and expands clean note details on click", async () => {
     const user = userEvent.setup();
     render(<Landing />);
 
@@ -424,20 +422,21 @@ describe("Landing: interactive feature demos", () => {
     const hit = screen.getByRole("button", { name: /Query audit pipeline/i });
     await user.click(hit);
 
-    expect(screen.getByText(/get_entity\("proj_audit_05"\)/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Automated Postgres schema and migration checks\./i),
+    ).toBeInTheDocument();
   });
 
-  it("Approval-gated proposals: edits, approves, rejects and replays queue", async () => {
+  it("Approval-gated suggestions: edits, approves, rejects and replays queue", async () => {
     const user = userEvent.setup();
     render(<Landing />);
 
     await user.click(screen.getByRole("button", { name: "Edit" }));
-    const editInput = screen.getByRole("textbox", { name: /Edit proposed value/i });
+    const editInput = screen.getByRole("textbox", { name: /Edit suggested value/i });
     await user.clear(editInput);
     await user.type(editInput, "Maya owns Northgate from July.");
     await user.click(screen.getByRole("button", { name: /Save & approve/i }));
 
-    // Advances to second proposal (Cursor)
     expect(screen.getByText(/Python test style/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Reject" }));
 
@@ -447,10 +446,10 @@ describe("Landing: interactive feature demos", () => {
     expect(screen.getByText(/Maya owns Northgate from July\./i)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Replay queue/i }));
-    expect(screen.getByText(/proposed by Claude \(2 pending\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/suggested by Claude \(2 pending\)/i)).toBeInTheDocument();
   });
 
-  it("Explicit consent: toggles OAuth scopes while keeping Read locked", async () => {
+  it("Permissions: toggles assistant access while keeping Read locked", async () => {
     const user = userEvent.setup();
     render(<Landing />);
 
@@ -471,21 +470,23 @@ describe("Landing: interactive feature demos", () => {
 
     await user.click(writeSwitch);
     expect(writeSwitch).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByText(/persona:write/)).toBeInTheDocument();
+    expect(screen.getByText(/Read \+ Direct edit/i)).toBeInTheDocument();
   });
 
-  it("Open Agent Skills: inspects all four SKILL.md files", async () => {
+  it("Open Agent Skills: inspects all four plain-English guides", async () => {
     const user = userEvent.setup();
     render(<Landing />);
 
-    await user.click(screen.getByRole("button", { name: "mygist-capture" }));
+    await user.click(screen.getByRole("button", { name: "Proposing" }));
     expect(
-      screen.getByText("skill://mygist/mygist-capture/SKILL.md"),
+      screen.getByText(/Only suggest facts worth remembering next month\./i),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Will it still be true in a month\?/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Will this still be true a month from now\?/i),
+    ).toBeInTheDocument();
   });
 
-  it("Declarative sections: toggles optional packs and adds a custom manifest", async () => {
+  it("Customisable sections: toggles optional packs and adds a custom section", async () => {
     const user = userEvent.setup();
     render(<Landing />);
 

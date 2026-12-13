@@ -3,21 +3,18 @@
  *
  * Rendered as live theme-aware markup rather than baked light-mode PNGs, and
  * flat within each container (hairline dividers instead of nested cards) so
- * every demo stays legible and operable from 320px to 1440px.
- *
- * Every component below mirrors real behaviour checked against the repository.
- * The demo persona is Maya Ellis throughout.
+ * every demo stays legible, plain-spoken and operable from 320px to 1440px.
  */
 import { useId, useState } from "react";
 import {
   Check,
   ChevronDown,
-  ChevronRight,
   Copy,
   Pencil,
   Plus,
   RotateCcw,
   Search,
+  Sparkles,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -39,7 +36,7 @@ export const HERO_PRESETS = [
       "We are cutting it back this month: one lead story, two short notes, and the events list moves to the site. If it still runs over, tell me and I will trim it again.",
     ],
     footnote:
-      "Short, British spelling, no exclamation marks. Drawn from Preferences, which every scope returns.",
+      "Short, British spelling, no exclamation marks. Drawn from Maya's saved preferences.",
   },
   {
     id: "warm",
@@ -52,7 +49,7 @@ export const HERO_PRESETS = [
       "For July we are moving the full events calendar onto the website and keeping the email to one lead piece and two brief notes, so it reads comfortably in five minutes.",
     ],
     footnote:
-      "Warm tone and context-first structure applied automatically from the same Preferences record.",
+      "Warm tone and context-first structure applied automatically from the same saved record.",
   },
   {
     id: "terse",
@@ -65,140 +62,139 @@ export const HERO_PRESETS = [
       "From the 4 July issue we are capping the email at one lead story and two short notes, with events hosted on the site.",
     ],
     footnote:
-      "Two-sentence ceiling enforced from Preferences without restating your rules in the prompt.",
+      "Two-sentence ceiling applied automatically without repeating rules in the prompt.",
   },
 ];
 
 /* -------------------------------------------------------------------------- */
 /* 1. Scoped reads — interactive scope & detail switcher                      */
-/* Source: backend/server.py (get_context), backend/skills/mygist-reading     */
 /* -------------------------------------------------------------------------- */
 
 const SCOPE_SAMPLES = {
   minimal: {
-    label: "minimal",
-    indexChars: 410,
+    label: "Minimal",
+    overviewChars: 410,
     fullChars: 410,
     alwaysFull: true,
     rows: [
       {
         title: "Profile",
-        index: "Maya Ellis · Backend engineer",
-        full: "Maya Ellis · Backend engineer, mostly Python and Postgres",
+        overview: "Maya Ellis · Backend engineer",
+        full: "Maya Ellis · Backend engineer working with Python and Postgres",
         meta: "core",
       },
       {
-        title: "Preferences",
-        index: "Tone: Short. No exclamation marks. · British English",
-        full: "Tone: Short. No exclamation marks. · Detail: Answer first · British English",
+        title: "Writing style",
+        overview: "Short paragraphs · British English",
+        full: "Short paragraphs, answer first, British English, no exclamation marks",
         meta: "always on",
       },
       {
-        title: "Top of mind",
-        index: "1 active item",
-        full: "Cutting the June Northgate newsletter to one lead story",
-        meta: "1 item",
+        title: "On her mind",
+        overview: "Trimming the June newsletter",
+        full: "Cutting the June Northgate newsletter to one lead story and two notes",
+        meta: "active",
       },
     ],
   },
-  professional: {
-    label: "professional",
-    indexChars: 640,
+  work: {
+    label: "Work",
+    overviewChars: 640,
     fullChars: 1840,
     alwaysFull: false,
     rows: [
       {
-        title: "Preferences",
-        index: "Tone, detail level, likes/dislikes, code style (full)",
-        full: "Tone: Short · Python, TypeScript, SQL, Postgres, Docker",
+        title: "Writing style & tools",
+        overview: "Tone rules, likes/dislikes, preferred stack",
+        full: "Short answers · Python, TypeScript, SQL, Postgres and Docker",
         meta: "always on",
       },
       {
-        title: "Projects",
-        index: "project_1c37 (Monthly newsletter, active) · project_9f00 (Query audit, active)",
+        title: "Active projects",
+        overview: "Monthly newsletter · Query audit pipeline",
         full: "Monthly newsletter (owns end to end from June) · Query audit pipeline (CI schema checks)",
         meta: "2 active",
       },
       {
-        title: "Goals & knowledge",
-        index: "goal_4a12 (Scoped MCP auth) · 6 skills indexed",
-        full: "Finish migration to scoped MCP credentials · PostgreSQL (expert), FastAPI (proficient)",
-        meta: "indexed",
+        title: "Goals & skills",
+        overview: "Scoped credentials rollout · 6 skills listed",
+        full: "Finish scoped credentials rollout · PostgreSQL (expert), FastAPI (proficient)",
+        meta: "work",
       },
     ],
   },
   personal: {
-    label: "personal",
-    indexChars: 520,
+    label: "Personal",
+    overviewChars: 520,
     fullChars: 1290,
     alwaysFull: false,
     rows: [
       {
-        title: "Preferences",
-        index: "Tone, detail level, likes/dislikes (full)",
-        full: "Likes: dry humour, worked examples · Dislikes: hedging, filler openers",
+        title: "Writing style",
+        overview: "Tone rules, likes and dislikes",
+        full: "Likes dry humour and worked examples · Dislikes hedging and filler openers",
         meta: "always on",
       },
       {
-        title: "Lifestyle",
-        index: "hobby_81b (Film photography) · hobby_2c9 (Trail running)",
-        full: "Film photography (35mm black and white) · Peak District trail running on Sundays",
+        title: "Hobbies & routine",
+        overview: "Film photography · Trail running",
+        full: "35mm black-and-white photography · Sunday trail runs in the Peak District",
         meta: "2 items",
       },
       {
         title: "Values",
-        index: "val_03 (Plain writing) · val_07 (Own your tools)",
-        full: "Plain writing over jargon · Prefer tools whose data stays portable",
+        overview: "Plain writing · Portable tools",
+        full: "Plain writing over jargon · Tools whose data stays readable and exportable",
         meta: "2 items",
       },
     ],
   },
   learning: {
-    label: "learning",
-    indexChars: 490,
+    label: "Learning",
+    overviewChars: 490,
     fullChars: 1120,
     alwaysFull: false,
     rows: [
       {
-        title: "Preferences",
-        index: "Learning style: worked examples before theory (full)",
-        full: "Preferred: worked examples, short RFCs · Avoid: long video tutorials",
+        title: "How she learns",
+        overview: "Worked examples before theory",
+        full: "Prefers worked examples and short write-ups · Avoids long video tutorials",
         meta: "always on",
       },
       {
-        title: "Learning log",
-        index: "learn_50a (Postgres HNSW tuning) · learn_71e (OAuth PKCE)",
-        full: "Postgres pgvector HNSW ef_search trade-offs · OAuth 2.1 dynamic client registration",
+        title: "Recent notes",
+        overview: "Postgres index tuning · OAuth flows",
+        full: "Postgres vector index tuning trade-offs · Browser OAuth sign-in flows",
         meta: "2 recent",
       },
       {
-        title: "Knowledge gaps",
-        index: "domain_9c (Rust lifetimes, learning)",
-        full: "Rust borrow checker & async traits (learning — wants small exercises)",
-        meta: "active",
+        title: "Currently studying",
+        overview: "Rust ownership and async patterns",
+        full: "Rust borrow checker and async patterns (prefers small hands-on exercises)",
+        meta: "in progress",
       },
     ],
   },
 };
 
 export function ScopePayload() {
-  const [scope, setScope] = useState("professional");
-  const [detail, setDetail] = useState("index");
+  const [scope, setScope] = useState("work");
+  const [detail, setDetail] = useState("overview");
 
   const current = SCOPE_SAMPLES[scope];
   const effectiveDetail = current.alwaysFull ? "full" : detail;
   const chars =
-    effectiveDetail === "full" ? current.fullChars : current.indexChars;
+    effectiveDetail === "full" ? current.fullChars : current.overviewChars;
 
   return (
     <div className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
         <div
           role="group"
-          aria-label="Choose MCP read scope"
+          aria-label="Choose context slice"
           className="flex flex-wrap items-center gap-1.5"
         >
-          {Object.keys(SCOPE_SAMPLES).map((key) => {
+          {Object.entries(SCOPE_SAMPLES).map(([key, item]) => {
             const active = scope === key;
             return (
               <button
@@ -207,13 +203,13 @@ export function ScopePayload() {
                 aria-pressed={active}
                 onClick={() => setScope(key)}
                 className={cn(
-                  "landing-press rounded-full px-2.5 py-1 font-mono text-xs leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card",
+                  "landing-press rounded-full px-3 py-1 text-xs font-medium leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card",
                   active
                     ? "bg-primary text-primary-foreground"
                     : "bg-background text-foreground hover:bg-secondary",
                 )}
               >
-                {key}
+                {item.label}
               </button>
             );
           })}
@@ -224,21 +220,21 @@ export function ScopePayload() {
           disabled={current.alwaysFull}
           aria-pressed={effectiveDetail === "full"}
           onClick={() =>
-            setDetail((d) => (d === "index" ? "full" : "index"))
+            setDetail((d) => (d === "overview" ? "full" : "overview"))
           }
-          className="landing-press rounded-full border border-input bg-background px-2.5 py-1 font-mono text-xs leading-normal text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+          className="landing-press rounded-full border border-input bg-background px-3 py-1 text-xs font-medium leading-normal text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
         >
-          detail: {effectiveDetail}
+          {effectiveDetail === "full" ? "Full detail" : "Overview only"}
         </button>
       </div>
 
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border py-2.5 font-mono text-xs leading-normal">
-        <span className="text-foreground">
-          get_context(scope=&quot;{scope}&quot;
-          {!current.alwaysFull ? `, detail="${effectiveDetail}"` : ""})
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border py-2.5 text-xs leading-normal">
+        <span className="font-medium text-foreground">
+          {current.label} slice ·{" "}
+          {effectiveDetail === "full" ? "Full entries" : "Compact summaries"}
         </span>
-        <span className="tabular-nums text-muted-foreground">
-          ~{chars.toLocaleString()} / 32,000 chars
+        <span className="font-mono tabular-nums text-muted-foreground">
+          ~{chars.toLocaleString()} chars
         </span>
       </div>
 
@@ -253,10 +249,10 @@ export function ScopePayload() {
                 {row.title}
               </p>
               <p className="mt-0.5 text-xs leading-normal text-muted-foreground">
-                {effectiveDetail === "full" ? row.full : row.index}
+                {effectiveDetail === "full" ? row.full : row.overview}
               </p>
             </div>
-            <span className="shrink-0 font-mono text-xs leading-normal tabular-nums text-link">
+            <span className="shrink-0 text-xs font-medium leading-normal text-link">
               {row.meta}
             </span>
           </div>
@@ -267,70 +263,64 @@ export function ScopePayload() {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 2. Lean hybrid search — live search_context + expandable get_entity        */
-/* Source: backend/search_index.py (RRF_K = 60 -> 0.016 single, 0.033 both)   */
+/* 2. Smart search — live filtering + expandable full note                    */
 /* -------------------------------------------------------------------------- */
 
 const SEARCH_CORPUS = [
   {
-    id: "pref_comm_01",
-    section: "preferences",
+    id: "communication",
+    section: "Preferences",
     title: "Communication",
     snippet: "Short paragraphs. No bullet lists unless I ask for one.",
     keywords: ["reply", "replies", "style", "tone", "write", "writing", "short", "bullet"],
-    entity: {
-      tone: "Short. No exclamation marks.",
-      detail_level: "The answer first, then why.",
-      updated_at: "2026-11-18",
-    },
+    details: [
+      ["Style", "Short paragraphs, answer first, then why."],
+      ["Updated", "18 Nov 2026"],
+    ],
   },
   {
-    id: "pref_like_04",
-    section: "preferences",
+    id: "likes",
+    section: "Preferences",
     title: "Likes & dislikes",
     snippet: "Dislikes hedging and filler openers.",
     keywords: ["reply", "style", "tone", "dislike", "hedging", "filler", "write"],
-    entity: {
-      stance: "dislike",
-      item: "Hedging and filler openers",
-      updated_at: "2026-10-29",
-    },
+    details: [
+      ["Avoid", "Hedging and filler openers."],
+      ["Updated", "29 Oct 2026"],
+    ],
   },
   {
-    id: "prof_role_01",
-    section: "profile",
+    id: "role",
+    section: "Profile",
     title: "Role & stack",
     snippet: "Backend engineer, mostly Python, TypeScript and Postgres.",
     keywords: ["postgres", "python", "stack", "backend", "sql", "role", "docker"],
-    entity: {
-      current_role: "Backend engineer",
-      preferred_languages: ["Python", "TypeScript", "SQL"],
-      updated_at: "2026-12-01",
-    },
+    details: [
+      ["Role", "Backend engineer"],
+      ["Primary tools", "Python · TypeScript · SQL · Postgres"],
+    ],
   },
   {
-    id: "proj_news_02",
-    section: "projects",
+    id: "newsletter",
+    section: "Projects",
     title: "Monthly newsletter",
     snippet: "Maya owns the Northgate newsletter end to end from June.",
     keywords: ["newsletter", "northgate", "june", "project", "writing", "events"],
-    entity: {
-      name: "Monthly newsletter",
-      status: "active",
-      notes: "Maya owns this end to end from June.",
-    },
+    details: [
+      ["Status", "Active"],
+      ["Notes", "Maya owns the Northgate newsletter end to end from June."],
+    ],
   },
   {
-    id: "proj_audit_05",
-    section: "projects",
+    id: "audit",
+    section: "Projects",
     title: "Query audit pipeline",
-    snippet: "Postgres schema and migration checks running in CI.",
-    keywords: ["postgres", "sql", "stack", "pipeline", "ci", "project", "schema"],
-    entity: {
-      name: "Query audit pipeline",
-      status: "active",
-      notes: "Postgres schema checks in CI.",
-    },
+    snippet: "Postgres schema and migration checks running automatically.",
+    keywords: ["postgres", "sql", "stack", "pipeline", "project", "schema"],
+    details: [
+      ["Status", "Active"],
+      ["Notes", "Automated Postgres schema and migration checks."],
+    ],
   },
 ];
 
@@ -347,29 +337,35 @@ export function SearchResults() {
     .filter(Boolean);
 
   const ranked = SEARCH_CORPUS.map((item) => {
-    if (tokens.length === 0) return { ...item, score: "0.016", hits: 1 };
+    if (tokens.length === 0) return { ...item, rank: 1, badge: "Recent" };
     const haystack = `${item.title} ${item.snippet} ${item.keywords.join(" ")}`.toLowerCase();
     const hits = tokens.reduce(
       (count, token) => count + (haystack.includes(token) ? 1 : 0),
       0,
     );
     if (hits === 0) return null;
-    // Authentic RRF scores: 1/61 + 1/61 = 0.033 (FTS + vector), 1/61 = 0.016 (single leg).
-    const score = hits >= 2 || item.keywords.includes(tokens[0]) ? "0.033" : "0.016";
-    return { ...item, score, hits };
+    const strong = hits >= 2 || item.keywords.includes(tokens[0]);
+    return {
+      ...item,
+      rank: strong ? 2 : 1,
+      badge: strong ? "Top match" : "Related",
+    };
   })
     .filter(Boolean)
-    .sort((a, b) => Number(b.score) - Number(a.score) || b.hits - a.hits)
+    .sort((a, b) => b.rank - a.rank)
     .slice(0, 3);
 
   return (
     <div className="min-w-0">
       <div className="pb-3">
         <label htmlFor={inputId} className="sr-only">
-          Search Maya&rsquo;s persona
+          Search Maya&rsquo;s context
         </label>
         <div className="flex items-center gap-2 border-b border-input pb-2">
-          <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <Search
+            className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
           <input
             id={inputId}
             type="text"
@@ -378,8 +374,8 @@ export function SearchResults() {
               setQuery(e.target.value);
               setExpandedId(null);
             }}
-            placeholder="search_context(query)"
-            className="min-w-0 flex-1 bg-transparent font-mono text-xs leading-normal text-foreground placeholder:text-muted-foreground focus:outline-none"
+            placeholder="Search Maya's notes…"
+            className="min-w-0 flex-1 bg-transparent text-xs leading-normal text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
           {query ? (
             <button
@@ -406,7 +402,7 @@ export function SearchResults() {
                 setExpandedId(null);
               }}
               className={cn(
-                "landing-press rounded-full px-2.5 py-0.5 font-mono text-xs leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "landing-press rounded-full px-2.5 py-0.5 text-xs leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 query.trim().toLowerCase() === sample
                   ? "bg-primary text-primary-foreground"
                   : "bg-background text-muted-foreground hover:text-foreground",
@@ -420,7 +416,7 @@ export function SearchResults() {
 
       {ranked.length === 0 ? (
         <p className="border-t border-border pt-3 text-xs leading-normal text-muted-foreground">
-          No entries matched &ldquo;{query}&rdquo;. Try &ldquo;reply style&rdquo; or &ldquo;postgres&rdquo;.
+          No notes matched &ldquo;{query}&rdquo;. Try &ldquo;reply style&rdquo; or &ldquo;postgres&rdquo;.
         </p>
       ) : (
         <div className="divide-y divide-border border-t border-border">
@@ -436,15 +432,11 @@ export function SearchResults() {
                 >
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs leading-normal">
-                      <span className="font-mono text-muted-foreground">
-                        {r.section}
-                      </span>
-                      <span className="font-mono tabular-nums text-link">
-                        {r.score}
-                      </span>
                       <span className="font-medium text-foreground">
                         {r.title}
                       </span>
+                      <span className="text-muted-foreground">{r.section}</span>
+                      <span className="font-medium text-link">{r.badge}</span>
                     </p>
                     <p className="mt-0.5 truncate text-xs leading-normal text-muted-foreground">
                       {r.snippet}
@@ -459,9 +451,16 @@ export function SearchResults() {
                   />
                 </button>
                 {isOpen ? (
-                  <pre className="mt-2 overflow-x-auto border-t border-border pt-2 font-mono text-xs leading-relaxed text-foreground">
-                    {`get_entity("${r.id}") -> ${JSON.stringify(r.entity)}`}
-                  </pre>
+                  <dl className="mt-2 space-y-1 border-t border-border pt-2 text-xs leading-normal">
+                    {r.details.map(([label, value]) => (
+                      <div key={label} className="flex gap-2.5">
+                        <dt className="w-20 shrink-0 text-muted-foreground">
+                          {label}
+                        </dt>
+                        <dd className="min-w-0 text-foreground">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 ) : null}
               </div>
             );
@@ -473,8 +472,7 @@ export function SearchResults() {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 3. Approval-gated proposals — interactive review queue                     */
-/* Source: backend/proposals_store.py and backend/scopes.py                   */
+/* 3. Approval-gated suggestions — interactive review queue                   */
 /* -------------------------------------------------------------------------- */
 
 const INITIAL_PROPOSALS = [
@@ -483,7 +481,7 @@ const INITIAL_PROPOSALS = [
     client: "Claude",
     action: "Update project",
     name: "Monthly newsletter",
-    fieldLabel: "notes",
+    fieldLabel: "Notes",
     value: "Maya owns this end to end from June.",
     quote: "I've taken the newsletter over from Dan.",
     reason: "Ownership changed from contributor to sole owner.",
@@ -491,9 +489,9 @@ const INITIAL_PROPOSALS = [
   {
     id: "prop-2",
     client: "Cursor",
-    action: "Add response_format",
+    action: "Add writing rule",
     name: "Python test style",
-    fieldLabel: "rule",
+    fieldLabel: "Rule",
     value: "Prefer pytest fixtures over monkeypatch mocks.",
     quote: "Always use pytest fixtures rather than mocks in our backend tests.",
     reason: "Durable coding preference stated directly by you.",
@@ -556,19 +554,19 @@ export function ProposalCard() {
                 <span className="min-w-0 truncate font-medium text-foreground">
                   {item.name}
                   {outcome?.status === "approved" && outcome.finalValue
-                    ? ` — ${outcome.finalValue}`
+                    ? ` · ${outcome.finalValue}`
                     : ""}
                 </span>
                 <span
                   className={cn(
-                    "shrink-0 font-mono",
+                    "shrink-0",
                     outcome?.status === "approved"
                       ? "font-medium text-link"
                       : "text-muted-foreground",
                   )}
                 >
                   {outcome?.status === "approved"
-                    ? "Applied to persona"
+                    ? "Saved to persona"
                     : "Rejected · never raised again"}
                 </span>
               </li>
@@ -587,7 +585,7 @@ export function ProposalCard() {
         <p className="text-[13px] leading-normal text-foreground">
           <span className="font-semibold">{active.action}</span>{" "}
           <span className="text-muted-foreground">
-            · proposed by {active.client} ({pending.length} pending)
+            · suggested by {active.client} ({pending.length} pending)
           </span>
         </p>
 
@@ -624,18 +622,18 @@ export function ProposalCard() {
 
       <dl className="space-y-2 border-t border-border pt-3 text-xs leading-normal">
         <div className="flex gap-3">
-          <dt className="w-14 shrink-0 font-mono text-muted-foreground">item</dt>
+          <dt className="w-14 shrink-0 text-muted-foreground">Item</dt>
           <dd className="min-w-0 font-medium text-foreground">{active.name}</dd>
         </div>
         <div className="flex items-start gap-3">
-          <dt className="w-14 shrink-0 pt-0.5 font-mono text-muted-foreground">
+          <dt className="w-14 shrink-0 pt-0.5 text-muted-foreground">
             {active.fieldLabel}
           </dt>
           <dd className="min-w-0 flex-1 text-foreground">
             {isEditing ? (
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <label htmlFor={editInputId} className="sr-only">
-                  Edit proposed value
+                  Edit suggested value
                 </label>
                 <input
                   id={editInputId}
@@ -671,15 +669,14 @@ export function ProposalCard() {
       </dl>
 
       <p className="mt-3 border-t border-border pt-2.5 text-xs italic leading-normal text-muted-foreground">
-        &ldquo;{active.quote}&rdquo; — {active.reason}
+        &ldquo;{active.quote}&rdquo; · {active.reason}
       </p>
     </div>
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/* 4. Consent — interactive OAuth scope switches                              */
-/* Source: frontend/src/components/Consent.jsx                                */
+/* 4. Permissions — interactive per-assistant switches                        */
 /* -------------------------------------------------------------------------- */
 
 export function ConsentPanel() {
@@ -713,23 +710,23 @@ export function ConsentPanel() {
     },
   ];
 
-  const grantedTokens = [
-    "persona:read",
-    ...(propose ? ["persona:propose"] : []),
-    ...(write ? ["persona:write"] : []),
-  ];
+  const accessLevel = write
+    ? "Read + Direct edit"
+    : propose
+      ? "Read + Suggest for review"
+      : "Read only";
 
   const summary = write
-    ? "Direct write granted. Changes apply immediately."
+    ? "Direct edits enabled. Changes apply right away."
     : propose
-      ? "Recommended: reads live, queues proposals for review."
-      : "Read-only connection. No edits or proposals allowed.";
+      ? "Recommended: reads live, queues suggestions for your approval."
+      : "Read-only connection. Cannot suggest or change anything.";
 
   return (
     <div className="min-w-0">
       <p className="pb-3 text-[13px] font-medium leading-normal text-foreground">
         Claude wants to connect{" "}
-        <span className="font-normal text-muted-foreground">as maya</span>
+        <span className="font-normal text-muted-foreground">as Maya</span>
       </p>
 
       <div className="divide-y divide-border border-t border-border">
@@ -771,7 +768,7 @@ export function ConsentPanel() {
       </div>
 
       <div className="border-t border-border pt-2.5 text-xs leading-normal">
-        <p className="font-mono text-link">{grantedTokens.join(" · ")}</p>
+        <p className="font-medium text-link">{accessLevel}</p>
         <p className="mt-1 text-muted-foreground">{summary}</p>
       </div>
     </div>
@@ -779,40 +776,55 @@ export function ConsentPanel() {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 5. Open Agent Skills — interactive SKILL.md inspector                      */
-/* Source: backend/skills/<name>/SKILL.md, backend/skill_resources.py         */
+/* 5. Open Agent Skills — plain-English guide inspector                       */
 /* -------------------------------------------------------------------------- */
 
 const SKILLS = [
   {
-    name: "mygist",
-    sub: "Core rules for reading, writing and proposing",
-    excerpt:
-      "1. Read first, and read narrowly.\n2. Asked writes. Inferred proposes.\n   propose_update never writes directly.",
+    id: "mygist",
+    label: "Core rules",
+    summary: "Read narrowly first. Ask before saving anything inferred.",
+    rules: [
+      "Read your context before giving a first substantive answer.",
+      "Save immediately only when you explicitly ask.",
+      "Send everything inferred to your approval queue instead.",
+    ],
   },
   {
-    name: "mygist-reading",
-    sub: "Choosing a scope and lean retrieval",
-    excerpt:
-      "Every scope except minimal returns an index\n{id, title, status, updated_at} plus preferences.\nFetch specifics with get_entity(entity_id=[...]).",
+    id: "mygist-reading",
+    label: "Reading",
+    summary: "Start small instead of pulling your whole history.",
+    rules: [
+      "Use the Minimal slice for quick questions and tone rules.",
+      "Scan summaries first, then open only the exact note needed.",
+      "Never dump the entire profile unless you ask for it.",
+    ],
   },
   {
-    name: "mygist-writing",
-    sub: "Write tools and duplicate advisories",
-    excerpt:
-      "Call get_schema() before guessing field names.\nEnums are closed; do not invent synonyms.\nCheck duplicate advisories before adding.",
+    id: "mygist-writing",
+    label: "Writing",
+    summary: "Keep entries tidy, structured and duplicate-free.",
+    rules: [
+      "Follow your existing section fields instead of inventing new ones.",
+      "Check for similar entries before adding a duplicate.",
+      "Respect your exact wording and labels.",
+    ],
   },
   {
-    name: "mygist-capture",
-    sub: "What is worth proposing, and what is not",
-    excerpt:
-      "Two tests, both required:\n1. Will it still be true in a month?\n2. Can you quote them saying it in evidence?",
+    id: "mygist-capture",
+    label: "Proposing",
+    summary: "Only suggest facts worth remembering next month.",
+    rules: [
+      "Test 1: Will this still be true a month from now?",
+      "Test 2: Can the assistant quote your exact words as evidence?",
+      "Skip one-off chat context and temporary tasks.",
+    ],
   },
 ];
 
 export function SkillsList() {
-  const [selectedName, setSelectedName] = useState(SKILLS[0].name);
-  const active = SKILLS.find((s) => s.name === selectedName) ?? SKILLS[0];
+  const [selectedId, setSelectedId] = useState(SKILLS[0].id);
+  const active = SKILLS.find((s) => s.id === selectedId) ?? SKILLS[0];
 
   return (
     <div className="min-w-0">
@@ -822,40 +834,47 @@ export function SkillsList() {
         className="flex flex-wrap gap-1.5 pb-3"
       >
         {SKILLS.map((skill) => {
-          const isSelected = skill.name === active.name;
+          const isSelected = skill.id === active.id;
           return (
             <button
-              key={skill.name}
+              key={skill.id}
               type="button"
               aria-pressed={isSelected}
-              onClick={() => setSelectedName(skill.name)}
+              onClick={() => setSelectedId(skill.id)}
               className={cn(
-                "landing-press rounded-full px-2.5 py-1 font-mono text-xs leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "landing-press rounded-full px-3 py-1 text-xs font-medium leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 isSelected
                   ? "bg-primary text-primary-foreground"
                   : "bg-background text-foreground hover:bg-secondary",
               )}
             >
-              {skill.name}
+              {skill.label}
             </button>
           );
         })}
       </div>
 
-      <p className="truncate border-t border-border py-2 font-mono text-xs leading-normal text-link">
-        skill://mygist/{active.name}/SKILL.md
+      <p className="border-t border-border py-2.5 text-xs font-medium leading-normal text-link">
+        {active.summary}
       </p>
 
-      <pre className="overflow-x-auto whitespace-pre-wrap border-t border-border pt-2.5 font-mono text-xs leading-relaxed text-foreground">
-        {`---\nname: ${active.name}\ncompatibility: Requires a MyGist MCP server.\n---\n${active.excerpt}`}
-      </pre>
+      <ul className="space-y-1.5 border-t border-border pt-2.5 text-xs leading-relaxed text-foreground">
+        {active.rules.map((rule) => (
+          <li key={rule} className="flex items-start gap-2">
+            <Check
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <span>{rule}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/* 6. Declarative sections — interactive optional toggles & custom pack add   */
-/* Source: backend/section_packs/<key>/manifest.json                          */
+/* 6. Customisable sections — toggle optional & add custom sections           */
 /* -------------------------------------------------------------------------- */
 
 const CORE_SECTIONS = [
@@ -902,12 +921,10 @@ export function SectionChips() {
   return (
     <div className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 text-xs leading-normal">
-        <span className="font-mono tabular-nums text-muted-foreground">
+        <span className="font-medium tabular-nums text-foreground">
           {enabledCount} sections enabled
         </span>
-        <span className="text-muted-foreground">
-          Click optional or + packs
-        </span>
+        <span className="text-muted-foreground">Toggle optional or add one</span>
       </div>
 
       <div className="flex flex-wrap gap-1.5 border-t border-border pt-3">
@@ -967,16 +984,20 @@ export function SectionChips() {
         })}
       </div>
 
-      <pre className="mt-3 overflow-x-auto border-t border-border pt-2.5 font-mono text-xs leading-relaxed text-muted-foreground">
-        {`// backend/section_packs/${focusedPack.key}/manifest.json\n{ "key": "${focusedPack.key}", "title": "${focusedPack.title}", "position": ${focusedPack.position} }`}
-      </pre>
+      <div className="mt-3 border-t border-border pt-2.5">
+        <p className="text-xs leading-normal text-muted-foreground">
+          Custom section template
+        </p>
+        <pre className="mt-1 overflow-x-auto font-mono text-xs leading-relaxed text-foreground">
+          {`{ "key": "${focusedPack.key}", "title": "${focusedPack.title}", "position": ${focusedPack.position} }`}
+        </pre>
+      </div>
     </div>
   );
 }
 
 /* -------------------------------------------------------------------------- */
 /* 7. Self-hostable quick start — interactive command switcher + copy         */
-/* Source: README.md lines 54-55, Dockerfile, lib/clients.js                  */
 /* -------------------------------------------------------------------------- */
 
 const TERMINAL_TABS = [
@@ -990,16 +1011,16 @@ const TERMINAL_TABS = [
   {
     id: "mcp",
     label: "MCP CLI",
-    caption: "Point any MCP client at your own instance",
+    caption: "Point your local tools at your own instance",
     command:
       "claude mcp add --transport http mygist \\\n  http://127.0.0.1:1120/mcp\ncodex mcp add mygist --url http://127.0.0.1:1120/mcp",
   },
   {
     id: "backup",
     label: "Backup",
-    caption: "Full restorable JSON archive on demand",
+    caption: "Download a complete archive whenever you want",
     command:
-      'curl -H "Authorization: Bearer mg_…" \\\n  http://127.0.0.1:1120/api/export/backup \\\n  -o mygist-backup.zip',
+      'curl -H "Authorization: Bearer <token>" \\\n  http://127.0.0.1:1120/api/export/backup \\\n  -o mygist-backup.zip',
   },
 ];
 
@@ -1040,7 +1061,7 @@ export function Terminal() {
                 className={cn(
                   "landing-press rounded-full px-2.5 py-1 font-mono text-xs leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-ground-inverse",
                   selected
-                    ? "bg-on-inverse text-ground-inverse font-medium"
+                    ? "bg-on-inverse font-medium text-ground-inverse"
                     : "bg-on-inverse/10 text-on-inverse/80 hover:text-on-inverse",
                 )}
               >
@@ -1097,83 +1118,119 @@ export function Terminal() {
 
 export function PreferencesMock({ preset = HERO_PRESETS[0] }) {
   const fields = [
-    ["Tone", preset.tone],
-    ["Detail level", preset.detail],
-    ["Locale", preset.locale],
+    ["Tone", preset.tone, true],
+    ["Detail level", preset.detail, true],
+    ["Locale", preset.locale, false],
   ];
 
   return (
-    <div className="flex h-full flex-col bg-background text-left">
-      <div className="flex items-center justify-between border-b border-border px-3 py-2 sm:px-4 sm:py-2.5">
-        <span className="flex items-center gap-1.5">
-          <Mark className="h-3.5 w-3.5 text-primary" />
-          <span className="font-display text-[13px] font-semibold leading-normal tracking-tight text-foreground">
+    <div className="flex h-full flex-col bg-card text-left">
+      {/* Minimal clean window bar */}
+      <div className="flex items-center justify-between border-b border-border bg-secondary/50 px-5 py-3">
+        <div className="flex items-center gap-2">
+          <Mark className="h-4 w-4 text-primary" />
+          <span className="font-display text-sm font-semibold leading-normal tracking-tight text-foreground">
             MyGist
           </span>
-        </span>
-        <span className="flex items-center gap-2 text-xs leading-normal text-muted-foreground">
-          <span className="hidden text-muted-foreground sm:inline">Saved</span>
-          <span className="font-medium text-foreground">Maya</span>
+        </div>
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium leading-normal text-muted-foreground">
+          <Check className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+          <span>Saved</span>
         </span>
       </div>
 
-      <div className="min-h-0 flex-1 px-3 py-3 sm:px-4 sm:py-4">
-        <p className="text-xs font-semibold leading-normal text-foreground sm:text-sm">
-          Preferences · Communication
-        </p>
+      {/* Persona header + preferences */}
+      <div className="flex flex-1 flex-col p-5 sm:p-6">
+        <div className="flex items-center justify-between gap-3 pb-4">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold leading-normal text-foreground">
+              Maya Ellis
+            </p>
+            <p className="text-xs leading-normal text-muted-foreground">
+              Preferences · Communication
+            </p>
+          </div>
+          <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium leading-normal text-foreground">
+            Always on
+          </span>
+        </div>
 
-        <dl className="mt-2.5 divide-y divide-border border-t border-border">
-          {fields.map(([label, value]) => (
-            <div key={label} className="py-2 sm:py-2.5">
-              <dt className="text-[11px] leading-normal text-muted-foreground">
+        <dl className="divide-y divide-border border-t border-border">
+          {fields.map(([label, value, dynamic]) => (
+            <div key={label} className="py-3 last:pb-0">
+              <dt className="text-xs leading-normal text-muted-foreground">
                 {label}
               </dt>
-              <dd className="mt-0.5 text-xs font-medium leading-normal text-foreground sm:text-[13px]">
+              <dd
+                key={dynamic ? `${label}-${preset.id}` : label}
+                data-motion="fade"
+                className="mt-1 text-sm font-medium leading-normal text-foreground"
+              >
                 {value}
               </dd>
             </div>
           ))}
         </dl>
+
+        <p className="mt-auto border-t border-border pt-4 text-xs leading-normal text-muted-foreground">
+          Updated once in MyGist, ready in every connected assistant.
+        </p>
       </div>
     </div>
   );
 }
 
 /**
- * The hero pair, right: an unbranded assistant reading that persona over MCP.
- * Deliberately plain: no chat client chrome, no client name or trademark.
+ * The hero pair, right: a spacious, unbranded assistant reading Maya's saved
+ * preferences. Deliberately plain: no chat client chrome or brand names.
  */
 export function AssistantMock({ preset = HERO_PRESETS[0] }) {
   return (
-    <div className="flex h-full flex-col gap-3 bg-card p-4 text-left sm:p-5">
-      <p className="text-xs leading-normal text-muted-foreground sm:text-[13px]">
-        Draft a reply to the Northgate newsletter feedback.
-      </p>
-
-      <div className="flex items-center gap-2 border-y border-border py-2">
-        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-        <span className="font-mono text-xs font-medium leading-normal text-foreground">
-          get_context
+    <div className="flex h-full flex-col bg-card text-left">
+      <div className="flex items-center justify-between border-b border-border bg-secondary/50 px-5 py-3">
+        <span className="text-xs font-medium leading-normal text-muted-foreground">
+          New conversation
         </span>
-        <span className="truncate font-mono text-xs leading-normal text-muted-foreground">
-          scope: minimal
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium leading-normal text-link">
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Connected to MyGist</span>
         </span>
-        <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-primary" />
       </div>
 
-      <div
-        key={preset.id}
-        data-motion="fade"
-        className="space-y-2 text-xs leading-relaxed text-foreground sm:text-[13px]"
-      >
-        {preset.paragraphs.map((paragraph, idx) => (
-          <p key={idx}>{paragraph}</p>
-        ))}
-      </div>
+      <div className="flex flex-1 flex-col gap-4 p-5 sm:p-6">
+        <div className="border-b border-border pb-4">
+          <p className="text-xs font-medium leading-normal text-muted-foreground">
+            You
+          </p>
+          <p className="mt-1 text-sm font-medium leading-relaxed text-foreground">
+            Draft a reply to the Northgate newsletter feedback.
+          </p>
+        </div>
 
-      <p className="mt-auto border-t border-border pt-2.5 text-xs leading-normal text-muted-foreground">
-        {preset.footnote}
-      </p>
+        <div className="flex items-center gap-2 text-xs leading-normal text-muted-foreground">
+          <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+          <span>
+            Read Maya&rsquo;s Preferences ·{" "}
+            <span className="font-medium text-foreground">
+              Tone &amp; Locale
+            </span>
+          </span>
+        </div>
+
+        <div
+          key={preset.id}
+          data-motion="fade"
+          className="space-y-3 text-sm leading-[1.65] text-foreground"
+        >
+          {preset.paragraphs.map((paragraph, idx) => (
+            <p key={idx}>{paragraph}</p>
+          ))}
+        </div>
+
+        <p className="mt-auto border-t border-border pt-4 text-xs leading-normal text-muted-foreground">
+          {preset.footnote}
+        </p>
+      </div>
     </div>
   );
 }

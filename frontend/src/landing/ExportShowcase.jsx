@@ -277,7 +277,7 @@ export function ExportShowcase() {
             </div>
           </div>
 
-          {/* Document body or credential-guard 422 refusal */}
+          {/* Document body or credential-guard refusal */}
           <div className="p-5 sm:p-6">
             {simulateSecret ? (
               <div role="alert" className="py-4">
@@ -287,16 +287,17 @@ export function ExportShowcase() {
                     aria-hidden="true"
                   />
                   <div className="min-w-0">
-                    <p className="font-mono text-xs font-medium text-destructive">
-                      HTTP 422 · Export blocked by credential scanner
+                    <p className="text-xs font-semibold leading-normal text-destructive">
+                      Export paused · Potential key or password found
                     </p>
                     <p className="mt-2 text-sm font-medium leading-relaxed text-foreground">
                       This looks like it contains a password or a key, so MyGist
                       will not export it. Remove it from About in the editor.
                     </p>
                     <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                      Checked against backend/secret_patterns.py before anything
-                      is rendered. The matched secret is never echoed back.
+                      MyGist checks for tokens, keys and passwords before
+                      anything leaves your account, and never repeats the secret
+                      back.
                     </p>
                   </div>
                 </div>
@@ -316,7 +317,7 @@ export function ExportShowcase() {
             <span>{EXPORT_SHOWCASE.appSurface}</span>
             <span className="font-mono tabular-nums">
               {simulateSecret
-                ? "0 bytes emitted"
+                ? "Nothing exported"
                 : `${renderedMarkdown.length.toLocaleString()} chars · ${liveLineCount} lines`}
             </span>
           </div>

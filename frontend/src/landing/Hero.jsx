@@ -8,18 +8,16 @@ import { HERO, CLIENTS } from "./content";
 import { AssistantMock, HERO_PRESETS, PreferencesMock } from "./mini";
 import { Column } from "./primitives";
 import { WaitlistForm } from "./WaitlistForm";
-import { Safari } from "@/components/ui/safari";
 
 /**
  * The hero.
  *
- * Left-aligned editorial header paired with the waitlist control on desktop so
- * every section down the page shares one strong vertical axis. Directly below,
- * a live tone switcher lets visitors change Maya's saved preference and watch
- * the unbranded assistant rewrite its reply in real time.
+ * Left-aligned editorial opening on solid paper ground (guaranteeing crisp
+ * WCAG AA contrast on every line of copy), followed by a full-bleed edge-to-
+ * edge atmospheric stage carrying the interactive MyGist <-> Assistant demo.
  *
- * The gradient field stays anchored strictly behind `ProductShot` so no text
- * ever composites over artwork and contrast remains deterministically checkable.
+ * The background artwork spans the entire viewport width and fades smoothly to
+ * paper top and bottom so it feels immersive and never clips abruptly.
  */
 export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
   const authPrompt = signedIn ? HERO.openApp : HERO.signIn;
@@ -30,7 +28,7 @@ export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
   return (
     <section
       id="top"
-      className="relative overflow-hidden bg-background pt-14 md:pt-20 lg:pt-24"
+      className="relative overflow-x-clip bg-background pt-14 md:pt-20 lg:pt-24"
     >
       <Column className="relative z-10">
         <div className="grid gap-10 lg:grid-cols-12 lg:items-end lg:gap-12">
@@ -61,13 +59,12 @@ export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
           </div>
         </div>
 
-        {/* Interactive tone bar: sits outside the aria-hidden visual frames so
-            keyboard and screen-reader users can test-drive the live pairing. */}
+        {/* Interactive tone bar sitting cleanly on paper above the stage */}
         <div className="mx-auto mt-12 max-w-[1040px] md:mt-16">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-muted-foreground">
-                Try editing Maya&rsquo;s tone:
+                Try changing Maya&rsquo;s tone:
               </span>
               <div
                 role="group"
@@ -83,7 +80,7 @@ export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
                       aria-pressed={selected}
                       onClick={() => setPresetId(preset.id)}
                       className={cn(
-                        "landing-press inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                        "landing-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                         selected
                           ? "bg-primary text-primary-foreground"
                           : "border border-input bg-background text-foreground hover:bg-secondary",
@@ -100,14 +97,28 @@ export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
             </div>
             <p
               aria-live="polite"
-              className="font-mono text-xs leading-normal text-muted-foreground"
+              className="text-xs leading-normal text-muted-foreground"
             >
-              Saved in MyGist · read via get_context(scope=&quot;minimal&quot;)
+              Saved in MyGist · applied automatically in your next chat
             </p>
           </div>
         </div>
+      </Column>
 
-        <ProductShot preset={activePreset} />
+      {/* Full-bleed atmospheric stage: spans viewport edge-to-edge and melts
+          smoothly into paper above and below so the gradient never cuts off. */}
+      <div className="relative mt-4 w-full py-10 md:py-14 lg:py-16">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[url('/landing/hero-field-light.webp')] bg-cover bg-[position:34%_44%] bg-no-repeat [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,#000_18%,#000_82%,transparent_100%)] [mask-image:linear-gradient(to_bottom,transparent_0%,#000_18%,#000_82%,transparent_100%)] dark:bg-[url('/landing/hero-field-dark.webp')]"
+        />
+
+        <Column className="relative z-10">
+          <ProductShot preset={activePreset} />
+        </Column>
+      </div>
+
+      <Column className="relative z-10">
         <ClientStrip />
       </Column>
     </section>
@@ -115,34 +126,27 @@ export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
 }
 
 /**
- * The pair: what you write once in MyGist, and what an unbranded assistant
- * receives over MCP.
+ * The pair: what you save once in MyGist, and how any unbranded assistant
+ * writes back using those rules.
  *
- * Marked `aria-hidden="true"` so the mock persona's labels and headings never
- * pollute the page's document outline. The assistant pane carries no client
- * chrome, product name or trademark.
+ * Spacious 5:7 split on desktop (sidebar-proportioned editor + full chat reply)
+ * with no rigid aspect-ratio squeeze. Marked `aria-hidden="true"` so decorative
+ * demo copy stays out of the heading outline.
  */
 function ProductShot({ preset }) {
   return (
     <div
       aria-hidden="true"
-      className="landing-stage-enter relative mx-auto max-w-[1040px]"
+      className="landing-stage-enter mx-auto max-w-[1040px]"
     >
-      <div className="pointer-events-none absolute -inset-x-24 -bottom-12 -top-4 -z-10 bg-[url('/landing/hero-field-light.webp')] bg-cover bg-center bg-no-repeat [-webkit-mask-image:radial-gradient(ellipse_at_center,#000_55%,transparent_88%)] [mask-image:radial-gradient(ellipse_at_center,#000_55%,transparent_88%)] dark:bg-[url('/landing/hero-field-dark.webp')] md:-inset-x-48 md:-bottom-16" />
-
-      <div className="relative z-10 flex flex-col items-stretch gap-3 md:flex-row md:items-center md:gap-0">
-        <div className="min-w-0 flex-1 drop-shadow-2xl">
-          <Safari url="mygist.thuradev.qzz.io">
-            <div className="h-full overflow-hidden bg-background">
-              <PreferencesMock preset={preset} />
-            </div>
-          </Safari>
+      <div className="grid items-stretch gap-3 lg:grid-cols-[minmax(0,5fr)_auto_minmax(0,7fr)] lg:gap-4">
+        <div className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-[0_24px_56px_-24px_hsl(24_10%_10%/0.24)]">
+          <PreferencesMock preset={preset} />
         </div>
 
         <Connector />
 
-        {/* Matched to the Safari screen aspect so the pair reads as one system. */}
-        <div className="min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-card shadow-xl md:aspect-[1200/700]">
+        <div className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
           <AssistantMock preset={preset} />
         </div>
       </div>
@@ -152,26 +156,25 @@ function ProductShot({ preset }) {
 
 function Connector() {
   return (
-    <div className="flex shrink-0 flex-col items-center justify-center md:flex-row md:px-2.5">
-      <span className="h-3 w-px bg-border md:h-px md:w-4" />
-      <span className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-card text-foreground">
-        <ArrowDown className="h-3.5 w-3.5 md:hidden" />
-        <ArrowRight className="hidden h-3.5 w-3.5 md:block" />
+    <div className="flex shrink-0 flex-col items-center justify-center lg:flex-row">
+      <span className="h-3 w-px bg-border lg:h-px lg:w-3" />
+      <span className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm">
+        <ArrowDown className="h-4 w-4 lg:hidden" />
+        <ArrowRight className="hidden h-4 w-4 lg:block" />
       </span>
-      <span className="h-3 w-px bg-border md:h-px md:w-4" />
+      <span className="h-3 w-px bg-border lg:h-px lg:w-3" />
     </div>
   );
 }
 
 /**
- * Flat editorial MCP client roster. Replaces pill-chip soup with a hairline-
- * anchored bar where verified third-party marks stay unmodified in colour.
+ * Flat editorial MCP client roster anchored cleanly on paper below the stage.
  */
 function ClientStrip() {
   return (
-    <div className="mt-16 border-t border-border pb-20 pt-8 md:mt-20 md:pb-28 md:pt-10">
+    <div className="mt-4 border-t border-border pb-20 pt-8 md:mt-6 md:pb-28 md:pt-10">
       <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
-        <div className="max-w-[50ch]">
+        <div className="max-w-[52ch]">
           <p className="text-sm font-medium text-foreground">
             {HERO.clientsCaption}
           </p>
