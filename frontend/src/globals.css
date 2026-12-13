@@ -410,3 +410,84 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 body:has([data-selection-bar]) .feedback-island {
   bottom: calc(5.5rem + env(safe-area-inset-bottom));
 }
+
+/* Landing page typography, browser surfaces, and restrained motion.
+   Scoped to `.landing-surface` so the authenticated editor keeps Geist
+   untouched while the marketing surface pairs Stack Sans Notch with
+   IBM Plex Sans and IBM Plex Mono. */
+.landing-surface {
+  --landing-font-sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --landing-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+  font-family: var(--landing-font-sans);
+  caret-color: hsl(var(--primary));
+  text-rendering: optimizeLegibility;
+}
+
+.landing-surface ::selection {
+  background-color: hsl(var(--primary) / 0.18);
+  color: hsl(var(--foreground));
+}
+
+.landing-surface .font-mono {
+  font-family: var(--landing-font-mono);
+}
+
+.landing-surface h1,
+.landing-surface h2,
+.landing-surface h3 {
+  text-wrap: balance;
+}
+
+.landing-surface p {
+  text-wrap: pretty;
+}
+
+@keyframes landing-stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.landing-stage-enter {
+  animation: landing-stage-in var(--duration-slow) var(--ease-out-strong) both;
+}
+
+.landing-press {
+  transition: transform var(--duration-fast) var(--ease-out-strong),
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    color var(--duration-fast) ease;
+}
+
+.landing-press:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .landing-hover-lift {
+    transition: transform var(--duration-medium) var(--ease-out-strong),
+      border-color var(--duration-fast) ease;
+  }
+  .landing-hover-lift:hover {
+    transform: translateY(-1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-stage-enter {
+    animation-name: none;
+    opacity: 1;
+    transform: none;
+  }
+  .landing-press:active:not(:disabled),
+  .landing-hover-lift:hover {
+    transform: none;
+  }
+}

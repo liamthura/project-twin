@@ -10,46 +10,31 @@
  *   > The rule: a bento visual cites a file.
  *
  * The same rule applies to prose. Nothing here describes behaviour that is not
- * in the repository, and the `source` fields say where to check.
+ * in the repository or confirmed in the 2026-12-11 product specs, and the
+ * `source` fields say where to check.
  */
 import { hasMark } from "@/lib/clients.js";
 
 export const HERO = {
-  eyebrow: "Portable context for AI",
   headline: "Explain yourself once.",
-  body: "Every new chat starts from nothing. You explain your role again, your stack again, how you like answers written. MyGist keeps all of that in one place and hands it to whichever assistant you open.",
+  body: "Every new chat starts from nothing. MyGist keeps your role, stack, projects and writing preferences in one personal context hub, served live to MCP clients with open Agent Skills, or exported as NAME.md for any assistant without MCP.",
   cta: "Join the waitlist",
   emailPlaceholder: "you@email.com",
   note: "Invite-only while it's small. One email when your invite lands.",
   signIn: { prefix: "Already have a code?", label: "Sign in." },
   openApp: { prefix: "You're signed in.", label: "Open the app." },
-  /**
-   * The caption under the client chips, moved out of Hero.jsx so it sits with
-   * the rest of the copy deck.
-   *
-   * MCP is defined here because this is where the page first uses it, and for
-   * three builds it was never defined at all -- it appeared as the payoff line
-   * under the hero's proof, to an audience that is half people who have never
-   * heard of it. Twelve words costs the developer half of the audience nothing
-   * and stops the other half deciding they are in the wrong place.
-   */
-  clientsCaption: "One URL. Any assistant that speaks MCP picks it up.",
+  clientsCaption: "Connect once over MCP, or take a clean NAME.md file anywhere else.",
   clientsNote:
-    "MCP is the open standard AI clients use to plug into outside tools.",
+    "MCP is the open standard AI clients use to connect to outside tools. Agent Skills keep how they read and propose consistent.",
+  source:
+    "PRODUCT.md, README.md, docs/superpowers/specs/2026-12-11-persona-export-design.md",
 };
 
 /**
- * Clients named in the README as speaking MCP. Chips, in the hero.
+ * Clients named in the README as speaking MCP.
  *
  * `mark` says whether a logo file exists in public/landing/logos/, and comes
- * from `lib/clients.js` rather than from a boolean typed here. The install
- * roster needs the same fact, and two copies of it drift the day a missing
- * logo finally lands: `design/logos/README.md` names two that are still
- * outstanding.
- *
- * This list is deliberately NOT the install roster. It answers "who speaks
- * MCP", which includes Notion AI, and the roster answers "who do we have
- * install steps for", which does not.
+ * from `lib/clients.js` rather than from a boolean typed here.
  */
 export const CLIENTS = [
   { name: "Claude", slug: "claude", mark: hasMark("claude") },
@@ -61,141 +46,262 @@ export const CLIENTS = [
 ];
 
 export const STEPS = {
-  eyebrow: "How it works",
-  headline: "Three steps.",
-  sub: "After that, every chat starts with you already in it.",
+  headline: "Three steps, then every chat starts with you.",
+  sub: "Keep one personal store instead of re-typing instructions or leaking private context into shared repositories.",
   items: [
     {
-      title: "Write your gist.",
-      // Not "edit it by hand", which was the old wording: to someone who has
-      // never seen the product that means editing JSON, and it reads as
-      // harder rather than as more flexible. Both real doors, named plainly.
-      body: "Your role, your stack, how you want answers written. Type it into the web editor, or tell an assistant and approve what it suggests.",
+      step: "Step 1",
+      title: "Write your gist once.",
+      body: "Your role, stack, projects and how you want answers written. Edit directly in the web app, or let an assistant suggest durable changes for your approval.",
+      source: "PRODUCT.md, backend/section_packs/*/manifest.json",
     },
     {
-      title: "Connect a client.",
-      // Was: "Paste one URL. Clients that speak OAuth get a consent screen
-      // where you pick what they may do. Anything without a browser uses a
-      // scoped token." Three unfamiliar terms in one thirty-word sentence, in
-      // the section whose entire job is making this sound easy. The three
-      // choices named here are the real ones, verbatim from Consent.jsx; OAuth
-      // and scoped tokens still live in the FAQ, which is where the person who
-      // wants them looks.
-      body: "Paste one URL into your assistant's settings. It asks what it may do: read your gist, suggest changes for your approval, or change it directly. You choose.",
+      step: "Step 2",
+      title: "Connect over MCP, or export NAME.md.",
+      body: "Paste one URL into any MCP client and choose what it may do on the consent screen: read, suggest for approval, or write directly. For tools without MCP, copy or download a scoped Markdown file.",
+      source:
+        "frontend/src/components/Consent.jsx, docs/superpowers/specs/2026-12-11-persona-export-design.md",
     },
     {
-      title: "It travels.",
-      body: "Open something else tomorrow and it already knows the same things.",
+      step: "Step 3",
+      title: "Your context travels.",
+      body: "Open a different coding agent or general assistant tomorrow and it already knows the same rules, with zero lock-in to one vendor's memory.",
+      source: "PRODUCT.md, backend/skills/*/SKILL.md",
     },
   ],
 };
 
 /**
- * The bento. `span` matches the Figma grid: three columns, three rows, every
- * row summing to three.
+ * Multi-level personal context export (NAME.md) interactive preview.
+ * Source: docs/superpowers/specs/2026-12-11-persona-export-design.md
+ * (Sections 2, 3, 4, 8, 9 and 10).
  *
- * `source` is the file the tile's claim is checked against. A tile with no
- * source has not been checked -- that column exists because the first pass
- * invented all five of the 1-col visuals and every one was wrong.
+ * Uses the repository's landing demo persona (Maya Ellis) so the hero, export
+ * showcase and feature specimens stay coherent as one account.
+ */
+export const EXPORT_SHOWCASE = {
+  headline: "Live over MCP. Portable as NAME.md.",
+  sub: "MCP is the primary channel when a client supports it. When you are in ChatGPT Custom Instructions, Claude Projects or another personal client setup, export one deterministic Markdown file at the exact level of detail you want.",
+  filename: "LIAM.md",
+  appSurface: "Copy or download from Settings -> Data, or ask a connected agent for the resource URI.",
+  neverExportedTitle: "Never leaves your account in NAME.md",
+  neverExported: [
+    {
+      label: "Circle & third-party notes",
+      detail: "Other people's names and notes are excluded at every level.",
+    },
+    {
+      label: "Contact details, nationality & credentials",
+      detail: "Emails, links, instance URLs, tokens and secret patterns are never rendered.",
+    },
+    {
+      label: "Deterministic, no model involved",
+      detail: "Rendered straight from stored fields with nothing summarised or inferred.",
+    },
+    {
+      label: "Approval stays with you",
+      detail: "MyGist never writes into shared repositories; you preview, copy or download.",
+    },
+  ],
+  levels: [
+    {
+      key: "minimal",
+      label: "Minimal",
+      uri: "mygist://export/minimal",
+      budget: "Up to 2,000 chars · 25 lines",
+      bestFor: "Pasting into a fresh chat or tight custom instructions box.",
+      markdown: `<!-- MyGist export: LIAM.md, minimal, 11 December 2026 -->
+# Liam
+
+Written by MyGist on 11 December 2026 from Liam's persona, at the minimal
+level. It is a copy, so it can be out of date.
+
+## At a glance
+
+- **Call them** Liam.
+- **Role**: Backend developer at Acme.
+- **About**: I build small tools for people who live in AI assistants all day.
+- **How to write for them**:
+  - Short answers, code first and explanation after.
+  - Lead with the recommendation; list alternatives only if I ask.
+
+The rest of Liam's persona is in MyGist. If the \`mygist\` MCP server is
+connected, \`search_context\` and \`get_entity\` read it, and \`get_context\`
+gives an overview.`,
+    },
+    {
+      key: "standard",
+      label: "Standard",
+      uri: "mygist://export/standard",
+      budget: "Up to 4,000 chars · 40 lines",
+      bestFor: "Claude Projects, ChatGPT Custom Instructions, or an ongoing personal setup.",
+      markdown: `<!-- MyGist export: LIAM.md, standard, 11 December 2026 -->
+# Liam
+
+Written by MyGist on 11 December 2026 from Liam's persona, at the standard
+level. It is a copy, so it can be out of date.
+
+## At a glance
+
+- **Call them** Liam.
+- **Role**: Backend developer at Acme.
+- **About**: I build small tools for people who live in AI assistants all day.
+- **How to write for them**:
+  - Short answers, code first and explanation after.
+  - Lead with the recommendation; list alternatives only if I ask.
+
+## Working with them
+
+- **Based in**: Manchester.
+- **Stack**: Python; Postgres; Docker.
+- **Likes** dry humour. **Dislikes** unsolicited sales tone.
+- **How they like to learn**: worked examples before theory. Not video tutorials.
+- **On their mind**: Solterra, a solar output tracker.
+
+The rest of Liam's persona is in MyGist. If the \`mygist\` MCP server is
+connected, \`search_context\` and \`get_entity\` read it, and \`get_context\`
+gives an overview.`,
+    },
+    {
+      key: "professional",
+      label: "Professional",
+      uri: "mygist://export/professional",
+      budget: "Up to 32,000 chars",
+      bestFor: "A full working record: organisation, skills, projects, goals and inventory.",
+      markdown: `<!-- MyGist export: LIAM.md, professional, 11 December 2026 -->
+# Liam
+
+Written by MyGist on 11 December 2026 from Liam's persona, at the professional
+level. It is a copy, so it can be out of date.
+
+## At a glance & working with them
+(Includes everything from Minimal and Standard, plus organisation and languages.)
+
+## Projects
+
+- **Solterra**
+  Status: active · Solar output tracker and inverter dashboard.
+- **MyGist**
+  Status: active · MCP-first personal context hub.
+
+## Goals
+
+- **Ship multi-level NAME.md export and Agent Skills conformance**
+
+## Knowledge
+
+- **Python** (expert) · **Postgres** (proficient) · **Docker** (proficient)
+
+The rest of Liam's persona is in MyGist. Contact details, nationality and
+Circle remain excluded.`,
+    },
+    {
+      key: "full",
+      label: "Full",
+      uri: "mygist://export/full",
+      budget: "Unbounded · every enabled section",
+      bestFor: "Everything about you that MyGist may export, in one readable document.",
+      markdown: `<!-- MyGist export: LIAM.md, full, 11 December 2026 -->
+# Liam
+
+Written by MyGist on 11 December 2026 from Liam's persona, at the full
+level. It is a copy, so it can be out of date.
+
+## Included in Full
+- Everything from Minimal, Standard and Professional
+- Lifestyle, hobbies, values and wellness
+- Learning log, reading notes, Media and Aesthetics (when enabled)
+
+## Always excluded
+- Circle (other people), contact details, nationality, instance URL, tokens
+  and any disabled section. Use Settings -> Data -> Export backup for a full
+  restorable JSON archive.`,
+    },
+  ],
+  source: "docs/superpowers/specs/2026-12-11-persona-export-design.md",
+};
+
+/**
+ * Architectural feature breakdown.
+ * Every tile names the repository file or confirmed spec its claim is checked
+ * against.
  */
 export const BENTO = {
-  eyebrow: "What it does",
-  headline: "Everything your assistants can ask for.",
-  /**
-   * Seven tiles at one weight, in one flat grid, served two audiences asking
-   * opposite questions -- "is this safe" and "is this powerful" -- and made
-   * the reader rank them. Two labelled groups of four and three, both within
-   * the four-item chunk that scanning tolerates.
-   *
-   * `group` keys into GROUPS below. Row spans still sum to three within each
-   * group, which is what keeps the grid intact: 2+1 and 2+1 in the first,
-   * 1+1+1 in the second.
-   */
+  headline: "Built for control, not vendor lock-in.",
+  sub: "Two equal doors into one store: your connected assistants and the web editor.",
   groups: [
-    { key: "read", label: "What assistants can do with it" },
-    { key: "extend", label: "What you can do with it" },
+    { key: "read", label: "How assistants read and propose" },
+    { key: "extend", label: "Open standards and ownership" },
   ],
-  /**
-   * Every tile above names the file its claim was checked against, and until
-   * now that was invisible to the reader. One page-level line rather than a
-   * path under each tile: the discipline is worth showing, seven file paths on
-   * a marketing page is not, and half the audience does not read paths.
-   */
   sourcing:
-    "Every claim on this page names the file it was checked against.",
+    "Every claim on this page names the repository file it was checked against.",
   tiles: [
     {
       id: "scoped-reads",
       group: "read",
       span: 2,
       title: "Scoped reads",
-      body: "An assistant asks for a named scope and gets that slice. Minimal is your name and role; professional adds your tone rules and what you're working on.",
-      source: "backend/server.py:2813",
+      body: "An assistant asks for a named scope and gets only that slice, capped at 32,000 characters. Minimal carries your name, role and tone rules; professional adds your stack, projects and goals.",
+      source: "backend/server.py, backend/section_packs/*/manifest.json",
     },
     {
       id: "search",
       group: "read",
       span: 1,
-      title: "Search",
-      body: "MyGist returns ranked snippets first and fetches a whole entry only when one is needed, so a long persona never floods the conversation.",
+      title: "Lean hybrid search",
+      body: "MyGist returns ranked full-text and optional pgvector snippets first, then fetches a full entry only via get_entity when needed, so a long persona never floods the conversation.",
       source: "backend/search_index.py",
-    },
-    {
-      id: "sections",
-      group: "extend",
-      span: 1,
-      title: "Your sections",
-      body: "Ten sections to start with, and adding an eleventh is one declarative file, so your gist can hold whatever you keep track of.",
-      source: "backend/section_packs/*/manifest.json",
     },
     {
       id: "proposals",
       group: "read",
       span: 2,
-      title: "Proposals",
-      body: "Nothing lands until you say so. An assistant that notices something durable proposes it, with its reasoning and a quote from you, and you approve, edit, or reject it for good.",
-      source: "backend/scopes.py",
+      title: "Approval-gated proposals",
+      body: "Nothing lands behind your back. When an assistant spots something durable, it proposes an update with its reasoning and your exact quote. You approve, edit, or reject it for good.",
+      source: "backend/proposals_store.py, backend/scopes.py",
     },
     {
       id: "consent",
       group: "read",
       span: 1,
-      title: "Consent",
-      body: "Connecting takes one URL, and on the consent screen you choose whether a client can read, suggest changes for you to approve, or write directly.",
+      title: "Explicit consent per client",
+      body: "Connect with one URL over OAuth or a scoped bearer token. Choose whether each client may read, suggest changes for approval, or write directly.",
       source: "frontend/src/components/Consent.jsx",
     },
     {
       id: "skills",
       group: "extend",
       span: 1,
-      title: "Skills",
-      body: "Four short guides ship with MyGist, covering how to read a gist and what's worth proposing, so behaviour holds up whichever client you're in.",
-      source: "skills/*/SKILL.md",
+      title: "Open Agent Skills",
+      body: "Four Markdown guides follow the Agent Skills standard and ship over MCP at skill://mygist/<name>/SKILL.md or as files, keeping reading and proposing consistent across clients.",
+      source: "backend/skills/*/SKILL.md, backend/skill_resources.py",
+    },
+    {
+      id: "sections",
+      group: "extend",
+      span: 1,
+      title: "Declarative sections",
+      body: "Ten persona sections out of the box, and adding an eleventh is one declarative JSON manifest with no backend or frontend code.",
+      source: "backend/section_packs/*/manifest.json",
     },
     {
       id: "self-host",
       group: "extend",
       span: 1,
-      title: "Run it yourself",
-      body: "One Docker image serves the editor, the API and the MCP endpoint. Point it at your own Postgres and nobody else is hosting your data.",
-      source: "README.md, Dockerfile",
+      title: "Your own Postgres, erasable",
+      body: "One Docker image serves the editor, REST API, MCP endpoint and docs. Point it at your own Postgres, export anytime, or delete your account cleanly.",
+      source: "README.md, Dockerfile, frontend/src/components/settings/DeleteAccount.jsx",
     },
   ],
 };
 
 /**
- * Nine questions in three groups, built against the Checklist Design FAQ
- * checklist. Every answer is lifted from the repository: seven from
- * docs-site/content/docs/use/faq.mdx (the canonical FAQ, already grouped by
- * topic), the rest from README.md and Consent.jsx.
+ * Nine questions in three groups, built against docs-site/content/docs/use/faq.mdx,
+ * README.md, Consent.jsx, and the 2026-12-11 persona export design.
  *
- * Every question ships closed. An earlier cut opened the first of each group
- * so three answers were readable without a click; `Faq.jsx` records the
- * decision to change it, and `Landing.test.jsx` asserts all nine are shut.
- * This comment said the opposite for as long as both of those were true.
+ * Every question ships closed (asserted in Landing.test.jsx).
  */
 export const FAQ = {
-  eyebrow: "FAQ",
   headline: "Common questions.",
   sub: "The nine that come up most. The rest are in the docs.",
   groups: [
@@ -204,15 +310,15 @@ export const FAQ = {
       items: [
         {
           q: "Which AI clients does this work with?",
-          a: "Anything that speaks MCP: Claude, Codex, Cursor, Raycast, Notion AI, Hermes. Clients that speak OAuth connect with nothing but the URL, through a consent screen; anything without a browser uses a scoped token.",
+          a: "Any client that speaks MCP: Claude, Codex, Cursor, Raycast, Notion AI and Hermes. Clients that speak OAuth connect with the URL and a consent screen; anything without a browser uses a scoped token. For assistants without MCP, such as ChatGPT Custom Instructions or Claude Projects, you can export a clean NAME.md file.",
         },
         {
           q: "How is this different from my client's built-in memory?",
-          a: "Built-in memory lives inside one product and stays there when you move tools. MyGist is a Postgres database you control, reachable by anything that speaks MCP, and structured enough that a client can ask for one slice of it.",
+          a: "Built-in memory lives inside one vendor's product and stays behind when you switch tools. MyGist is structured JSON in Postgres that you control, reachable over MCP with open Agent Skills and exportable as readable Markdown or a full JSON backup.",
         },
         {
           q: "Can I use it from more than one client?",
-          a: "Yes. Issue a token each, point them at the same URL, and they share one persona with no sync step, because there is only one copy.",
+          a: "Yes. Connect each client with OAuth or its own scoped token, point them at the same URL, and they share one personal context store with no sync step because there is only one copy.",
         },
       ],
     },
@@ -221,15 +327,15 @@ export const FAQ = {
       items: [
         {
           q: "Does MyGist read my conversations?",
-          a: "No. MCP tools only run when a client calls them, so MyGist never sees a message a client did not send it and there is no background process watching anything.",
+          a: "No. MCP tools are passive and run only when a client calls them, so MyGist never sees a message a client did not send it and there is no background process watching your chats.",
         },
         {
           q: "Can an assistant change my gist without asking?",
-          a: "Only if you let it: a connection gets read-only, suggest-for-approval, or write-directly. Anything suggested sits in your review queue until you say yes.",
+          a: "Only if you let it. Every connection gets read-only, suggest-for-approval, or write-directly. Suggested updates sit in your review queue with reasoning and a quote until you approve them, and anything you reject is never raised again.",
         },
         {
-          q: "Can other users on the same server see my persona?",
-          a: "No. Every read and write is scoped to the account behind the credential.",
+          q: "Can other users or shared repos see my persona?",
+          a: "No. Every read and write is scoped to the account behind the credential, and MyGist never asks you to commit personal context into shared project repositories.",
         },
       ],
     },
@@ -238,20 +344,19 @@ export const FAQ = {
       items: [
         {
           q: "Where does my data actually live?",
-          a: "In a Postgres database, as JSON: one row per section, per account. Self-host and that database is yours; on the hosted instance it sits on my server, and you can export all of it whenever you want.",
+          a: "In a Postgres database, as structured JSON: one row per section, per account. Self-host and that database is yours; on the hosted beta it sits on our server, and you can export or erase it whenever you want.",
         },
         {
           q: "Can I get everything back out?",
-          a: "Yes, all of it: Account → Data → Export, or ask your assistant for get_raw.",
+          a: "Yes. Download a full restorable JSON backup from Settings -> Data, ask a connected assistant for get_raw, or export a clean NAME.md document at Minimal, Standard, Professional or Full detail (or via mygist://export/{level}).",
         },
         {
           q: "Can I run it myself?",
-          a: "Yes. One Docker image serves the web UI, the REST API, the MCP endpoint and the documentation, and you point it at your own Postgres so nobody else is hosting your data.",
+          a: "Yes. One Docker image serves the web UI, REST API, MCP endpoint and documentation, and you point it at your own Postgres so nobody else is hosting your data.",
         },
       ],
     },
   ],
-  /** Ordered easiest-first, per the checklist's contact-options rule. */
   contact: {
     title: "Still stuck?",
     sub: "Two ways out, the quicker one first.",
@@ -266,29 +371,20 @@ export const CLOSING = {
   headline: "Stop starting from nothing.",
   sub: "Leave your email and we'll send an invite when a slot opens.",
   cta: "Join the waitlist",
-  /**
-   * The hero carries an invite note and the closing CTA did not, so the page
-   * asked a second time with strictly less reassurance than the first -- at
-   * the point where a visitor has just read nine FAQ answers about what
-   * happens to their data. Reassurance should increase toward the ask.
-   */
   note: "One email when your invite lands, and nothing else.",
-  /** Linked, not just named. Pointing at a privacy page from the one place a
-   *  visitor is deciding whether to hand over an address, and then making them
-   *  go and find it in the footer, is a dead end at the worst moment. */
   noteLink: { label: "What we store", href: "/docs/privacy" },
-  /** Shown instead of a second field once the hero's form has been used. */
   done: "You're on the list. We'll email you when a slot opens.",
 };
 
 export const FOOTER = {
-  blurb: "Portable context for AI. Write yourself down once.",
+  blurb: "MCP-first personal context hub. Write yourself down once, keep it yours.",
   status: "Invite-only while it's small.",
   groups: [
     {
       label: "Product",
       links: [
         { label: "How it works", href: "#how-it-works" },
+        { label: "NAME.md export", href: "#export" },
         { label: "What it does", href: "#what-it-does" },
         { label: "FAQ", href: "#faq" },
         { label: "Docs", href: "/docs" },
@@ -298,17 +394,11 @@ export const FOOTER = {
       label: "Developers",
       links: [
         { label: "Self-host", href: "/docs/run" },
-        // The repository is private ("License: TBD -- currently private" in
-        // README.md), so this is deliberately not a github.com URL yet.
+        // Repository is private ("License: TBD -- currently private" in README.md).
         { label: "GitHub", href: null },
       ],
     },
     {
-      // Privacy has a real page now. Terms is gone rather than greyed out:
-      // there is no paid product and no account to govern while the gate is
-      // up, so a Terms link was advertising an absence rather than reserving
-      // a slot -- and "Privacy" and "Terms" both dead, directly under an email
-      // field, was the last thing a visitor saw.
       label: "Legal",
       links: [{ label: "Privacy", href: "/docs/privacy" }],
     },

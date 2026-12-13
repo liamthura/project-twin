@@ -242,3 +242,112 @@ describe("Landing: the hero pair", () => {
     }
   });
 });
+
+describe("Landing: multi-level NAME.md export showcase", () => {
+  it("defaults to Standard and switches levels on click", async () => {
+    const user = userEvent.setup();
+    render(<Landing />);
+
+    const standardTab = screen.getByRole("tab", { name: "Standard" });
+    expect(standardTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("mygist://export/standard")).toBeInTheDocument();
+
+    const minimalTab = screen.getByRole("tab", { name: "Minimal" });
+    await user.click(minimalTab);
+    expect(minimalTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("mygist://export/minimal")).toBeInTheDocument();
+
+    const fullTab = screen.getByRole("tab", { name: "Full" });
+    await user.click(fullTab);
+    expect(fullTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("mygist://export/full")).toBeInTheDocument();
+  });
+
+  it("supports keyboard navigation across export level tabs", async () => {
+    const user = userEvent.setup();
+    render(<Landing />);
+
+    const standardTab = screen.getByRole("tab", { name: "Standard" });
+    standardTab.focus();
+
+    await user.keyboard("{ArrowRight}");
+    const professionalTab = screen.getByRole("tab", { name: "Professional" });
+    expect(professionalTab).toHaveFocus();
+    expect(professionalTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("mygist://export/professional")).toBeInTheDocument();
+
+    await user.keyboard("{Home}");
+    expect(screen.getByRole("tab", { name: "Minimal" })).toHaveFocus();
+    expect(screen.getByText("mygist://export/minimal")).toBeInTheDocument();
+
+    await user.keyboard("{End}");
+    expect(screen.getByRole("tab", { name: "Full" })).toHaveFocus();
+    expect(screen.getByText("mygist://export/full")).toBeInTheDocument();
+  });
+
+  it("copies the active level Markdown when Copy sample is clicked", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    render(<Landing />);
+
+    await user.click(screen.getByRole("button", { name: /Copy sample/i }));
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText.mock.calls[0][0]).toContain("MyGist export: LIAM.md, standard");
+    expect(screen.getByRole("button", { name: /Copied/i })).toBeInTheDocument();
+    writeText.mockRestore();
+  });
+
+  it("stays aligned with MCP-first + NAME.md positioning and never pitches AGENTS.md", () => {
+    const { container } = render(<Landing />);
+    expect(container.textContent).not.toContain("AGENTS.md");
+    expect(container.textContent).toContain("Agent Skills");
+    expect(container.textContent).toContain("NAME.md");
+  });
+});
+
+describe("Landing: waitlist sync, worst-case email, and theme toggle", () => {
+  beforeEach(() => {
+    vi.spyOn(global, "fetch").mockResolvedValue({ ok: true, status: 200 });
+    document.documentElement.classList.remove("dark");
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.documentElement.classList.remove("dark");
+  });
+
+  it("trims and accepts a long realistic email and synchronises nav and closing CTA", async () => {
+    const user = userEvent.setup();
+    render(<Landing />);
+
+    const longEmail =
+      "bartholomew.fitzgerald@northwind-industries-holdings.example.com";
+    const field = screen.getAllByRole("textbox", { name: /email address/i })[0];
+    const form = field.closest("form");
+    await user.type(field, `  ${longEmail}  `);
+    await user.click(within(form).getByRole("button"));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(/you're on the list/i);
+    expect(global.fetch).toHaveBeenCalledWith(
+      "/api/waitlist",
+      expect.objectContaining({
+        body: JSON.stringify({ email: longEmail }),
+      }),
+    );
+    // Closing form disappears and nav reflects joined state.
+    expect(screen.queryAllByRole("textbox", { name: /email address/i })).toHaveLength(0);
+    expect(screen.getByText(/you’re on the list/i)).toBeInTheDocument();
+  });
+
+  it("toggles dark mode from the footer control", async () => {
+    const user = userEvent.setup();
+    render(<Landing />);
+
+    const toggle = screen.getByRole("button", { name: /Dark theme/i });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await user.click(toggle);
+
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    const lightToggle = screen.getByRole("button", { name: /Light theme/i });
+    expect(lightToggle).toHaveAttribute("aria-pressed", "true");
+  });
+});
