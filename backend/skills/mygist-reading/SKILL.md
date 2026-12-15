@@ -1,6 +1,7 @@
 ---
 name: mygist-reading
 description: Use when fetching a user's MyGist context - choosing the scope, filtering with topic and days, searching instead of dumping, and what to actually do with the preferences that come back.
+compatibility: Requires a connection to a MyGist MCP server.
 ---
 
 # Reading a MyGist persona

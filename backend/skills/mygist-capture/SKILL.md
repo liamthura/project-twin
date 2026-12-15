@@ -1,11 +1,12 @@
 ---
 name: mygist-capture
 description: Use the moment a user with MyGist connected mentions a change in what they do, use, want, own, prefer, or have finished - "I've started", "I've switched to", "we've moved to", "I now", "I prefer", "that's done", "I've been learning" - and before your final message in any exchange where something like that came up. Decides what to send with propose_update and what to leave alone.
+compatibility: Requires a connection to a MyGist MCP server.
 ---
 
 # Proposing to a MyGist persona
 
-The judgement half of [`mygist-writing`](../mygist-writing/SKILL.md): that one
+The judgement half of [`mygist-writing`](skill://mygist/mygist-writing/SKILL.md): that one
 covers which tool and what shape, this covers whether to send it at all.
 
 `propose_update` never writes. Everything lands in a queue the user reviews by

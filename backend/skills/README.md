@@ -29,8 +29,9 @@ server's own instructions point at them. The three MCP prompts (`catch_up`,
 `whats_on_file`, `log_learning`) each tell the agent to read the skill they
 depend on first.
 
-To install them as files instead, they are plain Markdown. Copy them where your
-client looks:
+To install them as files instead, they are plain Markdown. The layout follows
+the Agent Skills standard, so a client that understands that format can read the
+directory as it is. Copy them where your client looks:
 
 ```bash
 # Claude Code, for one project

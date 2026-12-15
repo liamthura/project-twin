@@ -1,6 +1,7 @@
 ---
 name: mygist-writing
 description: Use when recording anything in a user's MyGist persona - choosing between persona_modify, persona_batch and propose_update, finding the entity vocabulary, identifiers, how much to send on an update, and what the advisories mean.
+compatibility: Requires a connection to a MyGist MCP server.
 ---
 
 # Writing to a MyGist persona
@@ -109,7 +110,7 @@ quote is a guess. What would be saved, a note's text and the values in `data`,
 is in their voice, first person: "I batch cook on Sundays", not "Batch cooks
 on Sundays".
 
-→ [mygist-capture](../mygist-capture/SKILL.md) for worked examples and the
+→ [mygist-capture](skill://mygist/mygist-capture/SKILL.md) for worked examples and the
 calibration.
 
 ## Removing things

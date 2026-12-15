@@ -1,6 +1,7 @@
 ---
 name: mygist
 description: Use whenever MyGist is connected as an MCP server. Read the persona before answering; write what the user asked for; propose everything else. Load this the moment a user says something durable about themselves - "I've started", "I've switched to", "I now", "we've moved to", "I prefer", "that project is done", "I've been learning" - or at the end of any exchange where something like that came up.
+compatibility: Requires a connection to a MyGist MCP server.
 ---
 
 # Working with a MyGist persona
@@ -21,7 +22,7 @@ topic is obvious. To find one specific entry, use `search_context` then
 `full` is a debug and export surface. Use it when the user asks to see their
 whole persona, and otherwise never.
 
-→ [mygist-reading](../mygist-reading/SKILL.md)
+→ [mygist-reading](skill://mygist/mygist-reading/SKILL.md)
 
 ## 2. Asked writes. Inferred proposes.
 
@@ -39,7 +40,7 @@ correct. Obvious to you is not the same as asked for.
 There is no third case. "They would clearly want this" is the inferred case
 wearing a disguise.
 
-→ [mygist-writing](../mygist-writing/SKILL.md)
+→ [mygist-writing](skill://mygist/mygist-writing/SKILL.md)
 
 ## 3. Propose when these fire
 
@@ -80,7 +81,7 @@ as they would put it: "I batch cook on Sundays", not "Batch cooks on Sundays"
 and not "The user batch cooks". Names and titles stay names. Only the
 `rationale` is you, and it speaks to them: "You said it twice."
 
-→ [mygist-capture](../mygist-capture/SKILL.md) for what does **not** qualify.
+→ [mygist-capture](skill://mygist/mygist-capture/SKILL.md) for what does **not** qualify.
 
 ## 4. If you cannot quote them, do not send it
 

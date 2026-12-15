@@ -9,6 +9,7 @@ points an agent at a skill nobody shipped.
 """
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,15 @@ import skill_resources
 
 
 SKILLS_DIR = Path(skill_resources.__file__).parent / "skills"
+_NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+_STANDARD_FRONTMATTER_KEYS = {
+    "name",
+    "description",
+    "license",
+    "compatibility",
+    "metadata",
+    "allowed-tools",
+}
 
 
 def test_every_directory_on_disk_is_published():
@@ -37,6 +47,36 @@ def test_each_skill_has_a_name_and_a_description():
         # The description is what a client matches on to decide whether to load
         # the skill. A one-word one cannot do that job.
         assert len(skill.description) > 40, f"{skill.name}'s description is too thin"
+
+
+def test_every_skill_conforms_to_agent_skills_frontmatter():
+    skill_dirs = sorted(p for p in SKILLS_DIR.iterdir() if (p / "SKILL.md").is_file())
+    assert len(skill_dirs) >= 4
+    for directory in skill_dirs:
+        meta = skill_resources.parse_frontmatter((directory / "SKILL.md").read_text())
+
+        unknown = set(meta) - _STANDARD_FRONTMATTER_KEYS
+        assert not unknown, f"{directory.name} has non-standard frontmatter keys: {sorted(unknown)}"
+
+        name = meta.get("name", "")
+        assert 1 <= len(name) <= 64, f"{directory.name} name length {len(name)} out of 1..64"
+        assert _NAME_RE.match(name), f"{directory.name} name {name!r} breaks character rules"
+        assert name == directory.name, (
+            f"{directory.name} declares name={name!r}, not its directory name"
+        )
+
+        description = meta.get("description", "")
+        assert 1 <= len(description) <= 1024, (
+            f"{directory.name} description length {len(description)} out of 1..1024"
+        )
+
+        assert "compatibility" in meta, (
+            f"{directory.name} is missing compatibility (each skill requires a MyGist MCP server)"
+        )
+        compatibility = meta["compatibility"]
+        assert 1 <= len(compatibility) <= 500, (
+            f"{directory.name} compatibility length {len(compatibility)} out of 1..500"
+        )
 
 
 def test_uri_shape_matches_what_figma_serves():
@@ -73,6 +113,26 @@ class TestFrontmatter:
 
     def test_no_frontmatter_is_empty_rather_than_a_guess(self):
         assert skill_resources.parse_frontmatter("# Just a heading\n") == {}
+
+    def test_reads_optional_standard_keys(self):
+        parsed = skill_resources.parse_frontmatter(
+            "---\n"
+            "name: thing\n"
+            "description: Does a thing.\n"
+            "compatibility: Requires a connection to a MyGist MCP server.\n"
+            "---\n"
+        )
+        assert parsed == {
+            "name": "thing",
+            "description": "Does a thing.",
+            "compatibility": "Requires a connection to a MyGist MCP server.",
+        }
+
+    def test_rejects_unknown_top_level_key(self):
+        with pytest.raises(ValueError, match="author"):
+            skill_resources.parse_frontmatter(
+                "---\nname: thing\ndescription: Fine.\nauthor: someone\n---\n"
+            )
 
 
 class TestOverMcp:
