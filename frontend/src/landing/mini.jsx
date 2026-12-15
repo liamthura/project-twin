@@ -1173,22 +1173,20 @@ export function PreferencesMock({
 
   return (
     <div className="flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-[0_24px_60px_-24px_hsl(24_10%_10%/0.26)]">
-      {/* Realistic browser/app title bar */}
+      {/* Realistic MyGist app bar (no fake OS window traffic-light dots) */}
       <div className="flex items-center justify-between gap-3 border-b border-border bg-secondary/50 px-4 py-2.5">
-        <div className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-muted-foreground/30" />
-          <span className="h-2.5 w-2.5 rounded-full bg-muted-foreground/30" />
-          <span className="h-2.5 w-2.5 rounded-full bg-muted-foreground/30" />
-        </div>
-
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-background px-3 py-1 font-mono text-[11px] leading-normal text-muted-foreground">
-          <Mark className="h-3 w-3 text-primary" />
-          <span>mygist.app / preferences</span>
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold leading-normal text-foreground">
+          <Mark className="h-3.5 w-3.5 text-primary" />
+          <span>MyGist</span>
         </span>
 
-        <span className="inline-flex items-center gap-1 text-xs font-medium leading-normal text-muted-foreground">
+        <span className="truncate font-mono text-[11px] leading-normal text-muted-foreground">
+          preferences
+        </span>
+
+        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium leading-normal text-muted-foreground">
           <Check className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          <span className="hidden sm:inline">Saved</span>
+          <span>Saved</span>
         </span>
       </div>
 

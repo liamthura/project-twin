@@ -589,3 +589,77 @@ describe("Landing: interactive web editor showcase", () => {
     expect(scoped.getByText("Solar output tracker.")).toBeInTheDocument();
   });
 });
+
+describe("Landing: agent-native quick connect, workflow chapters, and privacy receipt", () => {
+  it("renders the 1-click MCP setup prompt bar in both Hero and Closing and copies on click", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    render(<Landing />);
+
+    const copyButtons = screen.getAllByRole("button", { name: "Copy MCP setup prompt" });
+    expect(copyButtons).toHaveLength(2);
+
+    await user.click(copyButtons[0]);
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringContaining("get_context(minimal)"),
+    );
+    expect(within(copyButtons[0]).getByText("Copied")).toBeInTheDocument();
+
+    writeText.mockRestore();
+  });
+
+  it("renders Workflow Chapters 01-03 with copyable prompts, MYGIST CALLS pills, and dynamic artifact summary bar", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    render(<Landing />);
+
+    // Chapter 01 copyable prompt + MYGIST CALLS
+    const ch1Copy = screen.getByRole("button", { name: "Copy chapter 01 prompt" });
+    await user.click(ch1Copy);
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringContaining("weekly status update"),
+    );
+    expect(screen.getByText("get_context(minimal)")).toBeInTheDocument();
+
+    // Chapter 02 Included vs Excluded scoped retrieval
+    expect(screen.getByText("Loaded for this chat")).toBeInTheDocument();
+    expect(screen.getByText("Kept out of scope")).toBeInTheDocument();
+    expect(screen.getByText('get_context(scope="professional")')).toBeInTheDocument();
+
+    // Chapter 03 dynamic bottom artifact summary bar tracks tier, name & secret guard
+    expect(
+      screen.getByText("LIAM.md · Standard · short reviewed profile · 0 secrets"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Professional" }));
+    expect(
+      screen.getByText("LIAM.md · Professional · work-scoped profile · 0 secrets"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Test credential guard/i }));
+    expect(
+      screen.getByText("LIAM.md · Blocked · credential detected · nothing exported"),
+    ).toBeInTheDocument();
+
+    writeText.mockRestore();
+  });
+
+  it("renders the 4-row MYGIST-1 Privacy & Budget receipt table and privacy footnote", () => {
+    render(<Landing />);
+    const receipt = document.getElementById("budgets");
+    expect(receipt).not.toBeNull();
+    const scoped = within(receipt);
+
+    expect(scoped.getByText("Minimal")).toBeInTheDocument();
+    expect(scoped.getByText("≤2,000 chars · 25 lines")).toBeInTheDocument();
+    expect(scoped.getByText("Standard")).toBeInTheDocument();
+    expect(scoped.getByText("≤4,000 chars · 40 lines")).toBeInTheDocument();
+    expect(scoped.getByText("Professional")).toBeInTheDocument();
+    expect(scoped.getByText("≤32,000 chars · work only")).toBeInTheDocument();
+    expect(scoped.getByText("Full")).toBeInTheDocument();
+    expect(scoped.getByText("No limit · all enabled")).toBeInTheDocument();
+    expect(
+      scoped.getByText(/circle, contact details, and nationality are never exported/i),
+    ).toBeInTheDocument();
+  });
+});

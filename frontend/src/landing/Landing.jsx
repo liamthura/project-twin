@@ -2,8 +2,8 @@ import { useState } from "react";
 
 import { Nav } from "./Nav";
 import { Hero } from "./Hero";
-import { HowItWorks } from "./HowItWorks";
-import { ExportShowcase } from "./ExportShowcase";
+import { WorkflowChapters } from "./WorkflowChapters";
+import { PrivacyReceipt } from "./PrivacyReceipt";
 import { EditorShowcase } from "./EditorShowcase";
 import { Bento } from "./Bento";
 import { Faq } from "./Faq";
@@ -13,8 +13,10 @@ import { Footer } from "./Footer";
 /**
  * The MyGist landing page.
  *
- * Tonal arc: paper -> warm clay -> paper (export + capabilities) ->
- * cool verdigris (FAQ) -> dark inverse (closing + footer).
+ * Tonal arc: paper (hero) -> warm clay (workflow chapters 01/02/03 & live
+ * Markdown export) -> paper (4-row privacy/budget receipt + web editor +
+ * capabilities) -> cool verdigris (FAQ) -> dark inverse (bookend closing CTA +
+ * footer).
  *
  * Motion stays strictly purposeful: one restrained stage entrance, fast
  * exponential ease-out state transitions (120-200ms), pointer-gated hover
@@ -53,8 +55,8 @@ export default function Landing({ onSignIn, onOpenApp, signedIn = false }) {
           signedIn={signedIn}
           onJoined={() => setJoined(true)}
         />
-        <HowItWorks />
-        <ExportShowcase />
+        <WorkflowChapters />
+        <PrivacyReceipt />
         <EditorShowcase />
         <Bento />
         <Faq />

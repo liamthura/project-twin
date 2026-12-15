@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { ArrowDown, ArrowRight, Check } from "lucide-react";
 
-import { isMonochrome } from "@/lib/clients.js";
 import { cn } from "@/lib/utils";
 
-import { HERO, CLIENTS } from "./content";
+import { HERO } from "./content";
 import {
   AssistantMock,
   HERO_PRESETS,
@@ -12,16 +11,17 @@ import {
   PreferencesMock,
 } from "./mini";
 import { Column } from "./primitives";
+import { ClientMarksRow, QuickConnectBar } from "./QuickConnect";
 import { WaitlistForm } from "./WaitlistForm";
 import { Mark } from "./Brand";
 
 /**
  * The hero.
  *
- * Left-aligned editorial opening on solid paper ground (guaranteeing crisp
- * WCAG AA contrast on every line of copy), followed by an interactive control
- * strip and a full-bleed atmospheric stage carrying the realistic MyGist <->
- * AI Assistant live workbench.
+ * Left-aligned editorial opening on solid paper ground paired with supported
+ * AI client marks, the waitlist CTA and a 1-click copyable MCP/Skill prompt
+ * bar, followed by Liam's interactive MyGist <-> AI Assistant workbench on
+ * the full-bleed atmospheric stage.
  */
 export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
   const authPrompt = signedIn ? HERO.openApp : HERO.signIn;
@@ -40,18 +40,20 @@ export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
       className="relative overflow-x-clip bg-background pt-14 md:pt-20 lg:pt-24"
     >
       <Column className="relative z-10">
-        <div className="grid gap-10 lg:grid-cols-12 lg:items-end lg:gap-12">
+        <div className="grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
           <div className="min-w-0 lg:col-span-7">
             <h1 className="font-display text-[44px] font-semibold leading-[1.0] tracking-[-0.03em] text-foreground sm:text-[58px] lg:text-[72px]">
               {HERO.headline}
             </h1>
 
-            <p className="mt-6 max-w-[56ch] text-base leading-relaxed text-muted-foreground sm:text-lg md:text-[19px] md:leading-[1.6]">
+            <p className="mt-6 max-w-[54ch] text-base leading-relaxed text-muted-foreground sm:text-lg md:text-[19px] md:leading-[1.6]">
               {HERO.body}
             </p>
+
+            <ClientMarksRow className="mt-7 border-t border-border pt-5" />
           </div>
 
-          <div className="min-w-0 lg:col-span-5 lg:pb-1">
+          <div className="min-w-0 lg:col-span-5 lg:pt-1">
             <WaitlistForm label={HERO.cta} onJoined={onJoined} />
 
             <p className="mt-3 text-sm text-muted-foreground">{HERO.note}</p>
@@ -65,6 +67,8 @@ export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
                 {authPrompt.label}
               </button>
             </p>
+
+            <QuickConnectBar className="mt-5" />
           </div>
         </div>
 
@@ -141,7 +145,7 @@ export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
 
       {/* Full-bleed atmospheric stage: spans viewport edge-to-edge and fades
           smoothly into paper above and below so the gradient never cuts off. */}
-      <div className="relative mt-4 w-full py-10 md:py-14 lg:py-16">
+      <div className="relative mt-4 w-full pb-16 pt-10 md:pb-24 md:pt-14 lg:pb-28 lg:pt-16">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-[url('/landing/hero-field-light.webp')] bg-cover bg-[position:34%_44%] bg-no-repeat [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,#000_18%,#000_82%,transparent_100%)] [mask-image:linear-gradient(to_bottom,transparent_0%,#000_18%,#000_82%,transparent_100%)] dark:bg-[url('/landing/hero-field-dark.webp')]"
@@ -151,10 +155,6 @@ export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
           <ProductShot preset={activePreset} scenario={activeScenario} />
         </Column>
       </div>
-
-      <Column className="relative z-10">
-        <ClientStrip />
-      </Column>
     </section>
   );
 }
@@ -190,55 +190,6 @@ function Connector() {
         <ArrowRight className="hidden h-3.5 w-3.5 text-muted-foreground lg:block" />
       </span>
       <span className="h-3 w-px bg-foreground/20 lg:h-px lg:w-3" />
-    </div>
-  );
-}
-
-/**
- * Flat editorial MCP client roster anchored cleanly on paper below the stage.
- */
-function ClientStrip() {
-  return (
-    <div className="mt-4 border-t border-border pb-20 pt-8 md:mt-6 md:pb-28 md:pt-10">
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
-        <div className="max-w-[52ch]">
-          <p className="text-sm font-medium text-foreground">
-            {HERO.clientsCaption}
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {HERO.clientsNote}
-          </p>
-        </div>
-
-        <ul className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          {CLIENTS.map((client) => (
-            <li
-              key={client.slug}
-              className="flex items-center gap-2 text-sm font-medium text-foreground"
-            >
-              {client.mark ? (
-                <img
-                  src={`/landing/logos/${client.slug}.svg`}
-                  alt=""
-                  aria-hidden="true"
-                  className={cn(
-                    "h-4 w-4 shrink-0",
-                    isMonochrome(client.slug) && "dark:invert",
-                  )}
-                />
-              ) : (
-                <span
-                  aria-hidden="true"
-                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-sm bg-secondary font-mono text-[10px] font-medium text-foreground"
-                >
-                  {client.name[0]}
-                </span>
-              )}
-              <span>{client.name}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
     </div>
   );
 }

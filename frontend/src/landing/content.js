@@ -9,22 +9,24 @@ import { hasMark } from "@/lib/clients.js";
 
 export const HERO = {
   headline: "Explain yourself once.",
-  body: "Every new chat starts from nothing. MyGist keeps your role, stack, projects and writing style in one personal place, connected live to your AI assistants or exported as a clean Markdown file for anywhere else.",
+  body: "Every new chat starts from nothing. MyGist keeps your role, stack, projects and writing style in one personal place — connected live to your AI assistants over MCP, or exported as a clean Markdown file for anywhere else.",
   cta: "Join the waitlist",
   emailPlaceholder: "you@email.com",
   note: "Invite-only while it's small. One email when your invite lands.",
   signIn: { prefix: "Already have a code?", label: "Sign in." },
   openApp: { prefix: "You're signed in.", label: "Open the app." },
-  clientsCaption: "Works with any assistant that supports MCP, plus a Markdown file export for everything else.",
-  clientsNote:
-    "MCP is the open standard AI tools use to connect to outside context. Open Agent Skills keep their habits consistent across apps.",
+  quickConnect: {
+    label: "MCP & Skill setup prompt",
+    prompt:
+      "Connect to my MyGist MCP server, read my preferences with get_context(minimal), and queue updates for my approval.",
+  },
   source:
-    "PRODUCT.md, README.md, docs/superpowers/specs/2026-12-11-persona-export-design.md",
+    "PRODUCT.md, README.md, frontend/src/components/onboarding/installPrompt.js, docs/superpowers/specs/2026-12-11-persona-export-design.md",
 };
 
 /**
  * Clients named in the README as speaking MCP.
- * `mark` comes from `lib/clients.js` so logos stay in sync with the app.
+ * Kept in lockstep with `lib/clients.js` (`clients.test.js` verifies both lists).
  */
 export const CLIENTS = [
   { name: "Claude", slug: "claude", mark: hasMark("claude") },
@@ -35,66 +37,135 @@ export const CLIENTS = [
   { name: "Hermes", slug: "hermes", mark: hasMark("hermes") },
 ];
 
-export const STEPS = {
-  headline: "Three steps, then every chat starts with you.",
-  sub: "Keep one personal store instead of repeating yourself or pasting private details into shared team repos.",
-  items: [
+/**
+ * Supported AI clients shown in the Hero & Closing compatibility strip
+ * (live MCP clients plus Markdown export targets such as ChatGPT).
+ */
+export const COMPAT_CLIENTS = [
+  { name: "Claude", slug: "claude" },
+  { name: "ChatGPT", slug: "chatgpt" },
+  { name: "Cursor", slug: "cursor" },
+  { name: "Codex", slug: "codex" },
+  { name: "Raycast", slug: "raycast" },
+  { name: "Notion AI", slug: "notion" },
+];
+
+/**
+ * Paired Workflow Chapters (01 / 02 / 03).
+ *
+ * Each chapter pairs a plain-English prompt and quiet `MYGIST CALLS` strip on
+ * the left with concrete proof on the right.
+ */
+export const WORKFLOW_CHAPTERS = {
+  headline: "How every chat starts with you.",
+  sub: "Write naturally up front. MyGist quietly serves the right slice underneath — or exports a clean Markdown file whenever you move to another tool.",
+  chapters: [
     {
-      step: "Step 1",
-      title: "Write your gist once.",
-      body: "Add your role, projects and how you like answers written. Edit in the web app, or let an assistant suggest updates for your approval.",
-      source: "PRODUCT.md, backend/section_packs/*/manifest.json",
+      id: "skip-intro",
+      number: "01",
+      title: "Skip the intro.",
+      explanation:
+        "Your assistant reads your writing style and formatting rules before its first reply, so you get direct answers with zero throat-clearing.",
+      prompt:
+        "Compare two ways to run our team's weekly status update and recommend one.",
+      calls: ["get_context(minimal)", "~350 tokens", "preferences: always on"],
+      proof: {
+        headerLeft: "First message",
+        headerRight: "Zero preamble",
+        answerLead:
+          "Use a short written Friday note instead of a Monday status call. It takes three minutes to read and leaves a searchable record.",
+        points: [
+          "Three lines per person: shipped, next, and blocked.",
+          "Post by 4pm Friday so Monday opens on decisions, not recaps.",
+          "Keep live calls strictly for blockers that need two people at once.",
+        ],
+        answerFollow:
+          "Say if you want a three-line template ready to paste into your team channel.",
+        footerLeft: "Applied: preferences · response_format",
+        footerRight: "0 intro lines",
+      },
+      source: "backend/server.py (get_context minimal), backend/skills/mygist/SKILL.md",
     },
     {
-      step: "Step 2",
-      title: "Connect over MCP, or export a Markdown file.",
-      body: "Paste one link into any MCP client and pick what it may do: read, suggest updates, or edit directly. For tools without MCP, copy or download a clean Markdown file.",
-      source:
-        "frontend/src/components/Consent.jsx, docs/superpowers/specs/2026-12-11-persona-export-design.md",
+      id: "scoped-privacy",
+      number: "02",
+      title: "Share work, keep life private.",
+      explanation:
+        "Ask a work question and MyGist loads only your work slice. Your circle, contact details and personal routines stay locked out of scope.",
+      prompt:
+        "Draft a short Q2 engineering update covering my active projects and current stack.",
+      calls: [
+        'get_context(scope="professional")',
+        'detail="titles"',
+        "circle: excluded",
+      ],
+      proof: {
+        headerLeft: "Scoped retrieval",
+        headerRight: 'scope="professional"',
+        includedLabel: "Loaded for this chat",
+        included: [
+          {
+            field: "Role & stack",
+            detail: "Backend engineer · Python, Postgres, Docker",
+          },
+          {
+            field: "Active projects",
+            detail: "Query audit pipeline · Monthly newsletter",
+          },
+          {
+            field: "Writing style",
+            detail: "Short paragraphs, answer first, British English",
+          },
+        ],
+        excludedLabel: "Kept out of scope",
+        excluded: [
+          {
+            field: "circle",
+            detail: "Family, friends and personal notes",
+          },
+          {
+            field: "profile.contact",
+            detail: "Email addresses and private links",
+          },
+          {
+            field: "lifestyle",
+            detail: "Personal routines, hobbies and wellness",
+          },
+        ],
+        footerLeft: "Work slice only",
+        footerRight: "3 loaded · 3 private groups locked out",
+      },
+      source: "backend/sections.py (SCOPES), backend/server.py (not_in_this_scope)",
     },
     {
-      step: "Step 3",
-      title: "Your context travels.",
-      body: "Open a different coding tool or chat assistant tomorrow and it already knows your preferences, without locking your context inside one vendor.",
-      source: "PRODUCT.md, backend/skills/*/SKILL.md",
+      id: "portable-export",
+      number: "03",
+      title: "Take your gist anywhere as a Markdown file.",
+      explanation:
+        "Using ChatGPT Custom Instructions, Claude Projects or any tool without MCP? Export a clean Markdown file at the exact level of detail you want.",
+      prompt:
+        "Export my standard Markdown profile so I can paste it into a new assistant.",
+      source: "backend/persona_export.py, docs-site/content/docs/use/export.mdx",
     },
   ],
 };
 
 /**
- * Multi-level personal context export (NAME.md) interactive preview.
- * Source: docs/superpowers/specs/2026-12-11-persona-export-design.md
+ * Multi-level personal context export interactive preview (anchored in Chapter 03).
+ * Source: backend/persona_export.py, docs-site/content/docs/use/export.mdx
  */
 export const EXPORT_SHOWCASE = {
   headline: "Live over MCP. Portable as a Markdown file.",
   sub: "Connected assistants read your context live over MCP. When you use ChatGPT Custom Instructions, Claude Projects or any tool without MCP, export a clean Markdown file at the exact level of detail you choose.",
   filename: "LIAM.md",
-  appSurface: "Copy or download from Settings in the app, or ask a connected assistant to fetch it.",
-  neverExportedTitle: "What stays private in your Markdown file",
-  neverExported: [
-    {
-      label: "People and private notes",
-      detail: "Your Circle and notes about other people are excluded at every level.",
-    },
-    {
-      label: "Contact details and secrets",
-      detail: "Emails, links, tokens, passwords and keys are never included.",
-    },
-    {
-      label: "Plain text, no AI rewrite",
-      detail: "Built directly from what you saved, with nothing summarised or guessed.",
-    },
-    {
-      label: "Never pushed to shared repos",
-      detail: "Your personal context stays yours. Preview, copy or download only when you ask.",
-    },
-  ],
+  appSurface: "Copy or download from Settings in the app, or fetch over MCP.",
   levels: [
     {
       key: "minimal",
       label: "Minimal",
       uri: "mygist://export/minimal",
-      budget: "Short · up to 25 lines",
+      budget: "≤2,000 chars · 25 lines",
+      artifactSummary: "quick identity & style",
       bestFor: "Pasting into a fresh chat or a short custom instructions box.",
       markdown: `<!-- MyGist export: LIAM.md, minimal, 11 December 2026 -->
 # Liam
@@ -118,7 +189,8 @@ whenever they need it.`,
       key: "standard",
       label: "Standard",
       uri: "mygist://export/standard",
-      budget: "Balanced · up to 40 lines",
+      budget: "≤4,000 chars · 40 lines",
+      artifactSummary: "short reviewed profile",
       bestFor: "Claude Projects, ChatGPT Custom Instructions, or everyday personal setups.",
       markdown: `<!-- MyGist export: LIAM.md, standard, 11 December 2026 -->
 # Liam
@@ -150,7 +222,8 @@ whenever they need it.`,
       key: "professional",
       label: "Professional",
       uri: "mygist://export/professional",
-      budget: "Work record · full projects & goals",
+      budget: "≤32,000 chars · work only",
+      artifactSummary: "work-scoped profile",
       bestFor: "Work history, skills, active projects, goals and tools in one document.",
       markdown: `<!-- MyGist export: LIAM.md, professional, 11 December 2026 -->
 # Liam
@@ -183,7 +256,8 @@ Circle remain excluded.`,
       key: "full",
       label: "Full",
       uri: "mygist://export/full",
-      budget: "Everything you've enabled",
+      budget: "No limit · all enabled",
+      artifactSummary: "complete enabled sections",
       bestFor: "Every enabled section of your persona in one readable Markdown file.",
       markdown: `<!-- MyGist export: LIAM.md, full, 11 December 2026 -->
 # Liam
@@ -202,7 +276,45 @@ level. It is a copy, so it can be out of date.
   restorable backup archive.`,
     },
   ],
-  source: "docs/superpowers/specs/2026-12-11-persona-export-design.md",
+  source: "backend/persona_export.py, docs-site/content/docs/use/export.mdx",
+};
+
+/**
+ * 4-Row Privacy & Budget Receipt table aligned with shipped MYGIST-1.
+ * Source: backend/persona_export.py, docs-site/content/docs/use/export.mdx
+ */
+export const PRIVACY_RECEIPT = {
+  headline: "Four clear levels. Zero surprises.",
+  sub: "Every export and scoped read follows a fixed budget — built directly from what you saved, with no AI rewriting or hidden uploads.",
+  rows: [
+    {
+      level: "Minimal",
+      description: "identity, response style, top preferences",
+      budget: "≤2,000 chars · 25 lines",
+    },
+    {
+      level: "Standard",
+      description:
+        "short reviewed profile (who you are, how to write for you, stack, what's on your mind)",
+      budget: "≤4,000 chars · 40 lines",
+    },
+    {
+      level: "Professional",
+      description:
+        "work-scoped profile · roles, skills, working style (personal life excluded)",
+      budget: "≤32,000 chars · work only",
+    },
+    {
+      level: "Full",
+      description:
+        "complete enabled sections · everything you turned on, never truncated",
+      budget: "No limit · all enabled",
+    },
+  ],
+  footnoteLead: "Always private:",
+  footnote:
+    "circle, contact details, and nationality are never exported; credentials and API keys are automatically blocked.",
+  source: "backend/persona_export.py, backend/secret_patterns.py, docs-site/content/docs/use/export.mdx",
 };
 
 /**
@@ -360,7 +472,7 @@ export const FAQ = {
 
 export const CLOSING = {
   headline: "Stop starting from nothing.",
-  sub: "Leave your email and we'll send an invite when a slot opens.",
+  sub: "Leave your email and we'll send an invite when a slot opens — then connect every assistant in one paste.",
   cta: "Join the waitlist",
   note: "One email when your invite lands, and nothing else.",
   noteLink: { label: "What we store", href: "/docs/privacy" },
@@ -376,6 +488,7 @@ export const FOOTER = {
       links: [
         { label: "How it works", href: "#how-it-works" },
         { label: "Markdown export", href: "#export" },
+        { label: "Levels & privacy", href: "#budgets" },
         { label: "Web editor", href: "#editor" },
         { label: "What it does", href: "#what-it-does" },
         { label: "FAQ", href: "#faq" },
