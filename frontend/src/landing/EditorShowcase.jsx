@@ -143,6 +143,7 @@ export function EditorShowcase() {
   const [suggestions, setSuggestions] = useState(INITIAL_SUGGESTIONS);
   const [approvedNotice, setApprovedNotice] = useState(null);
   const [saveState, setSaveState] = useState("saved");
+  const [saveAnnouncement, setSaveAnnouncement] = useState("");
   const [savedGroup, setSavedGroup] = useState(null);
   const [dirty, setDirty] = useState(false);
 
@@ -155,20 +156,24 @@ export function EditorShowcase() {
 
   const saveTimerRef = useRef(null);
   const tickTimerRef = useRef(null);
+  const announceTimerRef = useRef(null);
   const baseId = useId();
 
   useEffect(() => {
     return () => {
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
       if (tickTimerRef.current) window.clearTimeout(tickTimerRef.current);
+      if (announceTimerRef.current) window.clearTimeout(announceTimerRef.current);
     };
   }, []);
 
   const markSaved = (groupKey) => {
     setDirty(true);
     setSaveState("saving");
+    setSaveAnnouncement("");
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     if (tickTimerRef.current) window.clearTimeout(tickTimerRef.current);
+    if (announceTimerRef.current) window.clearTimeout(announceTimerRef.current);
 
     saveTimerRef.current = window.setTimeout(() => {
       setSaveState("saved");
@@ -177,6 +182,10 @@ export function EditorShowcase() {
         setSavedGroup(null);
       }, 1500);
     }, 180);
+
+    announceTimerRef.current = window.setTimeout(() => {
+      setSaveAnnouncement("Saved");
+    }, 600);
   };
 
   const updatePref = (key, value, groupKey = "communication") => {
@@ -267,10 +276,14 @@ export function EditorShowcase() {
   };
 
   const handleReset = () => {
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    if (tickTimerRef.current) window.clearTimeout(tickTimerRef.current);
+    if (announceTimerRef.current) window.clearTimeout(announceTimerRef.current);
     setData(INITIAL_DATA);
     setSuggestions(INITIAL_SUGGESTIONS);
     setApprovedNotice(null);
     setSaveState("saved");
+    setSaveAnnouncement("");
     setSavedGroup(null);
     setDirty(false);
     setAddingProject(false);
@@ -356,7 +369,7 @@ export function EditorShowcase() {
             </button>
 
             <span
-              aria-live="polite"
+              aria-hidden="true"
               className="inline-flex items-center gap-1.5 px-2 text-xs leading-normal text-muted-foreground"
             >
               {saveState === "saving" ? (
@@ -370,6 +383,9 @@ export function EditorShowcase() {
                   <span>Saved</span>
                 </>
               )}
+            </span>
+            <span className="sr-only" aria-live="polite">
+              {saveAnnouncement}
             </span>
 
             {dirty ? (
@@ -459,14 +475,13 @@ export function EditorShowcase() {
 
         {/* Mobile section strip (< md), mirroring SectionMenu */}
         <div
-          role="tablist"
+          role="group"
           aria-label="Web editor sections"
           className="flex gap-1.5 overflow-x-auto border-b border-border bg-secondary/35 px-4 py-2.5 md:hidden"
         >
           <button
             type="button"
-            role="tab"
-            aria-selected={section === "review"}
+            aria-pressed={section === "review"}
             onClick={() => setSection("review")}
             className={cn(
               "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -486,8 +501,7 @@ export function EditorShowcase() {
             <button
               key={key}
               type="button"
-              role="tab"
-              aria-selected={section === key}
+              aria-pressed={section === key}
               onClick={() => setSection(key)}
               className={cn(
                 "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

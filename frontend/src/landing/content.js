@@ -5,7 +5,6 @@
  * review while keeping user-facing copy plain, concrete British English with
  * no internal file paths or system jargon.
  */
-import { hasMark } from "@/lib/clients.js";
 
 export const HERO = {
   headline: "Explain yourself once.",
@@ -25,25 +24,13 @@ export const HERO = {
 };
 
 /**
- * Clients named in the README as speaking MCP.
- * Kept in lockstep with `lib/clients.js` (`clients.test.js` verifies both lists).
- */
-export const CLIENTS = [
-  { name: "Claude", slug: "claude", mark: hasMark("claude") },
-  { name: "Codex", slug: "codex", mark: hasMark("codex") },
-  { name: "Cursor", slug: "cursor", mark: hasMark("cursor") },
-  { name: "Raycast", slug: "raycast", mark: hasMark("raycast") },
-  { name: "Notion AI", slug: "notion", mark: hasMark("notion") },
-  { name: "Hermes", slug: "hermes", mark: hasMark("hermes") },
-];
-
-/**
  * Supported AI clients shown in the Hero & Closing compatibility strip
- * (live MCP clients plus Markdown export targets such as ChatGPT).
+ * (live MCP clients plus explicit Markdown export targets such as ChatGPT).
+ * Kept in step with `lib/clients.js` (`clients.test.js` guards MCP slugs).
  */
 export const COMPAT_CLIENTS = [
   { name: "Claude", slug: "claude" },
-  { name: "ChatGPT", slug: "chatgpt" },
+  { name: "ChatGPT", slug: "chatgpt", mode: "export" },
   { name: "Cursor", slug: "cursor" },
   { name: "Codex", slug: "codex" },
   { name: "Raycast", slug: "raycast" },

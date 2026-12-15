@@ -13,7 +13,6 @@ import { cn } from "@/lib/utils";
 export function WaitlistForm({
   label,
   tone = "default",
-  align = "start",
   onSubmit,
   onJoined,
   className,
@@ -85,7 +84,7 @@ export function WaitlistForm({
   return (
     <form
       onSubmit={submit}
-      className={cn("w-full max-w-[440px]", align === "center" && "mx-auto", className)}
+      className={cn("w-full max-w-[440px]", className)}
       noValidate
     >
       <div

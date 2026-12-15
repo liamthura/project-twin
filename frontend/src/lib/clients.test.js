@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CLIENTS, INSTALLABLE_CLIENTS, hasMark, LOGO_SLUGS } from "./clients.js";
-import { CLIENTS as HERO_CHIPS } from "@/landing/content.js";
+import { COMPAT_CLIENTS } from "@/landing/content.js";
 
 const TEST_URL = "https://example.test/mcp";
 const byId = (id) => CLIENTS.find((c) => c.id === id);
@@ -61,15 +61,33 @@ describe("the roster", () => {
     }
   });
 
-  it("keeps hero-chip slugs and roster slugs in step, in both directions", () => {
-    // Names and slugs are still hand-typed in each list on purpose -- they
-    // answer different questions, "who speaks MCP" vs. "who has install
-    // steps" -- but a slug naming a client the other list has never heard of
-    // is the one real drift risk left once `mark` derives from here.
+  it("keeps landing compatibility strip slugs in step with the canonical roster", () => {
+    // COMPAT_CLIENTS drives the Hero & Closing "Works with" strip. Every live
+    // MCP entry must exist in the canonical roster (`lib/clients.js`), while
+    // explicit export-only targets (like ChatGPT) are tagged `mode: "export"`.
+    // In the other direction, only intentionally omitted CLI-only clients may
+    // sit outside the 6-item landing strip.
     const rosterSlugs = new Set(CLIENTS.map((c) => c.slug));
-    const heroSlugs = new Set(HERO_CHIPS.map((c) => c.slug));
-    for (const slug of heroSlugs) expect(rosterSlugs.has(slug), slug).toBe(true);
-    for (const slug of rosterSlugs) expect(heroSlugs.has(slug), slug).toBe(true);
+    const omittedFromStrip = new Set(["hermes"]);
+
+    const mcpStripSlugs = new Set(
+      COMPAT_CLIENTS.filter((c) => c.mode !== "export").map((c) => c.slug),
+    );
+    const exportStripSlugs = new Set(
+      COMPAT_CLIENTS.filter((c) => c.mode === "export").map((c) => c.slug),
+    );
+
+    expect(exportStripSlugs).toEqual(new Set(["chatgpt"]));
+    for (const slug of mcpStripSlugs) {
+      expect(rosterSlugs.has(slug), `MCP strip slug "${slug}" is in roster`).toBe(true);
+    }
+    for (const slug of exportStripSlugs) {
+      expect(rosterSlugs.has(slug), `export-only slug "${slug}" is not in MCP roster`).toBe(false);
+    }
+    for (const slug of rosterSlugs) {
+      if (omittedFromStrip.has(slug)) continue;
+      expect(mcpStripSlugs.has(slug), `roster slug "${slug}" is shown in strip`).toBe(true);
+    }
   });
 });
 

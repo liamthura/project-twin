@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Landing from "./Landing";
 import { FAQ, FOOTER } from "./content";
@@ -588,14 +588,67 @@ describe("Landing: interactive web editor showcase", () => {
     expect(scoped.getByText("Solterra")).toBeInTheDocument();
     expect(scoped.getByText("Solar output tracker.")).toBeInTheDocument();
   });
+
+  it("uses button-group semantics (role=group + aria-pressed) for the mobile section strip", async () => {
+    const user = userEvent.setup();
+    render(<Landing />);
+
+    const editorSection = document.getElementById("editor");
+    const scoped = within(editorSection);
+    const mobileStrip = scoped.getByRole("group", { name: "Web editor sections" });
+
+    expect(within(mobileStrip).queryAllByRole("tab")).toHaveLength(0);
+    const prefsBtn = within(mobileStrip).getByRole("button", { name: "Preferences" });
+    const reviewBtn = within(mobileStrip).getByRole("button", { name: /Review/i });
+    const projectsBtn = within(mobileStrip).getByRole("button", { name: "Projects" });
+
+    expect(prefsBtn).toHaveAttribute("aria-pressed", "true");
+    expect(reviewBtn).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(reviewBtn);
+    expect(reviewBtn).toHaveAttribute("aria-pressed", "true");
+    expect(prefsBtn).toHaveAttribute("aria-pressed", "false");
+    expect(scoped.getByText(/suggested by Claude/i)).toBeInTheDocument();
+
+    await user.click(projectsBtn);
+    expect(projectsBtn).toHaveAttribute("aria-pressed", "true");
+    expect(reviewBtn).toHaveAttribute("aria-pressed", "false");
+    expect(scoped.getByRole("button", { name: /Add project/i })).toBeInTheDocument();
+  });
+
+  it("only announces the settled Saved state in the editor aria-live region", async () => {
+    const user = userEvent.setup();
+    render(<Landing />);
+
+    const editorSection = document.getElementById("editor");
+    const scoped = within(editorSection);
+    const liveRegion = editorSection.querySelector('[aria-live="polite"]');
+    expect(liveRegion).not.toBeNull();
+    expect(liveRegion).toHaveTextContent("");
+
+    const toneInput = scoped.getByLabelText("Tone");
+    await user.type(toneInput, " Direct.");
+
+    // Visual indicator shows Saving… during edit, while the polite live region
+    // avoids firing per-keystroke "Saving…" announcements.
+    expect(liveRegion).toHaveTextContent("");
+
+    await waitFor(
+      () => {
+        expect(liveRegion).toHaveTextContent("Saved");
+      },
+      { timeout: 1500 },
+    );
+  });
 });
 
 describe("Landing: agent-native quick connect, workflow chapters, and privacy receipt", () => {
-  it("renders the 1-click MCP setup prompt bar in both Hero and Closing and copies on click", async () => {
+  it("renders the 1-click MCP setup prompt bar and ChatGPT export qualifier in both Hero and Closing", async () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
     render(<Landing />);
 
+    expect(screen.getAllByText("(export)")).toHaveLength(2);
     const copyButtons = screen.getAllByRole("button", { name: "Copy MCP setup prompt" });
     expect(copyButtons).toHaveLength(2);
 

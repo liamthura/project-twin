@@ -91,7 +91,19 @@ export function ClientMarksRow({ tone = "default", className }) {
               slug={client.slug}
               className={inverse ? "text-on-inverse/80" : "text-foreground/80"}
             />
-            <span>{client.name}</span>
+            <span>
+              {client.name}
+              {client.mode === "export" ? (
+                <span
+                  className={cn(
+                    "ml-1 text-xs font-normal",
+                    inverse ? "text-on-inverse/75" : "text-muted-foreground",
+                  )}
+                >
+                  (export)
+                </span>
+              ) : null}
+            </span>
           </li>
         ))}
       </ul>
