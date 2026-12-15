@@ -1,7 +1,7 @@
 # Persona export (`NAME.md`) — design
 
 Date: 2026-12-11
-Status: designed, not implemented
+Status: approved (2026-12-15), ready for implementation
 Issue: MYGIST-1 (Phase 0: auto-trigger)
 Supersedes: `2026-12-11-agents-md-exporter-design.md`
 
@@ -482,17 +482,16 @@ suite already uses.
 
 Steps 3 to 7 ship together as one release.
 
-## Decisions for Liam
+## Decisions for Liam (resolved 2026-12-15)
 
-1. **What Standard means.** This design makes Standard a short, reviewed
-   profile: who the user is, how to write for them, their stack and what is
-   on their mind. The alternative is an index of the whole persona, with one
-   line per entry, which is what `get_context(scope="full")` returns by
-   default. The index covers more but is much longer, and it would not sit
-   between Minimal and Professional as a nested level. Recommendation: the
-   reviewed profile.
-2. **Should Full include Circle and contact details?** This design never
-   exports them, because the file is meant to be given away and they concern
-   other people or open a channel to the user. The backup zip has both. If
-   Full should mean everything, both move from the list in section 3 into
-   Full only.
+Both recommended defaults were approved by Liam on 2026-12-15; no changes to
+the design above were needed.
+
+1. **What Standard means — resolved (2026-12-15).** Standard is the short,
+   reviewed profile defined in section 2 (who the user is, how to write for
+   them, their stack and what is on their mind), not an index of the whole
+   persona. This keeps Standard nested between Minimal and Professional.
+2. **Should Full include Circle and contact details? — resolved (2026-12-15).**
+   No. `circle` and contact details (`profile.contact`) remain never exported
+   at any level (section 3), because the file is meant to be given away; the
+   backup zip continues to hold both.
