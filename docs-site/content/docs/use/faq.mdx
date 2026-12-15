@@ -28,6 +28,21 @@ assistant for `get_raw`.
 
 </Accordion>
 
+<Accordion title="What is in the Markdown export, and what is the difference from the backup?">
+
+The **backup zip** (**Settings → Data → Export backup**) is for restoring your
+account. It contains every section verbatim as JSON with storage keys, including
+`circle`, contact details, and disabled sections.
+
+The **Markdown export** (**Settings → Data → Export as Markdown**, or
+`mygist://export/{level}`) is a single readable `NAME.md` file meant to be given
+to an assistant or kept in your notes. You pick one of four nested levels
+(`minimal`, `standard`, `professional`, or `full`). It never exports `circle`,
+contact details, nationality, disabled sections, pack defaults, or text that
+looks like a credential. See [Exporting as Markdown](/use/export).
+
+</Accordion>
+
 <Accordion title="Can other users on the same server see my persona?">
 
 No. Every read and write is scoped to the account behind the credential.

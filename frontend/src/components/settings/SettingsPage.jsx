@@ -33,6 +33,8 @@ export function SettingsPage({
   onAutosaveChange = () => {},
   disabledSections = [],
   packs = [],
+  exportFilename = "",
+  onExportFilenameSaved,
   onTogglePack,
   onConnectionChange,
   addEmailRequest = 0,
@@ -88,6 +90,8 @@ export function SettingsPage({
         {active === "sections" && <SectionsPanel packs={packs} onTogglePack={onTogglePack} />}
         {active === "data" && (
           <DataPanel
+            exportFilename={exportFilename}
+            onExportFilenameSaved={onExportFilenameSaved}
             advanced={
               <ServerPanel isSignedIn onConnectionChange={onConnectionChange} onClose={() => {}} />
             }

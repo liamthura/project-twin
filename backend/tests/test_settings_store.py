@@ -89,3 +89,17 @@ def test_onboarding_drops_steps_and_statuses_it_does_not_recognise(as_user):
         {"dismissed": False, "steps": {"welcome": "done", "about-you": "later"}}
     )
     assert ss.get_onboarding() == {"dismissed": False, "steps": {}, "seen": []}
+
+
+def test_export_filename_round_trips_and_repairs_bad_blob(as_user):
+    assert ss.get_export_filename() is None
+    ss.set_disabled_sections(["circle"])
+    ss.set_export_filename("LIAM.md")
+    assert ss.get_export_filename() == "LIAM.md"
+    assert ss.get_disabled_sections() == {"circle"}
+
+    # Hand-edited invalid value repairs to None on read.
+    blob = ss.get_settings()
+    blob["export_filename"] = "../bad.md"
+    ss.set_settings(blob)
+    assert ss.get_export_filename() is None

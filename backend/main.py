@@ -57,6 +57,7 @@ import feedback_store
 import jwt_auth
 import mcp_activity
 import watchtower
+import persona_export
 import persona_store
 import filling
 import proposals_store
@@ -882,12 +883,13 @@ async def update_file(file_type: str, update: FileUpdate):
 
 
 class SettingsUpdate(BaseModel):
-    disabled_sections: list[str]
+    disabled_sections: Optional[list[str]] = None
     enabled_sections: Optional[list[str]] = None
     # Omitted means "not my business", not "clear it". Every existing caller
     # sends only disabled_sections, and none of them may wipe onboarding
-    # progress as a side effect of toggling a section.
+    # progress or export_filename as a side effect of toggling a section.
     onboarding: Optional[dict] = None
+    export_filename: Optional[str] = None
 
 
 @app.get("/api/settings")
@@ -899,6 +901,10 @@ async def get_settings():
         "toggleable": sorted(sections.toggleable_sections()),
         "always_on": sorted(sections.ALWAYS_ON_SECTIONS),
         "onboarding": settings_store.get_onboarding(),
+        "export_filename": settings_store.get_export_filename(),
+        "default_export_filename": persona_export.default_export_filename(
+            persona_store.load("profile")
+        ),
         "packs": [
             {
                 "key": key,
@@ -919,15 +925,16 @@ async def get_settings():
 
 @app.put("/api/settings")
 async def update_settings(update: SettingsUpdate):
-    requested = set(update.disabled_sections)
-    invalid = requested - sections.toggleable_sections()
-    if invalid:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Cannot disable: {sorted(invalid)}. "
-                   f"Toggleable: {sorted(sections.toggleable_sections())}",
-        )
-    settings_store.set_disabled_sections(sorted(requested))
+    if update.disabled_sections is not None:
+        requested = set(update.disabled_sections)
+        invalid = requested - sections.toggleable_sections()
+        if invalid:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot disable: {sorted(invalid)}. "
+                       f"Toggleable: {sorted(sections.toggleable_sections())}",
+            )
+        settings_store.set_disabled_sections(sorted(requested))
     if update.enabled_sections is not None:
         default_off = {k for k, on in sections.DEFAULT_ENABLED.items() if not on}
         bad_optins = set(update.enabled_sections) - default_off
@@ -957,9 +964,20 @@ async def update_settings(update: SettingsUpdate):
                        f"Valid: {sorted(settings_store.ONBOARDING_STATUSES)}",
             )
         settings_store.set_onboarding(update.onboarding)
-    return {"status": "saved", "disabled_sections": sorted(requested),
-            "enabled_sections": sorted(settings_store.get_enabled_optins()),
-            "onboarding": settings_store.get_onboarding()}
+    if update.export_filename is not None:
+        if not persona_export.is_valid_export_filename(update.export_filename):
+            raise HTTPException(
+                status_code=400,
+                detail=persona_export.EXPORT_FILENAME_RULE_MSG,
+            )
+        settings_store.set_export_filename(update.export_filename)
+    return {
+        "status": "saved",
+        "disabled_sections": sorted(settings_store.get_disabled_sections()),
+        "enabled_sections": sorted(settings_store.get_enabled_optins()),
+        "onboarding": settings_store.get_onboarding(),
+        "export_filename": settings_store.get_export_filename(),
+    }
 
 
 class SeenRequest(BaseModel):
@@ -1033,6 +1051,35 @@ async def export_data():
         media_type="application/zip",
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
+
+
+@app.get("/api/export/persona")
+async def export_persona_markdown(level: str = "standard"):
+    """Render the current user's persona as portable Markdown at the chosen level."""
+    if level not in persona_export.LEVELS:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Unknown export level '{level}'. "
+                f"Valid levels: {', '.join(persona_export.LEVELS)}"
+            ),
+        )
+    try:
+        result = persona_export.build_export(level)
+    except persona_export.CredentialLikeTextError as exc:
+        return JSONResponse(
+            status_code=422,
+            content={"error": "credential_like_text", "field": exc.field},
+        )
+    return {
+        "filename": result.filename,
+        "level": result.level,
+        "text": result.text,
+        "chars": result.chars,
+        "lines": result.lines,
+        "rendered_on": result.rendered_on,
+        "empty": result.empty,
+    }
 
 
 def deep_merge(existing: dict, incoming: dict) -> dict:

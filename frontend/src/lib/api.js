@@ -172,6 +172,16 @@ async function api(endpoint, options = {}, { allowRetry = true } = {}) {
       // can tell a 429 from a failure (the feedback island does).
       const error = new Error(`API Error ${response.status}: ${text}`);
       error.status = response.status;
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed && typeof parsed === "object") {
+          if (parsed.detail) error.detail = parsed.detail;
+          if (parsed.error) error.code = parsed.error;
+          if (parsed.field) error.field = parsed.field;
+        }
+      } catch {
+        // non-JSON error body
+      }
       throw error;
     }
 
@@ -320,6 +330,19 @@ async function exportData() {
   document.body.removeChild(a);
 
   return { success: true, filename };
+}
+
+// Render the current user's persona as portable Markdown at the chosen level.
+async function exportPersona(level = "standard") {
+  return api(`/export/persona?level=${encodeURIComponent(level)}`);
+}
+
+// Save the preferred Markdown export filename in the per-user settings blob.
+async function saveExportFilename(exportFilename) {
+  return api("/settings", {
+    method: "PUT",
+    body: JSON.stringify({ export_filename: exportFilename }),
+  });
 }
 
 // Import data from zip file
@@ -629,6 +652,8 @@ export {
   whoami,
   getInstance,
   exportData,
+  exportPersona,
+  saveExportFilename,
   importData,
   setPassword,
   deleteAccount,
