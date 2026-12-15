@@ -2,44 +2,62 @@ import { useState } from "react";
 
 import { Nav } from "./Nav";
 import { Hero } from "./Hero";
-import { HowItWorks } from "./HowItWorks";
+import { WorkflowChapters } from "./WorkflowChapters";
+import { PrivacyReceipt } from "./PrivacyReceipt";
+import { EditorShowcase } from "./EditorShowcase";
 import { Bento } from "./Bento";
 import { Faq } from "./Faq";
 import { Closing } from "./Closing";
 import { Footer } from "./Footer";
 
 /**
- * The marketing page.
+ * The MyGist landing page.
  *
- * Section order carries a deliberate tonal arc: paper+blue -> warm -> paper ->
- * cool -> dark -> dark. The page resolves into dark in both colour modes,
- * because ground-inverse does not invert.
+ * Tonal arc: paper (hero) -> warm clay (workflow chapters 01/02/03 & live
+ * Markdown export) -> paper (4-row privacy/budget receipt + web editor +
+ * capabilities) -> cool verdigris (FAQ) -> dark inverse (bookend closing CTA +
+ * footer).
  *
- * Motion: entrance transitions and hover only. No loops, drifts, pulses,
- * shimmers, travel, beams, aurora, meteors or particles -- the ban list is in
- * the design spec, and it is a positioning decision rather than a taste one. A
- * page selling durable, boring infrastructure should not fidget.
+ * Motion stays strictly purposeful: one restrained stage entrance, fast
+ * exponential ease-out state transitions (120-200ms), pointer-gated hover
+ * feedback, and full `prefers-reduced-motion` support.
  */
 export default function Landing({ onSignIn, onOpenApp, signedIn = false }) {
-  // Lifted here because the hero and the closing CTA are the same action in
-  // two places. Not persisted: a reload asking again is the honest answer,
-  // since the page has no way to know who is reading it.
   const [joined, setJoined] = useState(false);
 
   return (
-    <div className="min-h-dvh bg-background">
-      {/* The signature element: a 12px gradient band, full-bleed to the
-          viewport edges. Decorative, and no text ever sits on it. */}
+    <div className="landing-surface min-h-dvh bg-background text-foreground">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+      >
+        Skip to content
+      </a>
+
+      {/* Signature 12px full-bleed edge strip; decorative, no text sits on it. */}
       <div
         aria-hidden="true"
         className="h-3 w-full bg-[url('/landing/edge-strip-light.webp')] bg-cover bg-center dark:bg-[url('/landing/edge-strip-dark.webp')]"
       />
 
-      <Nav onSignIn={onSignIn} onOpenApp={onOpenApp} signedIn={signedIn} onJoin={scrollToWaitlist} joined={joined} />
+      <Nav
+        onSignIn={onSignIn}
+        onOpenApp={onOpenApp}
+        signedIn={signedIn}
+        onJoin={scrollToWaitlist}
+        joined={joined}
+      />
 
-      <main>
-        <Hero onSignIn={onSignIn} onOpenApp={onOpenApp} signedIn={signedIn} onJoined={() => setJoined(true)} />
-        <HowItWorks />
+      <main id="main-content">
+        <Hero
+          onSignIn={onSignIn}
+          onOpenApp={onOpenApp}
+          signedIn={signedIn}
+          onJoined={() => setJoined(true)}
+        />
+        <WorkflowChapters />
+        <PrivacyReceipt />
+        <EditorShowcase />
         <Bento />
         <Faq />
         <Closing joined={joined} onJoined={() => setJoined(true)} />
@@ -50,14 +68,10 @@ export default function Landing({ onSignIn, onOpenApp, signedIn = false }) {
   );
 }
 
-/** The nav CTA and the hero field are the same action, so it scrolls rather
- *  than duplicating a third copy of the form. */
 function scrollToWaitlist() {
   const target = document.querySelector("#top");
   if (!target) return;
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  // Guarded: focusing the field is the part that matters, and it should still
-  // happen anywhere scrollIntoView is missing rather than throwing first.
   target.scrollIntoView?.({ behavior: reduced ? "auto" : "smooth", block: "start" });
   target.querySelector("input[type=email]")?.focus({ preventScroll: true });
 }
