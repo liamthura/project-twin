@@ -37,6 +37,11 @@ _FOR_THE_ASSISTANT = Annotations(audience=["assistant"])
 URI_PREFIX = "skill://mygist"
 INDEX_URI = "skill://index.json"
 
+# Top-level frontmatter keys defined by the Agent Skills specification.
+ALLOWED_FRONTMATTER_KEYS = frozenset(
+    {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
+)
+
 
 @dataclass(frozen=True)
 class Skill:
@@ -52,17 +57,19 @@ class Skill:
 
 
 def parse_frontmatter(text: str) -> Dict[str, str]:
-    """The `name` and `description` out of a SKILL.md's frontmatter block.
+    """Read the Agent Skills frontmatter block out of a SKILL.md.
 
-    Hand-rolled because there is no YAML dependency in requirements.txt and two
-    flat keys do not justify adding one. Handles what these files actually
-    contain and nothing more:
+    Hand-rolled because there is no YAML dependency in requirements.txt and flat
+    keys do not justify adding one. Handles what these files actually contain
+    and nothing more:
 
     - the block between the first two `---` lines, and only that
     - `key: value` split on the FIRST colon, because every real description
       contains at least one and splitting anywhere else truncates the text
       clients match against
-    - a line it cannot read is skipped rather than guessed at
+    - a line it cannot read (or an indented nested line) is skipped rather than
+      guessed at
+    - a top-level key outside `ALLOWED_FRONTMATTER_KEYS` raises `ValueError`
 
     Returns `{}` for a file with no frontmatter, which the caller treats as a
     mistake rather than a default.
@@ -75,11 +82,18 @@ def parse_frontmatter(text: str) -> Dict[str, str]:
     for line in lines[1:]:
         if line.strip() == "---":
             break
+        if line[:1].isspace():
+            continue
         key, sep, value = line.partition(":")
         if not sep:
             continue
         key = key.strip()
         if key:
+            if key not in ALLOWED_FRONTMATTER_KEYS:
+                raise ValueError(
+                    f"unknown frontmatter key {key!r}; expected one of "
+                    f"{sorted(ALLOWED_FRONTMATTER_KEYS)}"
+                )
             parsed[key] = value.strip()
     return parsed
 

@@ -9,9 +9,11 @@ import re
 from pathlib import Path
 
 import pytest
+from fastmcp import Client, FastMCP
 
 import sections
 import server
+import skill_resources
 
 # backend/skills, not the repo root's skills/. The root copy diverged when PR #74
 # moved these into the image, and is deleted in the same commit as this line.
@@ -75,8 +77,33 @@ def test_skill_frontmatter_is_well_formed(path):
 
 
 @pytest.mark.parametrize("path", SKILL_FILES, ids=lambda p: p.name and str(p.parent.name))
-def test_relative_links_between_skills_resolve(path):
-    for link in re.findall(r"\]\((?!https?:)([^)#]+)\)", _text(path)):
-        assert (path.parent / link).resolve().exists(), (
-            f"{path.name} links to '{link}', which does not exist"
+def test_relative_links_stay_inside_their_directory(path):
+    base = path.parent.resolve()
+    for link in re.findall(r"\]\((?![a-z][a-z0-9+.-]*:)([^)#]+)\)", _text(path)):
+        target = (path.parent / link).resolve()
+        assert target.is_relative_to(base), (
+            f"{path.relative_to(SKILLS_DIR.parent)} links outside its directory: '{link}'"
         )
+        assert target.exists(), (
+            f"{path.relative_to(SKILLS_DIR.parent)} links to '{link}', which does not exist"
+        )
+
+
+@pytest.mark.anyio
+async def test_skill_uris_named_in_skills_are_published():
+    mcp = FastMCP("test")
+    skill_resources.register(mcp)
+    async with Client(mcp) as client:
+        published = {str(r.uri) for r in await client.list_resources()}
+
+    found_in_skills = 0
+    for path in SKILL_FILES:
+        for uri in re.findall(r"skill://[^\s)`\"'<>]+", _text(path)):
+            uri = uri.rstrip(".,;:")
+            assert uri in published, (
+                f"{path.relative_to(SKILLS_DIR.parent)} names '{uri}', which "
+                "skill_resources.register() does not publish"
+            )
+            if path.name == "SKILL.md":
+                found_in_skills += 1
+    assert found_in_skills > 0, "expected sibling skill:// links in SKILL.md files"
