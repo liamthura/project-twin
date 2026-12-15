@@ -28,6 +28,7 @@ from mcp.types import ResourceLink, ToolAnnotations
 from dotenv import load_dotenv
 
 import db
+import persona_export
 import persona_store
 import proposals_store
 import search_index
@@ -2656,6 +2657,23 @@ def read_section_resource(key: str) -> str:
     if "error" in payload:
         raise ResourceError(payload["error"])
     return _compact(payload)
+
+
+@mcp.resource("mygist://export/{level}", name="persona-export",
+              title="Persona Markdown export", mime_type="text/markdown",
+              description="The persona rendered as a portable Markdown document "
+                          "at one of four levels: minimal, standard, "
+                          "professional, or full.")
+def read_export_resource(level: str) -> str:
+    try:
+        result = persona_export.build_export(level)
+    except ValueError as exc:
+        raise ResourceError(str(exc))
+    except persona_export.CredentialLikeTextError as exc:
+        raise ResourceError(
+            f"Export refused: {exc.field} looks like it contains a password or key."
+        )
+    return result.text
 
 
 class _LinksMiddleware(Middleware):

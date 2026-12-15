@@ -137,6 +137,7 @@ export default function App() {
 
   const [disabledSections, setDisabledSections] = useState([]);
   const [packs, setPacks] = useState([]);
+  const [exportFilename, setExportFilename] = useState("");
   const [pendingCount, setPendingCount] = useState(0);
   // The editor tour waiting to run: "first" once after onboarding, "force"
   // from Show me around, which replays it.
@@ -598,6 +599,7 @@ export default function App() {
       const s = await request;
       setDisabledSections(s.disabled_sections || []);
       setPacks(s.packs || []);
+      setExportFilename(s.export_filename || s.default_export_filename || "");
     } catch (_) {
       // non-fatal: default to all sections enabled
     }
@@ -1023,6 +1025,8 @@ export default function App() {
                 onAutosaveChange={handleAutosaveChange}
                 disabledSections={disabledSections}
                 packs={packs}
+                exportFilename={exportFilename}
+                onExportFilenameSaved={setExportFilename}
                 onTogglePack={togglePack}
                 addEmailRequest={addEmailRequest}
                 onConnect={() => navigate("onboarding", "assistant")}

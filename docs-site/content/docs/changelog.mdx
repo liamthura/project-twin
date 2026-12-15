@@ -11,6 +11,30 @@ MyGist is pre-1.0, and its versions say so. Until 0.2.4 they were numbered one
 place higher, so 0.2.3 was released as 2.3.0, 0.2.2 as 2.2.0, 0.2.1 as 2.1.0,
 0.2.0 as 2.0.0 and 0.1.0 as 1.0.0. Nothing else about those releases changed.
 
+## 0.4.6
+
+You can export your persona as a single portable Markdown file (`NAME.md`),
+rendered directly from your stored fields at one of four nested levels:
+`minimal`, `standard`, `professional`, and `full`. See
+[Exporting as Markdown](/use/export).
+
+- Open **Settings → Data → Export as Markdown** to choose a file name (default
+  derived from your name, such as `LIAM.md`), pick a level, preview the exact
+  document and character count, and copy or download it.
+- Connected assistants can read the same document through the
+  `mygist://export/{level}` MCP resource (`text/markdown`), gated on
+  `persona:read`.
+- `circle`, contact details, nationality, disabled sections, pack defaults, and
+  instance addresses are never exported at any level, and credential-like text
+  refuses the export (`422`) naming the field to clean up without repeating the
+  value.
+- `GET /api/export/persona?level=<level>` returns the rendered document with
+  `Cache-Control: no-store`, and `PUT /api/settings` persists `export_filename`.
+
+### Upgrading
+
+Pull the image and restart. No migration.
+
 ## 0.4.5
 
 The API and the auth service can send traces and logs to Datadog. It stays

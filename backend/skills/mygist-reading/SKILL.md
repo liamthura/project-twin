@@ -108,6 +108,11 @@ The same reads are addressable by URI, and some results link to them:
 
 - `mygist://entity/{id}` is one entry in full, as `get_entity` returns it.
 - `mygist://section/{key}` is one section's index of titles.
+- `mygist://export/{level}` is a portable Markdown export of the persona at
+  `minimal`, `standard`, `professional` or `full` level. Its first line is an
+  HTML comment naming the file the user chose (such as `LIAM.md`), the level
+  and the date. Read this only when the user asks you to export or save their
+  persona file — never on your own, and never for normal context reads.
 
 Every link sits next to a tool call that does the same thing, so a client
 without resource support loses nothing.

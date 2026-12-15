@@ -32,6 +32,13 @@ database as JSON, one row per section. You can read all of it, export all of
 it, and delete all of it — **Account → Data → Export**, or ask your assistant
 for `get_raw`. [FAQ](/use/faq) covers this in more detail.
 
+You can also export a portable Markdown copy (`NAME.md`) from **Settings → Data
+→ Export as Markdown**, or through the `mygist://export/{level}` MCP resource.
+That copy is generated only when you ask for it, never includes `circle`,
+contact details, nationality, disabled sections, or text matching credential
+patterns, and is not tracked by the server once copied or downloaded. See
+[Exporting as Markdown](/use/export).
+
 Every read and write is scoped to the account behind the credential, so other
 people using the same server cannot see your persona.
 

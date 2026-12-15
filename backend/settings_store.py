@@ -7,8 +7,10 @@ db.current_user_id.
 """
 import json
 import re
+from typing import Optional
 
 import db
+import persona_export
 import sections
 
 SETTINGS_KEY = "_settings"
@@ -134,6 +136,20 @@ def add_seen(key: str) -> list[str]:
     blob["onboarding"] = {"dismissed": False, "steps": {}, **stored, "seen": seen}
     set_settings(blob)
     return seen
+
+
+def get_export_filename() -> Optional[str]:
+    """Stored Markdown export filename, repaired to None if invalid."""
+    raw = get_settings().get("export_filename")
+    return raw if persona_export.is_valid_export_filename(raw) else None
+
+
+def set_export_filename(filename: str) -> None:
+    if not persona_export.is_valid_export_filename(filename):
+        raise ValueError(persona_export.EXPORT_FILENAME_RULE_MSG)
+    blob = get_settings()
+    blob["export_filename"] = filename
+    set_settings(blob)
 
 
 def enabled_sections() -> set:

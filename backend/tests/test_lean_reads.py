@@ -248,7 +248,11 @@ def test_search_snippets_drop_highlight_tags_and_the_repeated_title():
 
 # --- 4. resources, links, skills -------------------------------------------------
 
-PERSONA_TEMPLATES = {"mygist://entity/{entity_id}", "mygist://section/{key}"}
+PERSONA_TEMPLATES = {
+    "mygist://entity/{entity_id}",
+    "mygist://section/{key}",
+    "mygist://export/{level}",
+}
 
 
 def _template_uris(grant):
@@ -327,4 +331,8 @@ def test_every_persona_uri_a_skill_mentions_is_served():
     skills = Path(server.__file__).parent / "skills"
     for path in skills.rglob("*.md"):
         for uri in re.findall(r"mygist://[\w/{}]+", path.read_text()):
-            assert re.sub(r"/[^/]+$", "/", uri) in {"mygist://entity/", "mygist://section/"}, (path, uri)
+            assert re.sub(r"/[^/]+$", "/", uri) in {
+                "mygist://entity/",
+                "mygist://section/",
+                "mygist://export/",
+            }, (path, uri)

@@ -166,6 +166,7 @@ Clients that read MCP resources can open the same data by URI:
 |---|---|
 | `mygist://entity/{id}` | One entry in full, as `get_entity` returns it |
 | `mygist://section/{key}` | One section as an index of titles |
+| `mygist://export/{level}` | A portable Markdown export (`NAME.md`) at `minimal`, `standard`, `professional`, or `full` level; see [Exporting as Markdown](/use/export) |
 
 `get_context` links each section it left out, and `get_entity` links each
 deferred entry. Both need the same `persona:read` permission as the tools, and

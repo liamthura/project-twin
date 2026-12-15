@@ -1,0 +1,101 @@
+---
+title: Exporting as Markdown
+description: Produce a single NAME.md file from your persona at one of four detail levels.
+---
+
+MyGist stays MCP-first: a connected assistant reads what it needs through the
+tools in [Reading](/use/reading). When you want to carry your persona somewhere
+MyGist is not connected — a new assistant, a tool with no MCP support, or your
+own notes — export it as a single Markdown file named after you, such as
+`LIAM.md`.
+
+Every export is rendered directly from your stored fields through a fixed
+template (`backend/persona_export.py`). No model is involved, nothing is
+summarised, and nothing is produced unless you ask for it.
+
+## The four levels
+
+Each level contains everything in the level above it, and adds more:
+
+| Level | For | Budget |
+|---|---|---|
+| `minimal` | Pasting into a conversation: name, role, bio, how to write for you (`response_format`, communication defaults) | 2,000 characters, 25 lines |
+| `standard` | Giving to an assistant you will work with for a while: adds location, stack, likes and dislikes, learning style, and top of mind | 4,000 characters, 40 lines |
+| `professional` | A working record: adds organisation, languages, work experience, education, domains, projects, goals, and inventory | 32,000 characters |
+| `full` | Everything about you that MyGist may export: adds mood overrides, hobbies, interests, personality traits, values, wellness, mental tabs, the learning log, media, and aesthetics | None |
+
+When `minimal` or `standard` would pass its budget, MyGist drops whole lines in
+a fixed order (`on their mind` first, down to lines under `How to write for
+them`, longest first; your name and the export date are never dropped) and
+names every omitted line before the closing paragraph. At `minimal` and
+`standard`, any single value longer than 300 characters is left out whole and
+counted rather than cut short.
+
+`professional` uses the same 32,000-character read path as
+`get_context(scope="professional", detail="full")` (`backend/server.py`) and
+prints any `trimmed` summary before the closing paragraph. `full` is never
+shortened.
+
+## Setting the file name
+
+Open **Settings → Data** and edit **File name** under **Export as Markdown**.
+
+- By default, MyGist uses the first word of your preferred name (or your name)
+  in capitals followed by `.md`, such as `LIAM.md`. With no name set, it falls
+  back to `MYGIST.md`.
+- A custom name must be 1 to 64 characters long, end in `.md`, and use only
+  letters, digits, hyphens, underscores, and dots (no slashes or `..`).
+- The setting is stored in your per-user settings blob as `export_filename`
+  (`backend/settings_store.py`) and updated via `PUT /api/settings`
+  (`backend/main.py`).
+
+## Exporting and refreshing
+
+You can produce the document in two equal ways, both gated on `persona:read`:
+
+1. **In the app.** Open **Settings → Data**, pick a level (Standard is
+   selected to begin with), and click **Preview**. Review the whole document
+   and its character count, then **Copy** or **Download**. The API route is
+   `GET /api/export/persona?level=<level>` (`backend/main.py`), sent with
+   `Cache-Control: no-store`.
+2. **From a connected assistant.** Ask it to read the MCP resource
+   `mygist://export/{level}` (`backend/server.py`), which returns the exact
+   same Markdown document as `text/markdown`. Its first line is an HTML comment
+   naming your chosen file, the level, and the date.
+
+<Callout>
+An exported file is a copy. It does not update itself when your persona
+changes, and the server keeps no record of where copies went. Check the date at
+the top of the file and export again whenever your persona moves on.
+</Callout>
+
+## What is never exported
+
+At **every** level, including `full`, MyGist never exports:
+
+- **Anything from `circle`** — other people's names and notes are third-party
+  data, and this file is meant to be given away.
+- **Contact details (`profile.contact`)** — email addresses and links.
+- **Nationality (`profile.nationality`)**.
+- **Disabled sections** — the export follows `settings_store.enabled_sections()`,
+  just like every other read.
+- **Pack defaults** — values equal to a section pack's default (such as the
+  default `British English` locale before you change it).
+- **Instance address, usernames, or tokens** — the footer refers to the server
+  only as `mygist`.
+- **Credential-like text** — before anything is rendered, MyGist checks every
+  exported field and the finished document against `backend/secret_patterns.py`
+  (MyGist `mg_` tokens, common API key prefixes, access-key ids, and private
+  key headers). If anything matches, the export is refused (`422`) and names
+  the field to clean up without repeating the value.
+
+None of these exclusions affect the backup zip (**Settings → Data → Export
+backup**), which still exports every section as raw JSON so you can restore
+your whole account.
+
+## Next
+
+<Cards>
+  <Card title="Reading" href="/use/reading" description="How connected clients read your persona over MCP." />
+  <Card title="Privacy" href="/privacy" description="What MyGist stores and what leaves the server." />
+</Cards>
