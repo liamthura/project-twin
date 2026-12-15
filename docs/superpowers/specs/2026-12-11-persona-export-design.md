@@ -495,3 +495,32 @@ the design above were needed.
    No. `circle` and contact details (`profile.contact`) remain never exported
    at any level (section 3), because the file is meant to be given away; the
    backup zip continues to hold both.
+
+## What the check showed
+
+Checked against production on 2026-12-15 via the owner's signed-in browser
+session (commit `593f193`, app v0.4.5). The `/api/watchtower` baseline taken
+at the same time is recorded in `2026-12-15-watchtower-baseline.md`.
+
+- **Deployment and auth boundaries.** Production is deployed and healthy at
+  commit `593f193` (v0.4.5): `/health` returns `200`, `/api/instance` reports
+  `593f193`, and unauthenticated requests to `/api/export/persona` and
+  `/api/watchtower` return `401`.
+- **Export API (`GET /api/export/persona`).** All four levels return `200`
+  with `Cache-Control: no-store` and filename `LIAM.md`:
+  - `minimal`: 760 characters
+  - `standard`: 2,034 characters
+  - `professional`: 18,669 characters
+  - `full`: 123,651 characters
+  An invalid level returns `400` listing the four valid levels. No `circle`
+  or contact markers appear in any level, and `response_format` preferences
+  render under "How to write for them" in Standard.
+- **Settings → Data UI.** "Export as Markdown" renders with default file name
+  `LIAM.md`, and switching the preview between Minimal (760), Standard
+  (2,034), and Full (123,651) matches the API character counts.
+- **Still remaining:**
+  - End-to-end step 1: give the Standard export to an assistant with no
+    MyGist connection and confirm it follows a preference from the file.
+  - End-to-end step 3: fetch `mygist://export/minimal` from a connected
+    assistant and confirm parity with the app output.
+  - MYGIST-2 fresh-session Claude Code tool-description check (owner on Mac).
