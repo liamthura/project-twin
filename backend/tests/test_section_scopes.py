@@ -32,7 +32,13 @@ def test_global_scope_output_unchanged_after_always_on(as_user):
 
 def test_preferences_section_scope_uses_canonical_always_on_order(as_user):
     prefs = server._resolve_scope_fields("preferences")["preferences"]
-    assert list(prefs) == ["code_style", "learning_style", "communication", "likes_dislikes"]
+    assert list(prefs) == [
+        "code_style",
+        "learning_style",
+        "communication",
+        "likes_dislikes",
+        "response_format",
+    ]
     assert len(prefs) == len(set(prefs))  # no duplicate fields
 
 
@@ -43,6 +49,24 @@ def test_get_context_accepts_a_section_scope(as_user):
     store.save("circle", p)
     ctx = server.get_context.fn(scope="circle")["context"]
     assert "circle" in ctx and "preferences" in ctx
+
+
+def test_get_context_minimal_returns_response_format(as_user):
+    import persona_store as store
+    p = store.load("preferences")
+    p["response_format"] = ["Lead with the recommendation"]
+    store.save("preferences", p)
+    ctx = server.get_context.fn(scope="minimal")["context"]
+    assert ctx["preferences"]["response_format"] == ["Lead with the recommendation"]
+
+
+def test_get_context_preferences_section_scope_returns_response_format(as_user):
+    import persona_store as store
+    p = store.load("preferences")
+    p["response_format"] = ["Lead with the recommendation"]
+    store.save("preferences", p)
+    ctx = server.get_context.fn(scope="preferences")["context"]
+    assert ctx["preferences"]["response_format"] == ["Lead with the recommendation"]
 
 
 def test_unknown_scope_lists_valid_names(as_user):
