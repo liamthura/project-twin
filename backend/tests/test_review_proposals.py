@@ -1,6 +1,7 @@
 """Tests for MYGIST-13: MRTR input_required on review_proposals."""
 
 import contextlib
+import contextvars
 import json
 import logging
 
@@ -115,7 +116,9 @@ def _seed_note_proposal(note: str = "Prefers concise summaries") -> str:
 def test_request_state_security_binds_current_user_id():
     sec = server.build_request_state_security("")
     assert sec.bind_principal is not None
-    assert sec.bind_principal(None) is None
+    # Run in a fresh Context so an earlier sync test's ContextVar leak cannot
+    # affect the LookupError fallback check.
+    assert contextvars.Context().run(sec.bind_principal, None) is None
 
     tok = db.current_user_id.set("user-123")
     try:
@@ -436,15 +439,13 @@ async def test_mrtr_entity_approve_reject_and_tombstone_end_to_end():
     finally:
         db.current_user_id.reset(tok)
 
-    decisions = iter([{"decision": "approve"}, {"decision": "reject"}])
-
     async def handler(msg, _rt, params, _ctx):
         assert params.requested_schema["properties"]["decision"]["enum"] == [
             "approve",
             "reject",
             "skip",
         ]
-        return next(decisions)
+        return {"decision": "approve"} if "Datadog" in msg else {"decision": "reject"}
 
     async with _run_lifespan(main.app):
         async with Client(
