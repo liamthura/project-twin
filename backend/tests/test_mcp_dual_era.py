@@ -94,7 +94,7 @@ def _seed_user(username: str, token_scopes=None) -> tuple[str, str]:
     _, token = db.create_token(user_id, f"{username}-tok", token_scopes=token_scopes)
     ctx_tok = db.current_user_id.set(user_id)
     try:
-        persona_store.save("profile", {"basic_info": {"name": f"{username}-name"}})
+        persona_store.save("profile", {"name": f"{username}-name"})
         persona_store.save("projects", {"projects": [{"name": "Dual-Era Project"}]})
     finally:
         db.current_user_id.reset(ctx_tok)
@@ -127,7 +127,7 @@ async def test_mcp_2026_07_28_stateless_round_trip():
             ctx_res = await client.call_tool("get_context", {"scope": "minimal"})
             assert not ctx_res.is_error
             assert (
-                ctx_res.structured_content["context"]["profile"]["basic_info"]["name"]
+                ctx_res.structured_content["context"]["profile"]["name"]
                 == "dual-era-auto-name"
             )
 
@@ -193,7 +193,7 @@ async def test_mcp_legacy_handshake_round_trip():
             ctx_res = await client.call_tool("get_context", {"scope": "minimal"})
             assert not ctx_res.is_error
             assert (
-                ctx_res.structured_content["context"]["profile"]["basic_info"]["name"]
+                ctx_res.structured_content["context"]["profile"]["name"]
                 == "dual-era-legacy-name"
             )
 
