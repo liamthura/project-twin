@@ -59,7 +59,15 @@ class JsonFormatter(logging.Formatter):
             "logger": record.name,
             "message": record.getMessage(),
         }
-        for key in ("dd.trace_id", "dd.span_id", "dd.service", "dd.env", "dd.version"):
+        for key in (
+            "dd.trace_id",
+            "dd.span_id",
+            "dd.service",
+            "dd.env",
+            "dd.version",
+            "mcp.method",
+            "mcp.name",
+        ):
             if key in record.__dict__:
                 out[key] = record.__dict__[key]
         if record.exc_info:

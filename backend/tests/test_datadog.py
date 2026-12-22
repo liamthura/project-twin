@@ -72,3 +72,10 @@ def test_json_formatter():
     except ValueError:
         record.exc_info = sys.exc_info()
     assert "ValueError: boom" in json.loads(fmt.format(record))["error.stack"]
+
+    assert "mcp.method" not in plain and "mcp.name" not in plain
+    setattr(record, "mcp.method", "tools/call")
+    setattr(record, "mcp.name", "get_context")
+    mcp_json = json.loads(fmt.format(record))
+    assert mcp_json["mcp.method"] == "tools/call"
+    assert mcp_json["mcp.name"] == "get_context"
