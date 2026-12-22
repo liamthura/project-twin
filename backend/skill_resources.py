@@ -26,9 +26,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List
 
+from fastmcp.resources import ResourceContent, ResourceResult
 from mcp.types import Annotations
 
 SKILLS_DIR = Path(__file__).parent / "skills"
+
+# Skills ship inside the container image and hold zero persona data, so clients
+# and shared caches may safely reuse them across tenants.
+SKILL_CACHE_TTL_MS = 3_600_000
 
 # Written for the model to read, not for a person to browse.
 _FOR_THE_ASSISTANT = Annotations(audience=["assistant"])
@@ -132,6 +137,15 @@ def discover() -> List[Skill]:
     return found
 
 
+def _public_skill_resource(body: str, mime_type: str) -> ResourceResult:
+    """Wrap static skill content with public, long-lived cache hints."""
+    return ResourceResult(
+        [ResourceContent(body, mime_type=mime_type)],
+        ttl_ms=SKILL_CACHE_TTL_MS,
+        cache_scope="public",
+    )
+
+
 def _reader(body: str):
     """A zero-argument function returning `body`.
 
@@ -141,8 +155,8 @@ def _reader(body: str):
     ResourceTemplate from a URI with no `{}` in it, and registration fails.
     """
 
-    def read() -> str:
-        return body
+    def read() -> ResourceResult:
+        return _public_skill_resource(body, "text/markdown")
 
     return read
 
@@ -185,7 +199,7 @@ def register(mcp) -> List[Skill]:
         mime_type="application/json",
         annotations=_FOR_THE_ASSISTANT,
     )
-    def read_index() -> str:
-        return index_body
+    def read_index() -> ResourceResult:
+        return _public_skill_resource(index_body, "application/json")
 
     return skills

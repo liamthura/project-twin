@@ -22,6 +22,7 @@ import uuid
 
 from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ResourceError, ToolError
+from fastmcp.resources import ResourceContent, ResourceResult
 from fastmcp.server.dependencies import get_http_request
 from fastmcp.server.middleware import Middleware
 from fastmcp.tools import InputRequiredToolResult
@@ -2268,9 +2269,19 @@ def build_request_state_security(
     )
 
 
+# Server-level cache TTL (seconds) for MCP 2026-07-28 discovery/list hints
+# (SEP-2549). cache_scope MUST remain "private": ScopeMiddleware filters
+# tools/list, prompts/list, and resources/templates/list per credential grant,
+# and mygist://* resource reads return user-private persona data (overridden
+# below with ttl_ms=0). Static skill://* resources opt into public caching in
+# skill_resources.py.
+CACHE_TTL_SECONDS = 300
+
 mcp = FastMCP(
     "mygist",
     request_state_security=build_request_state_security(),
+    cache_ttl=CACHE_TTL_SECONDS,
+    cache_scope="private",
     instructions="""MyGist is the user's portable personal context. It is theirs, it
 outlives this conversation, and every other assistant they use reads it.
 
@@ -2696,29 +2707,43 @@ def get_entity(entity_id: Union[str, List[str]], include_related: bool = False) 
 # Gated on persona:read by mcp_scopes.ScopeMiddleware, unlike the public
 # skill:// resources: these hold persona data. Read as the caller, whose user id
 # the HTTP layer sets on every /mcp request.
+#
+# Every mygist://* handler overrides the server-level cache_ttl with
+# ResourceResult(..., ttl_ms=0, cache_scope="private") so personal persona data
+# is never cached stale or across tenants.
+
+
+def _private_uncached_resource(content: str, mime_type: str) -> ResourceResult:
+    """Return personal persona resource content marked uncacheable and private."""
+    return ResourceResult(
+        [ResourceContent(content, mime_type=mime_type)],
+        ttl_ms=0,
+        cache_scope="private",
+    )
+
 
 @mcp.resource("mygist://entity/{entity_id}", name="persona-entry",
               title="Persona entry", mime_type="application/json",
               description="One persona entry in full, as get_entity returns it.")
-def read_entity_resource(entity_id: str) -> str:
+def read_entity_resource(entity_id: str) -> ResourceResult:
     result = _resolve_entity(entity_id)
     if isinstance(result, str):
         raise ResourceError(result.removeprefix("❌").strip())
     _attach_relations([result], False)
-    return _compact(result)
+    return _private_uncached_resource(_compact(result), "application/json")
 
 
 @mcp.resource("mygist://section/{key}", name="persona-section",
               title="Persona section", mime_type="application/json",
               description="One section as an index of titles, as "
                           "get_context(scope=key) returns it.")
-def read_section_resource(key: str) -> str:
+def read_section_resource(key: str) -> ResourceResult:
     if key not in SECTION_REGISTRY:
         raise ResourceError(f"Unknown section '{key}'. Valid: {', '.join(SECTION_REGISTRY)}")
     payload = get_scoped_context(key, detail="titles")
     if "error" in payload:
         raise ResourceError(payload["error"])
-    return _compact(payload)
+    return _private_uncached_resource(_compact(payload), "application/json")
 
 
 @mcp.resource("mygist://export/{level}", name="persona-export",
@@ -2726,7 +2751,7 @@ def read_section_resource(key: str) -> str:
               description="The persona rendered as a portable Markdown document "
                           "at one of four levels: minimal, standard, "
                           "professional, or full.")
-def read_export_resource(level: str) -> str:
+def read_export_resource(level: str) -> ResourceResult:
     try:
         result = persona_export.build_export(level)
     except ValueError as exc:
@@ -2735,7 +2760,7 @@ def read_export_resource(level: str) -> str:
         raise ResourceError(
             f"Export refused: {exc.field} looks like it contains a password or key."
         )
-    return result.text
+    return _private_uncached_resource(result.text, "text/markdown")
 
 
 class _LinksMiddleware(Middleware):
