@@ -27,6 +27,7 @@ import contextlib
 import copy
 import hashlib
 import json
+import logging
 import mimetypes
 import re
 import secrets
@@ -64,6 +65,7 @@ import proposal_resolution
 import proposals_store
 import routing
 import scopes
+import secret_patterns
 import sections
 import settings_store
 import waitlist_store
@@ -90,6 +92,8 @@ write_json_file = persona_store.save
 # Import MCP server
 import server
 from server import mcp
+
+logger = logging.getLogger(__name__)
 
 # Scope enforcement for MCP tools. Added before http_app() so it is part of the
 # app that gets mounted.
@@ -233,6 +237,70 @@ def _oauth_scopes(claims: dict) -> frozenset:
     return scopes.expand(parts)
 
 
+_MCP_METHOD_MAX_LEN = 64
+_MCP_NAME_MAX_LEN = 128
+_BEARER_IN_VALUE_RE = re.compile(r"\bbearer\s+[A-Za-z0-9._~+/=-]{8,}", re.IGNORECASE)
+_JWT_LIKE_RE = re.compile(
+    r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"
+)
+_URL_USERINFO_RE = re.compile(r"(://)[^/@\s]+@")
+
+
+def _sanitize_mcp_header(value: Optional[str], max_len: int) -> Optional[str]:
+    """Sanitize and bound an Mcp-Method or Mcp-Name header for safe logging/tagging."""
+    if not value:
+        return None
+    # Strip control/non-ASCII bytes to prevent log-line forging and oversized tags.
+    cleaned = "".join(ch for ch in value if 0x20 <= ord(ch) <= 0x7E).strip()
+    if not cleaned:
+        return None
+    # Drop query strings / fragments from URI-shaped values (e.g. resources/read).
+    cleaned = cleaned.split("?", 1)[0].split("#", 1)[0].strip()
+    if not cleaned:
+        return None
+    cleaned = _URL_USERINFO_RE.sub(r"\1[redacted]@", cleaned)
+    if (
+        secret_patterns.match_secret(cleaned)
+        or _BEARER_IN_VALUE_RE.search(cleaned)
+        or _JWT_LIKE_RE.search(cleaned)
+    ):
+        return "[redacted]"
+    return cleaned[:max_len]
+
+
+def _tag_mcp_span(tags: dict[str, str]) -> None:
+    """Attach sanitized MCP tags to the active Datadog span when ddtrace is loaded."""
+    ddtrace_mod = sys.modules.get("ddtrace")
+    tracer = getattr(ddtrace_mod, "tracer", None)
+    if tracer is None:
+        return
+    span = tracer.current_root_span() or tracer.current_span()
+    if span is None:
+        return
+    for key, val in tags.items():
+        span.set_tag(key, val)
+
+
+def _record_mcp_headers(request: Request) -> None:
+    """Log and tag sanitized Mcp-Method and Mcp-Name headers on /mcp requests."""
+    mcp_method = _sanitize_mcp_header(
+        request.headers.get("mcp-method"), _MCP_METHOD_MAX_LEN
+    )
+    mcp_name = _sanitize_mcp_header(
+        request.headers.get("mcp-name"), _MCP_NAME_MAX_LEN
+    )
+    attrs: dict[str, str] = {}
+    if mcp_method:
+        attrs["mcp.method"] = mcp_method
+    if mcp_name:
+        attrs["mcp.name"] = mcp_name
+    if not attrs:
+        return
+    _tag_mcp_span(attrs)
+    summary = " ".join(f"{k.split('.', 1)[1]}={v}" for k, v in attrs.items())
+    logger.info("mcp request %s", summary, extra=attrs)
+
+
 # Bearer auth middleware for /mcp and /api routes
 @app.middleware("http")
 async def auth_middleware(request: Request, call_next):
@@ -347,6 +415,8 @@ async def auth_middleware(request: Request, call_next):
         scopes.current_scopes.set(granted)
         request.state.username = user["username"]
         request.state.credential_kind = kind
+        if is_mcp:
+            _record_mcp_headers(request)
 
     return await call_next(request)
 
