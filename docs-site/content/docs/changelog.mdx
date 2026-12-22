@@ -4,12 +4,47 @@ description: What changed in each release, and what you have to do about it.
 ---
 
 Versions here are the app version, shown at the foot of Settings → Account as
-`v0.4.5 (a1b2c3d)` with the commit it was built from. Releases before 0.2.1
+`v0.5.0 (a1b2c3d)` with the commit it was built from. Releases before 0.2.1
 predate this page.
 
 MyGist is pre-1.0, and its versions say so. Until 0.2.4 they were numbered one
 place higher, so 0.2.3 was released as 2.3.0, 0.2.2 as 2.2.0, 0.2.1 as 2.1.0,
 0.2.0 as 2.0.0 and 0.1.0 as 1.0.0. Nothing else about those releases changed.
+
+## 0.5.0
+
+The MCP endpoint (`/mcp`) now speaks MCP 2026-07-28 alongside legacy protocol
+versions, adds interactive in-session proposal approval, logs client request
+metadata cleanly, and advertises per-resource cache hints.
+
+- **Dual-era `/mcp` transport.** Upgraded to `fastmcp==4.2.11` and `mcp==2.4.0`,
+  serving stateless MCP 2026-07-28 clients alongside legacy session-based
+  clients on the same `/mcp` route.
+- **In-session proposal approval (`review_proposals`).** New MCP tool gated on
+  `persona:write`. On MCP 2026-07-28 clients, it uses multi-round tool
+  responses (`input_required` with elicitation) to let you approve or reject
+  pending entity proposals directly in-session; note promotions and field edits
+  remain in the web Review tab, and legacy clients receive a summary of pending
+  proposals.
+- **Sanitized MCP header logging and Datadog tags.** Reads `Mcp-Method` and
+  `Mcp-Name` on authenticated `/mcp` requests, strips control bytes, query
+  strings, fragments, URL userinfo, and secret or token patterns, and records
+  them as `mcp.method` and `mcp.name` in structured logs and active Datadog
+  spans.
+- **Cache hints (`cache_ttl` / `cache_scope`).** Server-level discovery
+  catalogs set `cache_ttl=300` and `cache_scope="private"` so scope-filtered
+  tool, prompt, and resource-template lists stay per-token. Personal
+  `mygist://*` resources return `ttl_ms=0` and `cache_scope="private"`, while
+  static `skill://*` resources return a 1-hour TTL (`ttl_ms=3600000`) with
+  `cache_scope="public"`.
+
+### Upgrading
+
+Pull the image and restart. No database migration. If you run multiple API
+workers (`WEB_CONCURRENCY > 1`), set `MCP_REQUEST_STATE_KEY` (comma-separated
+secrets of at least 32 bytes; the first seals and all unseal for rotation) so
+`review_proposals` continuations verify across workers. Single-worker
+deployments use an ephemeral per-process key when unset.
 
 ## 0.4.6
 
