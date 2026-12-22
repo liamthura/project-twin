@@ -63,6 +63,7 @@ import json
 import anyio
 import db
 import httpx
+import httpx2
 import persona_store
 import pytest
 from fastmcp import Client
@@ -167,25 +168,26 @@ async def test_interleaved_http_requests_never_cross_personas():
 
 
 @pytest.mark.anyio
-async def test_interleaved_mcp_tool_calls_never_cross_personas():
+@pytest.mark.parametrize("mode", ["auto", "legacy"])
+async def test_interleaved_mcp_tool_calls_never_cross_personas(mode):
     """Concurrent MCP get_context tool calls over real streamable-HTTP
-    sessions, two users, one event loop -- the seam the brief names by name:
-    FastMCP's session handling holding state across requests."""
+    sessions, two users, one event loop -- verified under both MCP 2026-07-28
+    (`mode='auto'`) and handshake-era (`mode='legacy'`) connections."""
     import main
 
-    transport = httpx.ASGITransport(app=main.app)
+    transport = httpx2.ASGITransport(app=main.app)
 
     def http_client_factory(**kwargs):
         # StreamableHttpTransport hands this a "timeout" kwarg that
-        # httpx.AsyncClient(transport=...) doesn't need here; drop it rather
+        # httpx2.AsyncClient(transport=...) doesn't need here; drop it rather
         # than let it collide with the ASGI transport's own request lifecycle.
         kwargs.pop("timeout", None)
-        return httpx.AsyncClient(
+        return httpx2.AsyncClient(
             transport=transport, base_url="http://testserver", **kwargs
         )
 
-    alice = _make_user("mcp-isolation-alice")
-    bob = _make_user("mcp-isolation-bob")
+    alice = _make_user(f"mcp-isolation-alice-{mode}")
+    bob = _make_user(f"mcp-isolation-bob-{mode}")
 
     _, alice_token = db.create_token(alice, "alice")
     _, bob_token = db.create_token(bob, "bob")
@@ -205,10 +207,10 @@ async def test_interleaved_mcp_tool_calls_never_cross_personas():
             headers={"Authorization": f"Bearer {token}"},
             httpx_client_factory=http_client_factory,
         )
-        # Each call is its own real session: initialize handshake, then one
-        # tool call, then teardown -- same as a real MCP client, just many of
-        # them racing on one event loop instead of one at a time.
-        async with Client(mcp_transport) as client:
+        # Each call is its own real client connection: discover/stateless or
+        # initialize/session, then one tool call, then teardown -- same as a
+        # real MCP client, just many of them racing on one event loop.
+        async with Client(mcp_transport, mode=mode) as client:
             result = await client.call_tool("get_context", {"scope": "full"})
         payload = result.structured_content
         return payload["context"]["profile"]["basic_info"].get("name")
@@ -219,7 +221,7 @@ async def test_interleaved_mcp_tool_calls_never_cross_personas():
             headers={"Authorization": f"Bearer {token}"},
             httpx_client_factory=http_client_factory,
         )
-        async with Client(mcp_transport) as client:
+        async with Client(mcp_transport, mode=mode) as client:
             return await client.read_resource(uri)
 
     # One lifespan for both halves: the session manager runs once per app.

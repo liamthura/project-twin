@@ -166,7 +166,7 @@ def test_an_old_but_frequently_read_entry_is_left_alone(clean_database, as_user)
                           {"name": "Ledger", "description": "A dashboard"})
     _age_the_index(200)
     entity_id = persona_store.load("projects")["projects"][0]["id"]
-    server.get_entity.fn(entity_id)  # the second signal: somebody reads it
+    server.get_entity(entity_id)  # the second signal: somebody reads it
 
     assert sweep_mod.sweep_user(db.current_user_id.get())["found"] == 0
 

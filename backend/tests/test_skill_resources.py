@@ -154,7 +154,7 @@ class TestOverMcp:
         for skill in skill_resources.discover():
             assert skill.uri in listed
             entry = listed[skill.uri]
-            assert entry.mimeType == "text/markdown"
+            assert entry.mime_type == "text/markdown"
             assert entry.name == skill.name
             assert entry.description == skill.description
 

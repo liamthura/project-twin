@@ -24,6 +24,7 @@ from fastmcp import FastMCP
 from fastmcp.exceptions import ResourceError, ToolError
 from fastmcp.server.dependencies import get_http_request
 from fastmcp.server.middleware import Middleware
+from fastmcp.tools import InputRequiredToolResult
 from mcp.types import ResourceLink, ToolAnnotations
 from dotenv import load_dotenv
 
@@ -2296,9 +2297,9 @@ ARGS:
 `trimmed` lists anything shortened to fit, and the call that reaches it.
 """
 
-# Shared by every tool that only reads. openWorldHint is false throughout: the
+# Shared by every tool that only reads. open_world_hint is false throughout: the
 # persona is a closed store, not the web.
-_READ_ONLY = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
+_READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 
 
 def _object_schema(**props) -> dict:
@@ -2688,18 +2689,20 @@ class _LinksMiddleware(Middleware):
 
     async def on_call_tool(self, context, call_next):
         result = await call_next(context)
+        if isinstance(result, InputRequiredToolResult):
+            return result
         payload = result.structured_content or {}
         if context.message.name == "get_context":
             links = [
                 ResourceLink(type="resource_link", uri=f"mygist://section/{key}",
-                             name=key, mimeType="application/json",
+                             name=key, mime_type="application/json",
                              description=f"{count} entries not included")
                 for key, count in (payload.get("not_in_this_scope") or {}).items()
             ]
         elif context.message.name == "get_entity":
             links = [
                 ResourceLink(type="resource_link", uri=f"mygist://entity/{e['entity_id']}",
-                             name=e["entity_id"], mimeType="application/json",
+                             name=e["entity_id"], mime_type="application/json",
                              description="Deferred: did not fit in this response")
                 for e in payload.get("entities") or [] if e.get("deferred")
             ]
@@ -3074,8 +3077,8 @@ def _augment_add_result(action: str, entity_lower: str, data: dict,
 
 # Writes return plain-text receipts: output_schema=None stops FastMCP wrapping
 # them as {"result": "..."}.
-_EDITS = ToolAnnotations(readOnlyHint=False, destructiveHint=True,
-                         openWorldHint=False)
+_EDITS = ToolAnnotations(read_only_hint=False, destructive_hint=True,
+                         open_world_hint=False)
 
 
 @mcp.tool(title="Edit persona", annotations=_EDITS, output_schema=None)
@@ -3336,8 +3339,8 @@ previously_rejected | conflicts_with_existing | invalid.
     title="Suggest a persona update",
     # Only adds to the review queue, so not destructive -- which has to be
     # said, because the spec's default for a tool that is not read-only is.
-    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False,
-                                openWorldHint=False),
+    annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False,
+                                open_world_hint=False),
     output_schema=None,
 )
 def propose_update(proposals: list, client: str) -> str:

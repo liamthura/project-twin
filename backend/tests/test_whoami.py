@@ -19,7 +19,7 @@ def granted(request):
 
 @pytest.mark.parametrize("granted", [[scopes.READ]], indirect=True)
 def test_read_only_connection_is_not_told_it_can_write(clean_database, as_user, granted):
-    result = server.whoami.fn()
+    result = server.whoami()
     assert result["username"] == "u1"
     assert result["scopes"] == [scopes.READ]
     assert "persona_modify" not in result["tools"]
@@ -28,14 +28,14 @@ def test_read_only_connection_is_not_told_it_can_write(clean_database, as_user, 
 
 @pytest.mark.parametrize("granted", [[scopes.WRITE]], indirect=True)
 def test_full_grant_lists_the_write_tools(clean_database, as_user, granted):
-    result = server.whoami.fn()
+    result = server.whoami()
     assert set(result["scopes"]) == set(scopes.ALL_SCOPES)
     assert "persona_modify" in result["tools"]
 
 
 def test_no_grant_on_the_request_authorises_nothing(clean_database, as_user):
     # Fail-closed, matching mcp_scopes: an unset grant is not a full one.
-    result = server.whoami.fn()
+    result = server.whoami()
     assert result["scopes"] == []
     assert result["tools"] == []
     assert result["credential"] == "unknown"

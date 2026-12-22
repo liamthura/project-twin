@@ -24,7 +24,7 @@ def _first_id(file_type, list_key):
 def test_get_entity_includes_updated_at(clean_database, as_user):
     server.execute_modify("add", "hobby", {"name": "Bouldering", "skill_level": "beginner"})
     hid = _first_id("lifestyle", "hobbies")
-    payload = server.get_entity.fn(hid)
+    payload = server.get_entity(hid)
     assert payload["entity_id"] == hid
     assert "updated_at" in payload
     assert len(payload["updated_at"]) == 10  # YYYY-MM-DD
@@ -34,7 +34,7 @@ def test_get_entity_batch_includes_updated_at(clean_database, as_user):
     server.execute_modify("add", "hobby", {"name": "Bouldering"})
     server.execute_modify("add", "domain", {"name": "Rust", "level": "learning"})
     ids = [_first_id("lifestyle", "hobbies"), _first_id("knowledge", "domains")]
-    payload = server.get_entity.fn(ids)
+    payload = server.get_entity(ids)
     assert all("updated_at" in e for e in payload["entities"])
 
 

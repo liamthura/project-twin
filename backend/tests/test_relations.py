@@ -13,7 +13,7 @@ from tests.test_search_query import VocabProvider
 
 
 def _get_entity(entity_id, **kwargs):
-    return server.get_entity.fn(entity_id, **kwargs)
+    return server.get_entity(entity_id, **kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -201,7 +201,7 @@ def test_batch_get_entity_resolves_related_once(as_user, monkeypatch):
 
     monkeypatch.setattr(search_index, "resolve_titles", counting_resolve_titles)
 
-    out = server.get_entity.fn([g1["id"], g2["id"]])
+    out = server.get_entity([g1["id"], g2["id"]])
 
     assert len(calls) == 1  # no N+1 -- one resolve_titles call for the whole batch
     assert set(calls[0]) == {pid}
@@ -215,7 +215,7 @@ def test_batch_get_entity_include_related_similar_per_entity(as_user):
     pid = server.load_json("projects.json")["projects"][0]["id"]
     gid = server.load_json("goals.json")["goals"][0]["id"]
 
-    out = server.get_entity.fn([pid, gid], include_related=True)
+    out = server.get_entity([pid, gid], include_related=True)
 
     for e in out["entities"]:
         assert "similar" in e
@@ -258,7 +258,7 @@ def test_get_raw_keeps_related(as_user):
         {"title": "Ship it", "type": "learning", "related": ["goal_deadbeef"]},
     ]})
 
-    raw = server.get_raw.fn("goals")
+    raw = server.get_raw("goals")
 
     assert raw["goals"][0]["related"] == ["goal_deadbeef"]
 
@@ -492,7 +492,7 @@ def test_get_entity_round_trip_after_link(as_user):
     gid = server.load_json("goals.json")["goals"][0]["id"]
 
     server.execute_modify("link", "link", {"entity_id": gid, "related": [pid]})
-    out = server.get_entity.fn(gid)
+    out = server.get_entity(gid)
 
     assert {"id": pid, "title": "Ledger", "section": "projects"} in out["related"]
 
@@ -505,14 +505,25 @@ def test_get_entity_round_trip_after_link(as_user):
 # through the real one, the way an actual MCP client call would.
 # ---------------------------------------------------------------------------
 
+def _run_tool(name: str, args: dict):
+    async def _call():
+        tool = await server.mcp.get_tool(name)
+        assert tool is not None, f"tool {name!r} is not registered"
+        return await tool.run(args)
+
+    return asyncio.run(_call())
+
+
 def test_link_action_passes_real_tool_schema_validation(as_user):
     server.execute_modify("add", "project", {"name": "Ledger", "description": "dash"})
     server.execute_modify("add", "goal", {"title": "Ship it", "type": "learning"})
     pid = server.load_json("projects.json")["projects"][0]["id"]
     gid = server.load_json("goals.json")["goals"][0]["id"]
 
-    result = asyncio.run(server.persona_modify.run(
-        {"action": "link", "entity": "link", "data": {"entity_id": gid, "related": [pid]}}))
+    result = _run_tool(
+        "persona_modify",
+        {"action": "link", "entity": "link", "data": {"entity_id": gid, "related": [pid]}},
+    )
 
     text = result.content[0].text
     assert text.startswith("✅")
@@ -526,8 +537,10 @@ def test_unlink_action_passes_real_tool_schema_validation(as_user):
     gid = server.load_json("goals.json")["goals"][0]["id"]
     server.execute_modify("link", "link", {"entity_id": gid, "related": [pid]})
 
-    result = asyncio.run(server.persona_modify.run(
-        {"action": "unlink", "entity": "link", "data": {"entity_id": gid, "related": [pid]}}))
+    result = _run_tool(
+        "persona_modify",
+        {"action": "unlink", "entity": "link", "data": {"entity_id": gid, "related": [pid]}},
+    )
 
     text = result.content[0].text
     assert "✅" in text
@@ -542,9 +555,9 @@ def test_persona_batch_schema_tolerates_link_ops_via_real_run(as_user):
     pid = server.load_json("projects.json")["projects"][0]["id"]
     gid = server.load_json("goals.json")["goals"][0]["id"]
 
-    result = asyncio.run(server.persona_batch.run({"operations": [
+    result = _run_tool("persona_batch", {"operations": [
         {"action": "link", "entity": "link", "data": {"entity_id": gid, "related": [pid]}},
-    ]}))
+    ]})
 
     text = result.content[0].text
     assert "1. ✅" in text
@@ -561,7 +574,7 @@ def test_batch_link_unlink_passthrough(as_user):
     pid = server.load_json("projects.json")["projects"][0]["id"]
     gid = server.load_json("goals.json")["goals"][0]["id"]
 
-    out = server.persona_batch.fn([
+    out = server.persona_batch([
         {"action": "link", "entity": "link", "data": {"entity_id": gid, "related": [pid]}},
         {"action": "unlink", "entity": "link", "data": {"entity_id": gid, "related": [pid]}},
     ])
@@ -592,7 +605,7 @@ def test_nudge_fires_on_cross_section_fts_exact_title_match(as_user, monkeypatch
     # fts_hit-truthiness rule.
     _seed_project_for_nudge(monkeypatch, None)
 
-    out = server.persona_modify.fn("add", "goal", {"title": "Ledger", "type": "learning"})
+    out = server.persona_modify("add", "goal", {"title": "Ledger", "type": "learning"})
 
     assert "Possibly related to" in out
     assert "Ledger" in out
@@ -606,7 +619,7 @@ def test_nudge_does_not_fire_when_same_section_duplicate_advisory_fires(as_user,
     # even though nothing here is cross-section related at all.
     _seed_project_for_nudge(monkeypatch, None)
 
-    out = server.persona_modify.fn(
+    out = server.persona_modify(
         "add", "project", {"name": "Ledger", "description": "different words"})
 
     assert "resembles existing" in out
@@ -616,7 +629,7 @@ def test_nudge_does_not_fire_when_same_section_duplicate_advisory_fires(as_user,
 def test_nudge_does_not_fire_without_cross_section_match(as_user, monkeypatch):
     _seed_project_for_nudge(monkeypatch, None)
 
-    out = server.persona_modify.fn(
+    out = server.persona_modify(
         "add", "goal", {"title": "Totally unrelated", "type": "learning"})
 
     assert "Possibly related to" not in out
@@ -624,9 +637,9 @@ def test_nudge_does_not_fire_without_cross_section_match(as_user, monkeypatch):
 
 def test_nudge_never_fires_on_update_or_remove(as_user, monkeypatch):
     _seed_project_for_nudge(monkeypatch, None)
-    server.persona_modify.fn("add", "goal", {"title": "Ledger", "type": "learning"})
+    server.persona_modify("add", "goal", {"title": "Ledger", "type": "learning"})
 
-    out = server.persona_modify.fn(
+    out = server.persona_modify(
         "update", "goal", {"title": "Ledger", "status": "active"})
 
     assert "Possibly related to" not in out
@@ -635,7 +648,7 @@ def test_nudge_never_fires_on_update_or_remove(as_user, monkeypatch):
 def test_nudge_batch_per_op_parity(as_user, monkeypatch):
     _seed_project_for_nudge(monkeypatch, None)
 
-    out = server.persona_batch.fn([
+    out = server.persona_batch([
         {"action": "add", "entity": "goal", "data": {"title": "Ledger", "type": "learning"}},
     ])
 
@@ -649,7 +662,7 @@ def test_nudge_probe_failure_never_breaks_write(as_user, monkeypatch):
     monkeypatch.setattr(search_index, "search",
                         lambda *a, **k: (_ for _ in ()).throw(RuntimeError("x")))
 
-    out = server.persona_modify.fn("add", "goal", {"title": "Ledger", "type": "learning"})
+    out = server.persona_modify("add", "goal", {"title": "Ledger", "type": "learning"})
 
     assert "Possibly related to" not in out
     assert any(g["title"] == "Ledger" for g in persona_store.load("goals")["goals"])
@@ -675,7 +688,7 @@ def test_nudge_does_not_fire_on_single_shared_word(as_user, monkeypatch):
     uid = db.current_user_id.get()
     search_index.sync_index(uid, "projects", persona_store.load("projects"), embed_sync=True)
 
-    out = server.persona_modify.fn(
+    out = server.persona_modify(
         "add", "goal", {"title": "Visit the Cheese Factory this weekend", "type": "learning"})
 
     assert "Possibly related to" not in out
@@ -696,7 +709,7 @@ def test_nudge_fires_on_strong_cross_section_vector_match(as_user, monkeypatch):
     uid = db.current_user_id.get()
     search_index.sync_index(uid, "projects", persona_store.load("projects"), embed_sync=True)
 
-    out = server.persona_modify.fn(
+    out = server.persona_modify(
         "add", "goal", {"title": "Deep dive", "notes": "javascript patterns",
                         "type": "learning"})
 
@@ -725,11 +738,11 @@ def test_nudge_suppressed_on_stance_flip_add(as_user, monkeypatch):
     _seed_project_for_nudge(monkeypatch, None)
 
     # First, establish a dislike for "Ledger"
-    server.persona_modify.fn("add", "dislike", {"item": "Ledger"})
+    server.persona_modify("add", "dislike", {"item": "Ledger"})
 
     # Now flip to like (result starts with "✅ Updated stance:")
     # even though there's a strong cross-section match seeded (the project "Ledger")
-    out = server.persona_modify.fn("add", "like", {"item": "Ledger"})
+    out = server.persona_modify("add", "like", {"item": "Ledger"})
 
     assert "Updated stance" in out
     assert "Possibly related" not in out

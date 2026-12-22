@@ -3,7 +3,7 @@ import persona_store as store
 
 # `as_user` fixture is provided by tests/conftest.py.
 # persona_modify is registered as a FastMCP FunctionTool; `.fn` is the raw callable.
-persona_modify = server.persona_modify.fn
+persona_modify = server.persona_modify
 
 
 def test_new_domain_gets_an_id(as_user):

@@ -10,7 +10,7 @@ import server
 
 
 def _get_entity(entity_id):
-    return server.get_entity.fn(entity_id)
+    return server.get_entity(entity_id)
 
 
 def test_get_entity_batch_list_happy_path(as_user, monkeypatch):

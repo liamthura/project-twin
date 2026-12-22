@@ -100,7 +100,7 @@ def test_written_by_is_empty_for_a_web_ui_write(clean_database, as_user):
 
 def test_an_update_reports_what_it_replaced(clean_database, as_user):
     server.execute_modify("add", "project", {"name": "Ledger", "description": "A dashboard"})
-    out = server.persona_modify.fn(
+    out = server.persona_modify(
         "update", "project", {"name": "Ledger", "description": "A parser"})
 
     # The question the add-side advisory cannot answer: an update names its
@@ -110,7 +110,7 @@ def test_an_update_reports_what_it_replaced(clean_database, as_user):
 
 def test_an_update_that_changes_nothing_says_nothing(clean_database, as_user):
     server.execute_modify("add", "project", {"name": "Ledger", "description": "A dashboard"})
-    out = server.persona_modify.fn(
+    out = server.persona_modify(
         "update", "project", {"name": "Ledger", "description": "A dashboard"})
     assert "Replaced:" not in out
 
@@ -120,7 +120,7 @@ def test_the_overwrite_note_covers_a_section_with_no_bespoke_branch(clean_databa
     so it covers every entity in every section -- including generic pack
     entities the write path handles without a hand-written branch."""
     server.execute_modify("add", "connection", {"name": "Sam", "relationship": "friend"})
-    out = server.persona_modify.fn(
+    out = server.persona_modify(
         "update", "connection", {"name": "Sam", "relationship": "colleague"})
     assert "Replaced:" in out and "friend" in out
 

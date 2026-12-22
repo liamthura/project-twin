@@ -38,12 +38,20 @@ def client_label(context) -> str:
         that a restart or a second worker would silently disagree with.
     """
     message = getattr(context, "message", None)
-    info = getattr(message, "clientInfo", None)
+    info = getattr(message, "client_info", None)
     if info is None:
-        info = getattr(getattr(message, "params", None), "clientInfo", None)
+        info = getattr(message, "clientInfo", None)
+    if info is None:
+        params = getattr(message, "params", None)
+        info = getattr(params, "client_info", None)
+        if info is None:
+            info = getattr(params, "clientInfo", None)
     if info is None:
         try:
-            info = context.fastmcp_context.session.client_params.clientInfo
+            client_params = context.fastmcp_context.session.client_params
+            info = getattr(client_params, "client_info", None)
+            if info is None:
+                info = getattr(client_params, "clientInfo", None)
         except Exception:
             return UNKNOWN_CLIENT
     name = (getattr(info, "name", "") or "").strip()

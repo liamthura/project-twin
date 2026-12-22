@@ -72,8 +72,8 @@ def test_titles_mode_returns_a_smaller_payload_than_full(as_user):
     _seed()
     # Asserted on the serialised string the caller actually receives. This used
     # to read `token_estimate`, which was that same length over four.
-    full = server.get_context.fn(scope="professional", detail="full")
-    titles = server.get_context.fn(scope="professional", detail="titles")
+    full = server.get_context(scope="professional", detail="full")
+    titles = server.get_context(scope="professional", detail="titles")
     assert len(server._compact(titles)) < len(server._compact(full))
 
 
