@@ -169,7 +169,7 @@ ANNOTATIONS = {
     "get_entity": (True, None), "get_raw": (True, None),
     "get_schema": (True, None), "whoami": (True, None),
     "persona_modify": (False, True), "persona_batch": (False, True),
-    "propose_update": (False, False),
+    "propose_update": (False, False), "review_proposals": (False, False),
 }
 
 
@@ -209,7 +209,7 @@ def test_read_tools_return_one_encoding_of_their_payload(indexed):
 
 def test_write_tools_answer_in_plain_text(as_user):
     tools = {t.name: t for t in _tools()}
-    for name in ("persona_modify", "persona_batch", "propose_update"):
+    for name in ("persona_modify", "persona_batch", "propose_update", "review_proposals"):
         assert tools[name].output_schema is None, name
     result = asyncio.run(tools["persona_modify"].run(
         {"action": "add", "entity": "hobby", "data": {"name": "Climbing"}}))

@@ -60,6 +60,7 @@ import watchtower
 import persona_export
 import persona_store
 import filling
+import proposal_resolution
 import proposals_store
 import routing
 import scopes
@@ -1299,36 +1300,6 @@ async def count_proposals():
     return proposals_store.pending_counts()
 
 
-def _written_entity_id() -> Optional[str]:
-    """The entity id the write that just ran added or changed, or None.
-
-    Read from db.last_write, which persona_store.save() fills by diffing the
-    section before and after -- so this works for every entity in every section
-    without the write path having to return anything new.
-
-    Only ever one id: an approve or a promote performs a single add or update.
-    An update adds nothing and changes one entry, and without it an approved
-    change had no "why" to show. Anything else means the diff saw something
-    this cannot attribute, and None is the honest answer.
-    """
-    diff = db.last_write.get() or {}
-    added = diff.get("added") or []
-    if added:
-        return added[0] if len(added) == 1 else None
-    changed = list(diff.get("changed") or {})
-    return changed[0] if len(changed) == 1 else None
-
-
-def _as_review(proposal: dict, write, *args):
-    """Run a write as Review's, so the entry records the suggestion and the
-    assistant behind it rather than "you, in the editor"."""
-    token = db.current_proposal.set({"id": proposal["id"], "by": proposal["proposed_by"]})
-    try:
-        return write(*args)
-    finally:
-        db.current_proposal.reset(token)
-
-
 def _load_pending(proposal_id: str) -> dict:
     try:
         proposal = proposals_store.get(proposal_id)
@@ -1344,34 +1315,19 @@ async def approve_proposal(proposal_id: str, body: Optional[ResolveRequest] = No
     """Approve an entity proposal, writing it through the same path
     persona_modify uses so every existing validation and advisory applies."""
     proposal = _load_pending(proposal_id)
-    if proposal["kind"] != "entity":
-        raise HTTPException(status_code=400, detail="notes are promoted, not approved")
-
-    data = (body.data if body and body.data else proposal["data"]) or {}
-    result = _as_review(proposal, server.execute_modify,
-                        proposal["action"], proposal["entity"], data)
-    if result.startswith("❌"):
-        raise HTTPException(status_code=400, detail=result)
-
-    # The id, not the type. This is the only link back from a line in the
-    # persona to the quote that justified it.
-    proposals_store.resolve(proposal_id, "approved",
-                            promoted_to=_written_entity_id())
-    return {
-        "status": "approved",
-        "result": result,
-        # Which section moved, so the UI can link the user straight to it.
-        # Derived here rather than in the frontend: the entity -> section map
-        # is manifest-owned and should have exactly one reader.
-        "section": server._section_for_entity(proposal["entity"]),
-    }
+    try:
+        return proposal_resolution.approve_entity_proposal(
+            proposal, override_data=body.data if body else None
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @app.post("/api/proposals/{proposal_id}/reject")
 async def reject_proposal(proposal_id: str):
     """Reject it. The row becomes a tombstone so no agent raises it again."""
-    _load_pending(proposal_id)
-    proposals_store.resolve(proposal_id, "rejected")
+    if not proposal_resolution.reject_proposal(proposal_id):
+        raise HTTPException(status_code=404, detail="proposal not found")
     # Nothing changed, so there is nothing for the UI to link to.
     return {"status": "rejected", "section": None}
 
@@ -1401,14 +1357,14 @@ async def promote_proposal(proposal_id: str, body: ResolveRequest):
             tags.append("agent-observation")
         data["tags"] = tags
 
-    result = _as_review(proposal, server.execute_modify, "add", entity, data)
+    result = proposal_resolution.as_review(proposal, server.execute_modify, "add", entity, data)
     if result.startswith("❌"):
         raise HTTPException(status_code=400, detail=result)
 
     # Prefer the assigned id over the entity type: `project_c140959c` makes the
     # ledger reversible, where `project` only says what kind of thing it became.
     proposals_store.resolve(proposal_id, "promoted",
-                            promoted_to=_written_entity_id() or entity)
+                            promoted_to=proposal_resolution.written_entity_id() or entity)
     return {"status": "promoted", "result": result, "section": section}
 
 

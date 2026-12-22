@@ -41,6 +41,7 @@ TOOL_SCOPES: dict[str, str] = {
     "propose_update": PROPOSE,
     "persona_modify": WRITE,
     "persona_batch": WRITE,
+    "review_proposals": WRITE,
 }
 
 # The same question for prompts, which are actions a user picks from their
