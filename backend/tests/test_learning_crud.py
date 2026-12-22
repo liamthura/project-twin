@@ -5,7 +5,7 @@ import pytest
 from fastmcp.exceptions import ToolError
 
 # `as_user` fixture is provided by tests/conftest.py.
-persona_modify = server.persona_modify.fn
+persona_modify = server.persona_modify
 
 
 def _add(topic, **fields):

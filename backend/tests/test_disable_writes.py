@@ -4,7 +4,7 @@ import server
 import settings_store as ss
 import persona_store as store
 
-modify = server.persona_modify.fn
+modify = server.persona_modify
 
 
 def test_write_to_disabled_section_rejected(as_user):
@@ -31,7 +31,7 @@ def test_write_to_always_on_section_never_blocked(as_user):
 
 def test_batch_rejects_op_in_disabled_section_but_allows_others(as_user):
     ss.set_disabled_sections(["circle"])  # circle off, knowledge on
-    out = server.persona_batch.fn(operations=[
+    out = server.persona_batch(operations=[
         {"action": "add", "entity": "domain", "data": {"name": "Rust"}},
         {"action": "add", "entity": "connection", "data": {"name": "Sam"}},
     ])

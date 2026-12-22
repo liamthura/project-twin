@@ -5,7 +5,7 @@ from fastmcp.exceptions import ToolError
 
 # `as_user` fixture is provided by tests/conftest.py.
 # persona_modify is registered as a FastMCP FunctionTool; `.fn` is the raw callable.
-persona_modify = server.persona_modify.fn
+persona_modify = server.persona_modify
 
 
 def test_update_single_field_leaves_others_untouched(as_user):

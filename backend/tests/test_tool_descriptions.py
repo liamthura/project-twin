@@ -3,10 +3,17 @@ session. The server `instructions` string is not -- see
 docs/superpowers/specs/2026-08-16-tool-triggering-design.md. These guards exist
 so trigger material cannot drift back into the channel that does not arrive.
 """
+import asyncio
 from pathlib import Path
 
 import sections
 import server
+
+
+def _tool_description(name: str) -> str:
+    tool = asyncio.run(server.mcp.get_tool(name))
+    assert tool is not None, f"tool {name!r} is not registered"
+    return tool.description or ""
 
 
 def test_section_block_names_every_loaded_pack():
@@ -23,7 +30,7 @@ def test_section_block_is_indented_and_aligned():
 
 
 def test_get_context_leads_with_the_deficiency_argument():
-    desc = server.get_context.description
+    desc = _tool_description("get_context")
     # Prose is hard-wrapped, so phrase assertions run against a flattened copy.
     flat = " ".join(desc.split())
     assert desc.startswith("Load the user's persona before you answer.")
@@ -36,7 +43,7 @@ def test_get_context_leads_with_the_deficiency_argument():
 
 
 def test_get_context_description_carries_the_generated_section_block():
-    assert sections.describe_sections() in server.get_context.description
+    assert sections.describe_sections() in _tool_description("get_context")
 
 
 # The quoted phrases are the only pattern-matchable trigger material MyGist has.
@@ -55,7 +62,7 @@ TRIGGER_PHRASES = [
 
 
 def test_propose_update_leads_with_the_trigger_phrases():
-    desc = server.propose_update.description
+    desc = _tool_description("propose_update")
     head = desc[: desc.index("ARGS:")]
     for phrase in TRIGGER_PHRASES:
         assert phrase in head, f"{phrase!r} is not in propose_update's opening"
@@ -76,13 +83,13 @@ def test_an_unknown_entity_type_comes_back_with_every_valid_one():
 
 
 def test_propose_update_keeps_the_field_rules_and_does_not_defer_to_get_schema():
-    desc = server.propose_update.description
+    desc = _tool_description("propose_update")
     assert "ONLY what changes" in desc
     assert "mygist-writing" in desc
 
 
 def test_search_context_opens_with_a_when_not_a_comparison():
-    desc = server.search_context.description
+    desc = _tool_description("search_context")
     assert "CALL THIS when" in desc.split("Args:")[0]
 
 
@@ -101,15 +108,16 @@ def test_the_triggers_are_in_the_description_and_not_in_the_instructions():
     something an unknown share of users will never see.
     """
     instructions = _instructions_source()
+    propose_desc = _tool_description("propose_update")
     for phrase in TRIGGER_PHRASES:
-        assert phrase in server.propose_update.description
+        assert phrase in propose_desc
         assert phrase not in instructions
 
 
 def test_propose_update_asks_for_the_users_own_voice():
     # What a proposal would save becomes the user's persona, read in the app
     # as their own words: first person, with the rationale speaking to them.
-    desc = " ".join(server.propose_update.description.split())
+    desc = " ".join(_tool_description("propose_update").split())
     assert "VOICE:" in desc
     assert "first person" in desc
     assert '"I review code by reading the tests first"' in desc

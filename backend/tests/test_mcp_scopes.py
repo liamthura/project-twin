@@ -69,7 +69,7 @@ async def test_every_registered_tool_has_a_scope():
     """
     import server
 
-    registered = set(await server.mcp.get_tools())
+    registered = {t.name for t in await server.mcp.list_tools(run_middleware=False)}
     assert registered - set(scopes.TOOL_SCOPES) == set(), (
         "a tool is registered with no entry in scopes.TOOL_SCOPES -- add one, "
         "choosing the narrowest scope it can honestly run under"

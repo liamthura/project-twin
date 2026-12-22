@@ -72,7 +72,7 @@ class TestWhatIsRegistered:
         """
         import server
 
-        registered = set(await server.mcp.get_prompts())
+        registered = {p.name for p in await server.mcp.list_prompts(run_middleware=False)}
         assert registered == ALL_PROMPTS
         assert registered - set(scopes.PROMPT_SCOPES) == set(), (
             "a prompt is registered with no entry in scopes.PROMPT_SCOPES -- add "

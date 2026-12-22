@@ -5,7 +5,7 @@ from fastmcp.exceptions import ToolError
 
 import server
 
-get_schema = server.get_schema.fn
+get_schema = server.get_schema
 
 
 @pytest.fixture(autouse=True)

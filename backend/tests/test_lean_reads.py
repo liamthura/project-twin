@@ -61,15 +61,14 @@ def _projects(*projects, top=("ship it",)):
 
 
 def _tools():
-    tools = asyncio.run(server.mcp.get_tools())
-    return list(tools.values()) if isinstance(tools, dict) else tools
+    return list(asyncio.run(server.mcp.list_tools(run_middleware=False)))
 
 
 # --- 1. read path ------------------------------------------------------------
 
 def test_bare_minimal_is_full_and_everything_else_is_an_index(indexed):
     _projects({"name": "Ledger", "description": "A dashboard", "status": "active"})
-    get_context = server.get_context.fn
+    get_context = server.get_context
 
     top = get_context(scope="minimal")["context"]["projects"]["top_of_mind"][0]
     assert top["idea"] == "ship it"  # full: the stored field, not a title
@@ -88,7 +87,7 @@ def test_bare_minimal_is_full_and_everything_else_is_an_index(indexed):
 def test_full_detail_over_the_cap_falls_back_to_titles(indexed):
     _projects(*({"name": f"Project {i}", "description": "x" * 1500} for i in range(40)))
 
-    out = server.get_context.fn(scope="projects", detail="full")
+    out = server.get_context(scope="projects", detail="full")
 
     assert len(server._compact(out)) <= server.RESULT_BUDGET_CHARS
     record = out["trimmed"]["projects.projects"]
@@ -126,7 +125,7 @@ def test_the_learning_log_is_windowed_in_every_scope(indexed):
     persona_store.save("learning_log", {"entries": [
         {"topic": f"Lesson {i}", "details": "d", "timestamp": now} for i in range(15)
     ]})
-    get_context = server.get_context.fn
+    get_context = server.get_context
 
     def entries(**kw):
         return get_context(**kw)["context"]["learning_log"]["entries"]
@@ -145,7 +144,7 @@ def test_get_entity_defers_what_does_not_fit(indexed, monkeypatch):
     monkeypatch.setattr(server, "_FOOTER_RESERVE", 0)
     monkeypatch.setattr(server, "RESULT_BUDGET_CHARS", 2_500)
 
-    out = server.get_entity.fn(ids)
+    out = server.get_entity(ids)
 
     assert out["entities"][0]["entity"]["name"] == "Hobby 0"
     assert out["entities"][1:] == [{"entity_id": i, "deferred": True} for i in ids[1:]]
@@ -153,7 +152,7 @@ def test_get_entity_defers_what_does_not_fit(indexed, monkeypatch):
 
     # One entry is always delivered whole, even past the cap.
     monkeypatch.setattr(server, "RESULT_BUDGET_CHARS", 100)
-    assert "entity" in server.get_entity.fn([ids[0]])["entities"][0]
+    assert "entity" in server.get_entity([ids[0]])["entities"][0]
 
 
 # --- 2. tool surface -----------------------------------------------------------
@@ -165,7 +164,7 @@ def test_every_description_survives_claude_codes_cut():
 
 
 ANNOTATIONS = {
-    # name: (readOnlyHint, destructiveHint)
+    # name: (read_only_hint, destructive_hint)
     "get_context": (True, None), "search_context": (True, None),
     "get_entity": (True, None), "get_raw": (True, None),
     "get_schema": (True, None), "whoami": (True, None),
@@ -180,9 +179,9 @@ def test_every_tool_is_annotated_and_titled():
     for name, (read_only, destructive) in ANNOTATIONS.items():
         hints = tools[name].annotations
         assert tools[name].title, name
-        assert hints.readOnlyHint is read_only, name
-        assert hints.destructiveHint is destructive, name
-        assert hints.openWorldHint is False, name
+        assert hints.read_only_hint is read_only, name
+        assert hints.destructive_hint is destructive, name
+        assert hints.open_world_hint is False, name
 
 
 # --- 3. structured results -----------------------------------------------------
@@ -257,7 +256,7 @@ PERSONA_TEMPLATES = {
 
 def _template_uris(grant):
     async def listing(client):
-        return {t.uriTemplate for t in await client.list_resource_templates()}
+        return {t.uri_template for t in await client.list_resource_templates()}
     return _session(listing, grant=grant)
 
 

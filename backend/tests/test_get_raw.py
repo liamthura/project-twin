@@ -7,7 +7,7 @@ import persona_store as store
 import settings_store
 
 # get_raw is a FastMCP FunctionTool; `.fn` is the raw callable.
-get_raw = server.get_raw.fn
+get_raw = server.get_raw
 
 
 @pytest.mark.parametrize("file", store.VALID_FILES)
@@ -44,4 +44,4 @@ def test_get_raw_unknown_file_lists_valid_files(as_user):
 def test_get_raw_file_param_is_not_a_hardcoded_enum():
     # The drift fix: `file` must be a plain str validated internally against the
     # registry, not a hardcoded Literal enum that can silently diverge from it.
-    assert server.get_raw.fn.__annotations__["file"] is str
+    assert server.get_raw.__annotations__["file"] is str

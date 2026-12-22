@@ -110,10 +110,10 @@ def test_search_context_rejects_non_positive_days(as_user, monkeypatch):
     import server
 
     with pytest.raises(ToolError):
-        server.search_context.fn(query="project", days=0)
+        server.search_context(query="project", days=0)
 
     with pytest.raises(ToolError):
-        server.search_context.fn(query="project", days=-2)
+        server.search_context(query="project", days=-2)
 
 
 def test_search_context_days_dispatch_path(as_user, monkeypatch):
@@ -136,4 +136,4 @@ def test_search_context_days_dispatch_path(as_user, monkeypatch):
 def test_search_context_docstring_mentions_per_entity():
     import server
 
-    assert "per-entity" in server.search_context.fn.__doc__
+    assert "per-entity" in server.search_context.__doc__

@@ -78,7 +78,7 @@ def _seed_project(monkeypatch, provider):
 
 def test_add_near_dupe_gets_advisory_but_still_writes(as_user, monkeypatch):
     _seed_project(monkeypatch, VocabProvider())
-    out = server.persona_modify.fn(
+    out = server.persona_modify(
         "add", "project",
         {"name": "Ledger 2", "description": "javascript dashboard app"})
     assert "resembles existing" in out and "project_" in out
@@ -102,7 +102,7 @@ def test_add_near_dupe_gets_advisory_but_still_writes(as_user, monkeypatch):
 def test_hybrid_distance_just_above_cutoff_no_advisory(as_user, monkeypatch):
     # cos_sim=0.55 -> distance=0.45, just above DUPLICATE_DISTANCE_CUTOFF (0.4)
     _seed_project(monkeypatch, AngleProvider(cos_sim=0.55))
-    out = server.persona_modify.fn(
+    out = server.persona_modify(
         "add", "project", {"name": "Something Else", "description": "unrelated text"})
     assert "resembles existing" not in out
 
@@ -110,28 +110,28 @@ def test_hybrid_distance_just_above_cutoff_no_advisory(as_user, monkeypatch):
 def test_hybrid_distance_at_cutoff_gets_advisory(as_user, monkeypatch):
     # cos_sim=0.65 -> distance=0.35, comfortably at/under the 0.4 cutoff
     _seed_project(monkeypatch, AngleProvider(cos_sim=0.65))
-    out = server.persona_modify.fn(
+    out = server.persona_modify(
         "add", "project", {"name": "Something Else 2", "description": "unrelated text"})
     assert "resembles existing" in out
 
 
 def test_add_unrelated_no_advisory(as_user, monkeypatch):
     _seed_project(monkeypatch, VocabProvider())
-    out = server.persona_modify.fn(
+    out = server.persona_modify(
         "add", "project", {"name": "GardenBot", "description": "watering robot"})
     assert "resembles existing" not in out
 
 
 def test_fts_only_exact_title_advisory(as_user, monkeypatch):
     _seed_project(monkeypatch, None)
-    out = server.persona_modify.fn(
+    out = server.persona_modify(
         "add", "project", {"name": "Ledger", "description": "different words"})
     assert "resembles existing" in out
 
 
 def test_fts_only_overlap_but_different_title_no_advisory(as_user, monkeypatch):
     _seed_project(monkeypatch, None)
-    out = server.persona_modify.fn(
+    out = server.persona_modify(
         "add", "project", {"name": "Dashboard Two", "description": "A JavaScript dashboard"})
     assert "resembles existing" not in out
 
@@ -140,7 +140,7 @@ def test_advisory_failure_never_breaks_write(as_user, monkeypatch):
     _seed_project(monkeypatch, None)
     monkeypatch.setattr(search_index, "search",
                         lambda *a, **k: (_ for _ in ()).throw(RuntimeError("x")))
-    out = server.persona_modify.fn(
+    out = server.persona_modify(
         "add", "project", {"name": "Solo", "description": "standalone thing"})
     assert "resembles existing" not in out
     assert any(p["name"] == "Solo" for p in persona_store.load("projects")["projects"])
@@ -152,14 +152,14 @@ def test_update_and_remove_never_checked(as_user, monkeypatch):
     real = search_index.search
     monkeypatch.setattr(search_index, "search",
                         lambda *a, **k: calls.append(1) or real(*a, **k))
-    server.persona_modify.fn("update", "project",
+    server.persona_modify("update", "project",
                              {"name": "Ledger", "status": "paused"})
     assert calls == []
 
 
 def test_batch_per_op_advisories(as_user, monkeypatch):
     _seed_project(monkeypatch, None)
-    out = server.persona_batch.fn([
+    out = server.persona_batch([
         {"action": "add", "entity": "project",
          "data": {"name": "Ledger", "description": "different words"}},
         {"action": "add", "entity": "project",
@@ -182,7 +182,7 @@ def test_top_of_mind_advisory_omits_update_hint(as_user, monkeypatch):
     # top_of_mind's ENTITY_SCHEMA only lists ["add", "remove"] -- no "update"
     # action exists for it, so the advisory must not suggest one (F1).
     _seed_top_of_mind(monkeypatch, None)
-    out = server.persona_modify.fn(
+    out = server.persona_modify(
         "add", "top_of_mind",
         {"item": "Switch to a monorepo", "note": "different note"})
     assert "resembles existing" in out
@@ -198,7 +198,7 @@ def test_project_advisory_still_offers_update_hint(as_user, monkeypatch):
     # Regression guard alongside the top_of_mind case above: an
     # update-capable entity (project) must keep the verbatim update wording.
     _seed_project(monkeypatch, None)
-    out = server.persona_modify.fn(
+    out = server.persona_modify(
         "add", "project", {"name": "Ledger", "description": "different words"})
     assert 'use action="update" instead.' in out
 
@@ -217,7 +217,7 @@ def test_advisory_survives_title_with_embedded_quote(as_user, monkeypatch):
     })
     _make_seed_searchable()
 
-    out = server.persona_modify.fn(
+    out = server.persona_modify(
         "add", "project",
         {"name": title,
          "description": "different words about the same founding father"})

@@ -47,7 +47,7 @@ def test_get_context_accepts_a_section_scope(as_user):
     p = store.load("circle")
     p["connections"] = [{"name": "Sam"}]
     store.save("circle", p)
-    ctx = server.get_context.fn(scope="circle")["context"]
+    ctx = server.get_context(scope="circle")["context"]
     assert "circle" in ctx and "preferences" in ctx
 
 
@@ -56,7 +56,7 @@ def test_get_context_minimal_returns_response_format(as_user):
     p = store.load("preferences")
     p["response_format"] = ["Lead with the recommendation"]
     store.save("preferences", p)
-    ctx = server.get_context.fn(scope="minimal")["context"]
+    ctx = server.get_context(scope="minimal")["context"]
     assert ctx["preferences"]["response_format"] == ["Lead with the recommendation"]
 
 
@@ -65,11 +65,11 @@ def test_get_context_preferences_section_scope_returns_response_format(as_user):
     p = store.load("preferences")
     p["response_format"] = ["Lead with the recommendation"]
     store.save("preferences", p)
-    ctx = server.get_context.fn(scope="preferences")["context"]
+    ctx = server.get_context(scope="preferences")["context"]
     assert ctx["preferences"]["response_format"] == ["Lead with the recommendation"]
 
 
 def test_unknown_scope_lists_valid_names(as_user):
     with pytest.raises(ToolError) as caught:
-        server.get_context.fn(scope="nope")
+        server.get_context(scope="nope")
     assert "lifestyle" in str(caught.value)  # section names are advertised too

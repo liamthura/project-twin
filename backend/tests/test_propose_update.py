@@ -7,7 +7,7 @@ from fastmcp.exceptions import ToolError
 
 
 def _call(proposals, client="Claude Desktop"):
-    return json.loads(server.propose_update.fn(proposals=proposals, client=client))
+    return json.loads(server.propose_update(proposals=proposals, client=client))
 
 
 def _entity_proposal(**over):

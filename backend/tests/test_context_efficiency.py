@@ -4,7 +4,7 @@ import server
 import persona_store as store
 from sections import SECTION_REGISTRY
 
-get_context = server.get_context.fn
+get_context = server.get_context
 
 ALL_SCOPES = ("minimal", "professional", "personal", "learning", "full")
 

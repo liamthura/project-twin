@@ -2,18 +2,18 @@
 # MyGist MCP Server Dependencies
 # =============================================================================
 # Versions are pinned exactly: the app relies on Starlette middleware behaviour
-# (contextvar/request.state propagation) and the fastmcp 2.x tool API, both of
-# which can change across releases. Unpinned ranges previously let production
-# rebuilds drift onto fastmcp 3.x / starlette 1.x. Bump deliberately + re-test.
+# (contextvar/request.state propagation) and the FastMCP 4.x dual-era MCP API,
+# both of which can change across releases. Bump deliberately + re-test.
 
-# FastMCP - Modern MCP SDK with HTTP transport
-fastmcp==2.14.2
+# FastMCP - Modern MCP SDK with dual-era (2026-07-28 + legacy) HTTP transport
+fastmcp==4.2.11
+mcp==2.4.0
 
 # ASGI server
 uvicorn[standard]==0.38.0
 
 # Web framework (FastMCP dependency, explicit for middleware)
-starlette==0.50.0
+starlette==1.11.2
 
 # Environment variables
 python-dotenv==1.2.1
@@ -22,7 +22,7 @@ python-dotenv==1.2.1
 pydantic==2.12.5
 
 # Legacy FastAPI for main.py (persona manager API)
-fastapi==0.123.9
+fastapi==0.168.4
 
 # Postgres driver
 psycopg[binary]==3.3.4
@@ -40,8 +40,11 @@ bcrypt==5.0.0
 PyJWT==2.10.1
 cryptography==46.0.3
 
-# Embedding providers
+# Embedding providers and internal HTTP clients (auth_proxy, jwt_auth, routing, filling)
 httpx==0.28.1
+
+# FastMCP 4 client transport HTTP client (explicit pin for dual-era MCP tests)
+httpx2==2.18.1
 
 # Section pack manifest validation (boot-time)
 jsonschema==4.25.1

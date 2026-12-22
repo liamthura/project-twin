@@ -93,7 +93,7 @@ def test_hint_only_entity_still_surfaces_the_near_dupe(as_user, monkeypatch):
     is now structurally absent rather than guarded against.
     """
     _seed_work_experience(monkeypatch, None)
-    out = json.loads(server.propose_update.fn(
+    out = json.loads(server.propose_update(
         proposals=[{
             "kind": "entity", "action": "add", "entity": "work_experience",
             "data": {"company": "Acme", "role": "Senior Engineer"},
