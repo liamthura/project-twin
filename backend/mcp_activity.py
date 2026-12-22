@@ -115,12 +115,22 @@ def register(mcp) -> None:
             # Recorded BEFORE dispatch, deliberately. The question this answers
             # is "did the client ask", and a tools/list that the server then
             # failed to serve is still a client that asked.
+            #
+            # Continuation rounds of an MRTR interaction (input_responses or
+            # request_state present) belong to the same logical tool call and
+            # are skipped so Watchtower counts one invocation per call.
             client = client_label(context)
-            record(
-                client,
-                getattr(context, "method", "") or "",
-                getattr(getattr(context, "message", None), "name", "") or "",
+            fc = getattr(context, "fastmcp_context", None)
+            is_continuation = fc is not None and (
+                getattr(fc, "input_responses", None) is not None
+                or getattr(fc, "request_state", None) is not None
             )
+            if not is_continuation:
+                record(
+                    client,
+                    getattr(context, "method", "") or "",
+                    getattr(getattr(context, "message", None), "name", "") or "",
+                )
             # Published for persona_history's written_by. Set here because this
             # is already the one place that works the label out, and every MCP
             # request passes through it.

@@ -49,6 +49,7 @@ def test_every_mcp_tool_has_a_scope():
         "propose_update": scopes.PROPOSE,
         "persona_modify": scopes.WRITE,
         "persona_batch": scopes.WRITE,
+        "review_proposals": scopes.WRITE,
     }
     assert scopes.TOOL_SCOPES == expected
 

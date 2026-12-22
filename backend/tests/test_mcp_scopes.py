@@ -42,6 +42,7 @@ def test_a_propose_grant_adds_propose_update():
     visible = tools_for_scopes(scopes.expand([scopes.PROPOSE]))
     assert "propose_update" in visible
     assert "persona_modify" not in visible
+    assert "review_proposals" not in visible
 
 
 def test_a_write_grant_sees_everything():
@@ -111,6 +112,7 @@ async def test_list_tools_hides_what_the_grant_does_not_cover():
     assert "get_context" in names
     assert "persona_modify" not in names
     assert "propose_update" not in names
+    assert "review_proposals" not in names
 
 
 @pytest.mark.anyio

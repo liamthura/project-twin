@@ -20,17 +20,26 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional, Literal, Union, List
 import uuid
 
-from fastmcp import FastMCP
+from fastmcp import Context, FastMCP
 from fastmcp.exceptions import ResourceError, ToolError
 from fastmcp.server.dependencies import get_http_request
 from fastmcp.server.middleware import Middleware
 from fastmcp.tools import InputRequiredToolResult
-from mcp.types import ResourceLink, ToolAnnotations
+from mcp.server.request_state import RequestStateSecurity
+from mcp.types import (
+    ElicitRequest,
+    ElicitRequestFormParams,
+    InputRequiredResult,
+    ResourceLink,
+    ToolAnnotations,
+)
+from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 from dotenv import load_dotenv
 
 import db
 import persona_export
 import persona_store
+import proposal_resolution
 import proposals_store
 import search_index
 import mcp_activity
@@ -2208,8 +2217,52 @@ def get_entity_schema(entity: str = None, file: str = None) -> dict:
 # propose_update's description for exactly that reason. Keep it under about
 # forty lines, and see
 # docs/superpowers/specs/2026-08-16-tool-triggering-design.md.
+def _bind_request_principal(_ctx) -> Optional[str]:
+    """Bind MRTR request_state to main.py's authenticated user_id."""
+    try:
+        uid = db.current_user_id.get()
+    except LookupError:
+        return None
+    return str(uid) if uid is not None else None
+
+
+def build_request_state_security(
+    raw_keys: Optional[str] = None,
+    *,
+    web_concurrency: Optional[str] = None,
+) -> RequestStateSecurity:
+    """Build RequestStateSecurity bound to db.current_user_id.
+
+    Reads MCP_REQUEST_STATE_KEY (comma-separated >=32-byte secrets; first seals,
+    all unseal for rotation) when set, falling back to an ephemeral
+    per-process key on single-worker deployments.
+    """
+    raw = os.getenv("MCP_REQUEST_STATE_KEY") if raw_keys is None else raw_keys
+    keys = [k.strip() for k in (raw or "").split(",") if k.strip()]
+    if keys:
+        return RequestStateSecurity(keys=keys, bind_principal=_bind_request_principal)
+
+    workers_raw = os.getenv("WEB_CONCURRENCY") if web_concurrency is None else web_concurrency
+    try:
+        workers = int(workers_raw or "1")
+    except ValueError:
+        workers = 1
+    if workers > 1:
+        logger.warning(
+            "MCP_REQUEST_STATE_KEY is unset with WEB_CONCURRENCY=%s; "
+            "using an ephemeral per-process key so MRTR continuations routed "
+            "to other workers will be rejected.",
+            workers,
+        )
+    return RequestStateSecurity(
+        keys=[os.urandom(32)],
+        bind_principal=_bind_request_principal,
+    )
+
+
 mcp = FastMCP(
     "mygist",
+    request_state_security=build_request_state_security(),
     instructions="""MyGist is the user's portable personal context. It is theirs, it
 outlives this conversation, and every other assistant they use reads it.
 
@@ -3379,6 +3432,262 @@ def propose_update(proposals: list, client: str) -> str:
         results.append(entry)
 
     return _compact({"results": results})
+
+
+_MAX_REVIEW_BATCH = 5
+
+
+def _safe_get_proposal(proposal_id: str) -> Optional[dict]:
+    try:
+        return proposals_store.get(proposal_id)
+    except Exception:
+        return None
+
+
+def _is_modern_protocol(ctx: Optional[Context]) -> bool:
+    rc = ctx.request_context if ctx is not None else None
+    return rc is not None and rc.protocol_version in MODERN_PROTOCOL_VERSIONS
+
+
+def _format_legacy_proposal_summary(
+    proposals: list[dict], note_count: int, *, targeted: bool = False
+) -> str:
+    if not proposals and not note_count:
+        return "No pending proposals to review."
+    lines: list[str] = []
+    if proposals:
+        lines.append(f"Pending proposals ({len(proposals)} shown):")
+        for p in proposals:
+            if p.get("kind") == "note":
+                hint = p.get("section_hint") or "none"
+                lines.append(f"- [{p['id']}] note ({hint}): {p.get('note') or ''}")
+            else:
+                data_json = _compact(p.get("data") or {})
+                lines.append(
+                    f"- [{p['id']}] {p.get('action')} {p.get('entity')}: {data_json}"
+                )
+    elif note_count and not targeted:
+        lines.append(f"{note_count} pending note proposal(s) awaiting review.")
+    if proposals and note_count:
+        lines.append(f"Plus {note_count} pending note proposal(s) in the queue.")
+    lines.append(
+        "Interactive in-session approval requires an MCP 2026-07-28 client. "
+        "Review, edit, approve, or promote proposals in the MyGist web Review tab."
+    )
+    return "\n".join(lines)
+
+
+def _proposal_prompt_message(proposal: dict, position: int, total: int) -> str:
+    prefix = f"[{position}/{total}] " if total > 1 else ""
+    if proposal.get("kind") == "note":
+        hint = proposal.get("section_hint") or "none"
+        return "\n".join([
+            f"{prefix}Note proposal (hint: {hint})",
+            f"Note: {proposal.get('note') or ''}",
+            f"Rationale: {proposal.get('rationale') or ''}",
+            f"Evidence: {proposal.get('evidence') or ''}",
+            "To promote a note into structured data, use the MyGist web Review tab.",
+        ])
+    return "\n".join([
+        f"{prefix}{proposal.get('action')} {proposal.get('entity')}",
+        f"Data: {_compact(proposal.get('data') or {})}",
+        f"Rationale: {proposal.get('rationale') or ''}",
+        f"Evidence: {proposal.get('evidence') or ''}",
+        "Field edits stay in the MyGist web Review tab.",
+    ])
+
+
+def _proposal_elicit_result(
+    proposal: dict, state: dict, position: int, total: int
+) -> InputRequiredResult:
+    decisions = (
+        ["reject", "skip"]
+        if proposal.get("kind") == "note"
+        else ["approve", "reject", "skip"]
+    )
+    return InputRequiredResult(
+        result_type="input_required",
+        input_requests={
+            "decision": ElicitRequest(
+                method="elicitation/create",
+                params=ElicitRequestFormParams(
+                    message=_proposal_prompt_message(proposal, position, total),
+                    requested_schema={
+                        "type": "object",
+                        "properties": {
+                            "decision": {"type": "string", "enum": decisions}
+                        },
+                        "required": ["decision"],
+                    },
+                ),
+            )
+        },
+        request_state=json.dumps(state, separators=(",", ":")),
+    )
+
+
+def _format_review_outcomes(
+    outcomes: list[dict], *, remaining_pending: int = 0, cancelled: bool = False
+) -> str:
+    lines: list[str] = []
+    for item in outcomes:
+        pid = item["id"]
+        outcome = item["outcome"]
+        if outcome == "approved":
+            section = item.get("section") or ""
+            detail = item.get("detail") or ""
+            suffix = f" ({section})" if section else ""
+            lines.append(
+                f"- {pid}: approved{suffix} — {detail}"
+                if detail
+                else f"- {pid}: approved{suffix}"
+            )
+        elif outcome == "error":
+            lines.append(
+                f"- {pid}: error (still pending) — {item.get('detail') or 'failed'}"
+            )
+        else:
+            lines.append(f"- {pid}: {outcome}")
+    if cancelled:
+        note = "Review cancelled."
+        if remaining_pending:
+            note += f" {remaining_pending} proposal(s) remain pending."
+        lines.append(note)
+    return "\n".join(lines) if lines else "No proposals reviewed."
+
+
+@mcp.tool(
+    title="Review pending proposals",
+    annotations=ToolAnnotations(
+        read_only_hint=False, destructive_hint=False, open_world_hint=False
+    ),
+    output_schema=None,
+)
+def review_proposals(
+    proposal_id: Optional[str] = None,
+    limit: int = 5,
+    ctx: Context = None,
+) -> Union[str, InputRequiredResult]:
+    """Review and approve or reject pending proposals in your MyGist review queue interactively. Approves entity proposals directly into the persona; rejects tombstone the proposal. Note promotions and field edits remain in the web Review tab.
+
+    Args:
+        proposal_id: Optional specific pending proposal ID to review; omit to review up to `limit` pending entity proposals.
+        limit: Max proposals to review in one batch (clamped to 1..5).
+    """
+    target_id = (proposal_id or "").strip() or None
+    clamped_limit = max(1, min(int(limit), _MAX_REVIEW_BATCH))
+
+    if not _is_modern_protocol(ctx):
+        if target_id is not None:
+            prop = _safe_get_proposal(target_id)
+            if prop is None or prop.get("status") != "pending":
+                return "Proposal not found or already resolved."
+            return _format_legacy_proposal_summary([prop], 0, targeted=True)
+        pending_entities = proposals_store.list_pending("entity", mark_seen=False)[:clamped_limit]
+        counts = proposals_store.pending_counts()
+        return _format_legacy_proposal_summary(pending_entities, counts.get("note", 0))
+
+    if ctx.request_state is None:
+        if target_id is not None:
+            prop = _safe_get_proposal(target_id)
+            if prop is None or prop.get("status") != "pending":
+                return "Proposal not found or already resolved."
+            targets = [prop]
+        else:
+            targets = proposals_store.list_pending("entity", mark_seen=False)[:clamped_limit]
+            if not targets:
+                note_count = proposals_store.pending_counts().get("note", 0)
+                if note_count:
+                    return (
+                        "No pending entity proposals to review. "
+                        f"{note_count} pending note proposal(s) await promotion or "
+                        "rejection in the MyGist web Review tab."
+                    )
+                return "No pending proposals to review."
+
+        first = targets[0]
+        state = {
+            "current_id": first["id"],
+            "remaining_ids": [t["id"] for t in targets[1:]],
+            "outcomes": [],
+            "total": len(targets),
+        }
+        return _proposal_elicit_result(first, state, position=1, total=len(targets))
+
+    try:
+        state = json.loads(ctx.request_state)
+        current_id = state["current_id"]
+        remaining_ids = list(state.get("remaining_ids") or [])
+        outcomes = list(state.get("outcomes") or [])
+        total = int(state.get("total") or (1 + len(remaining_ids) + len(outcomes)))
+    except (ValueError, KeyError, TypeError):
+        raise ToolError("Invalid review state.")
+
+    answer = (ctx.input_responses or {}).get("decision")
+    if answer is None or answer.action == "cancel":
+        outcomes.append({"id": current_id, "outcome": "cancelled"})
+        return _format_review_outcomes(
+            outcomes,
+            remaining_pending=1 + len(remaining_ids),
+            cancelled=True,
+        )
+
+    if answer.action == "decline":
+        outcomes.append({"id": current_id, "outcome": "skipped"})
+    elif answer.action == "accept":
+        decision = (answer.content or {}).get("decision")
+        if decision == "skip":
+            outcomes.append({"id": current_id, "outcome": "skipped"})
+        elif decision in ("approve", "reject"):
+            proposal = _safe_get_proposal(current_id)
+            if proposal is None or proposal.get("status") != "pending":
+                outcomes.append({"id": current_id, "outcome": "already_resolved"})
+            elif decision == "approve":
+                try:
+                    res = proposal_resolution.approve_entity_proposal(proposal)
+                except ValueError as exc:
+                    outcomes.append(
+                        {"id": current_id, "outcome": "error", "detail": str(exc)}
+                    )
+                else:
+                    outcomes.append(
+                        {
+                            "id": current_id,
+                            "outcome": "approved",
+                            "section": res["section"],
+                            "detail": res["result"],
+                        }
+                    )
+            else:
+                if proposal_resolution.reject_proposal(current_id):
+                    outcomes.append({"id": current_id, "outcome": "rejected"})
+                else:
+                    outcomes.append({"id": current_id, "outcome": "already_resolved"})
+        else:
+            raise ToolError(f"Unsupported review decision: {decision!r}")
+    else:
+        raise ToolError(f"Unsupported elicitation action: {answer.action!r}")
+
+    while remaining_ids:
+        next_id = remaining_ids.pop(0)
+        next_prop = _safe_get_proposal(next_id)
+        if next_prop is None or next_prop.get("status") != "pending":
+            outcomes.append({"id": next_id, "outcome": "already_resolved"})
+            continue
+        next_state = {
+            "current_id": next_id,
+            "remaining_ids": remaining_ids,
+            "outcomes": outcomes,
+            "total": total,
+        }
+        return _proposal_elicit_result(
+            next_prop,
+            next_state,
+            position=len(outcomes) + 1,
+            total=total,
+        )
+
+    return _format_review_outcomes(outcomes)
 
 
 # =============================================================================
