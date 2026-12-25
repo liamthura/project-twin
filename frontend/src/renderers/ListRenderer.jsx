@@ -540,7 +540,7 @@ export default function ListRenderer({
               .map((s) => (
                 <button key={s} type="button"
                   onClick={() => addItem({ [titleField]: s })}
-                  className={`rounded-full border border-input bg-background px-3 py-1 text-xs text-muted-foreground hover:bg-muted/50 ${FOCUS_RING}`}>
+                  className={`rounded-sm border border-input bg-background px-3 py-1 text-xs text-muted-foreground hover:bg-muted/50 ${FOCUS_RING}`}>
                   + {s}
                 </button>
               ))}

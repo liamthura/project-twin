@@ -1,4 +1,4 @@
-import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { CaretDownIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
 
 import { Badge } from "@/components/ui/badge";
 import { FOCUS_RING } from "@/components/controls";
@@ -12,16 +12,6 @@ import {
 import { outline } from "@/renderers/paths";
 import { REVIEW_ICON, packIcon } from "./packIcons";
 
-/**
- * Mobile navigation: a sticky `Section ▾` trigger under the header that opens
- * a dropdown of every destination.
- *
- * It replaced a horizontal tab strip (twelve tabs in one edge-faded scroller),
- * then a pull-up sheet (wave 3): a full-height sheet covered the page for what
- * is a pick-one-from-a-list, which is what a dropdown is for, and it is the
- * same control the account menu and the row menus already use. Any subsection
- * is still two taps away: the active section's bands are listed under it.
- */
 export function SectionMenu({
   packs = [],
   activeSection,
@@ -34,12 +24,10 @@ export function SectionMenu({
     activePack?.title ??
     ({ review: "Review", settings: "Settings" }[activeSection] ?? "Section");
 
-  // 44px rows: this is the phone's only navigation.
   const itemClass = "h-11 gap-3 px-3 text-[15px]";
 
   const destination = (key, title, Icon, extra) => {
     const isActive = activeSection === key;
-    // Only the active section's bands, matching the desktop rail.
     const bands = key === activeSection && activePack ? outline(activePack) : [];
     return [
       <DropdownMenuItem
@@ -48,7 +36,7 @@ export function SectionMenu({
         aria-current={isActive ? "page" : undefined}
         className={`${itemClass} ${isActive ? "bg-muted font-medium text-foreground" : "text-muted-foreground"}`}
       >
-        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <Icon size={16} weight="regular" className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="truncate">{title}</span>
         {extra}
       </DropdownMenuItem>,
@@ -68,15 +56,15 @@ export function SectionMenu({
   };
 
   return (
-    <div data-guide="sections" className="sticky top-[60px] z-10 -mx-4 mb-6 border-b bg-background px-4 py-2 md:hidden">
+    <div data-guide="sections" className="sticky top-[60px] z-10 -mx-4 mb-6 border-b border-border bg-background px-4 py-2 md:hidden">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className={`flex h-11 w-full items-center justify-between rounded-lg border bg-card px-3 text-sm font-medium ${FOCUS_RING}`}
+            className={`mygist-select-trigger flex h-11 w-full items-center justify-between rounded-md px-3 text-sm font-medium ${FOCUS_RING}`}
           >
             <span className="truncate">{activeTitle}</span>
-            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <CaretDownIcon size={16} weight="regular" className="shrink-0 text-muted-foreground" aria-hidden="true" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
@@ -84,7 +72,6 @@ export function SectionMenu({
           aria-label="Sections"
           className="max-h-[70dvh] w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto"
         >
-          {/* Same order as the rail: Review first, then the sections. */}
           {destination(
             "review",
             "Review",
@@ -97,7 +84,7 @@ export function SectionMenu({
               >
                 {pendingCount}
               </Badge>
-            ) : null
+            ) : null,
           )}
           <DropdownMenuSeparator />
           {packs.flatMap((p) => destination(p.key, p.title, packIcon(p.key)))}
@@ -106,7 +93,7 @@ export function SectionMenu({
             onSelect={() => onNavigate("settings", "sections")}
             className={`${itemClass} text-sm text-muted-foreground`}
           >
-            <SlidersHorizontal className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <SlidersHorizontalIcon size={16} weight="regular" className="shrink-0" aria-hidden="true" />
             Manage sections
           </DropdownMenuItem>
         </DropdownMenuContent>

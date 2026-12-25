@@ -752,6 +752,95 @@ async function promoteProposal(id, entity, data, { acknowledgeFlags = false } = 
   });
 }
 
+// ---------------------------------------------------------------------------
+// MYGIST-18 Curator & Persona Health Digest
+// ---------------------------------------------------------------------------
+
+async function runCurator({ dryRun = false, cap } = {}) {
+  const body = { dry_run: !!dryRun };
+  if (cap !== undefined && cap !== null) body.cap = cap;
+  return api("/curator/run", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+async function listCuratorRuns(limit = 20) {
+  const data = await api(`/curator/runs?limit=${encodeURIComponent(limit)}`);
+  return data.runs || [];
+}
+
+async function getHealthDigest() {
+  return api("/health-digest");
+}
+
+async function saveHealthDigestEmail(enabled) {
+  return api("/settings", {
+    method: "PUT",
+    body: JSON.stringify({ health_digest_email: !!enabled }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// MYGIST-19 Time Machine (Entity Revisions, Point-in-Time & Batch Undo)
+// ---------------------------------------------------------------------------
+
+async function listHistoryBatches(limit = 20) {
+  const data = await api(`/history/batches?limit=${encodeURIComponent(limit)}`);
+  return data.batches || [];
+}
+
+async function undoHistoryBatch(batchId, { force = false } = {}) {
+  return api(`/history/batches/${encodeURIComponent(batchId)}/undo`, {
+    method: "POST",
+    body: JSON.stringify({ force: !!force }),
+  });
+}
+
+async function listEntityHistory(entityId, limit = 50) {
+  const data = await api(
+    `/history/entity/${encodeURIComponent(entityId)}?limit=${encodeURIComponent(limit)}`,
+  );
+  return data.revisions || [];
+}
+
+async function getEntityAsOf(entityId, at) {
+  return api(
+    `/history/entity/${encodeURIComponent(entityId)}/as-of?at=${encodeURIComponent(at)}`,
+  );
+}
+
+async function revertEntityRevision(entityId, revisionId, { state = "after" } = {}) {
+  return api(
+    `/history/entity/${encodeURIComponent(entityId)}/revert/${encodeURIComponent(revisionId)}`,
+    {
+      method: "POST",
+      body: JSON.stringify({ state }),
+    },
+  );
+}
+
+async function getFileAsOf(fileType, asOf) {
+  const query = asOf ? `?as_of=${encodeURIComponent(asOf)}` : "";
+  return api(`/files/${encodeURIComponent(fileType)}${query}`);
+}
+
+// ---------------------------------------------------------------------------
+// Optional Wave 1A Two-Way MCP Parity Endpoints
+// ---------------------------------------------------------------------------
+
+async function getMcpCapabilities() {
+  return api("/mcp/capabilities");
+}
+
+async function previewMcpContext({ scope = "minimal", detail = "titles", asOf = null } = {}) {
+  const params = new URLSearchParams();
+  if (scope) params.set("scope", scope);
+  if (detail) params.set("detail", detail);
+  if (asOf) params.set("as_of", asOf);
+  return api(`/mcp/preview?${params.toString()}`);
+}
+
 export {
   CLOUD_API_URL,
   api,
@@ -803,4 +892,16 @@ export {
   keepEntry,
   proposalsFor,
   searchEntries,
+  runCurator,
+  listCuratorRuns,
+  getHealthDigest,
+  saveHealthDigestEmail,
+  listHistoryBatches,
+  undoHistoryBatch,
+  listEntityHistory,
+  getEntityAsOf,
+  revertEntityRevision,
+  getFileAsOf,
+  getMcpCapabilities,
+  previewMcpContext,
 };

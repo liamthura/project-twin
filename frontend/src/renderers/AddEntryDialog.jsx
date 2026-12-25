@@ -124,7 +124,7 @@ export function AddEntryDialog({ node, entity, items, onAdd, open, onOpenChange,
                       key={s}
                       type="button"
                       onClick={() => setDraft({ ...draft, [titleField]: s })}
-                      className={`rounded-full border border-input bg-background px-2.5 py-0.5 text-xs text-muted-foreground hover:bg-muted/50 ${FOCUS_RING}`}
+                      className={`rounded-sm border border-input bg-background px-2.5 py-0.5 text-xs text-muted-foreground hover:bg-muted/50 ${FOCUS_RING}`}
                     >
                       {s}
                     </button>
