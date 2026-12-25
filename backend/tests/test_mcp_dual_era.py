@@ -18,6 +18,7 @@ import pytest
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.exceptions import ToolError
+from fastmcp.skills.client import SkillsClientExtension
 from fastmcp.tools import InputRequiredToolResult
 
 import db
@@ -117,8 +118,22 @@ async def test_mcp_2026_07_28_stateless_round_trip():
     transport = _make_transport(main.app, token, recorder)
 
     async with _run_lifespan(main.app):
-        async with Client(transport, mode="auto") as client:
+        async with Client(
+            transport, mode="auto", extensions=[SkillsClientExtension()]
+        ) as client:
             assert client.session.protocol_version == "2026-07-28"
+
+            skills = await client.list_skills()
+            assert {s.frontmatter.name for s in skills} >= {
+                "mygist",
+                "mygist-reading",
+                "mygist-writing",
+                "mygist-capture",
+            }
+            capture_skill = await client.get_skill(
+                "skill://mygist/mygist-capture/SKILL.md"
+            )
+            assert capture_skill.resources[0].digest.startswith("sha256:")
 
             tools = await client.list_tools()
             tool_names = {t.name for t in tools}

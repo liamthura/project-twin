@@ -8,12 +8,12 @@ client got the tool schemas and had to work the rest out.
 Served at `skill://mygist/<name>/SKILL.md`, matching the shape Figma's MCP server
 uses, so a client that already understands one understands this one.
 
-Registered STATICALLY, one resource per file, rather than behind a
-`skill://mygist/{name}/SKILL.md` template. Both resolve on read, but only a
-static resource appears in `list_resources()` -- a template shows up in
-`list_resource_templates()` and nowhere else. Since the entire point is that a
-client can SEE what is on offer, a template alone would defeat it. Verified
-against fastmcp 2.14.2, which is pinned; see the note in requirements.txt.
+Registered via FastMCP 4.2.11's `SkillCatalogProvider`, which exposes every
+skill both as a static resource in `list_resources()` and through the official
+SEP-2640 MCP Skills extension (`skills/list` and `skills/get` with SHA-256
+manifests). Subclassed via `_PublicSkillCatalogProvider` so skill file reads
+emit `cache_scope="public"`, `ttl_ms=3_600_000`, and assistant annotations
+instead of inheriting the server's private default cache scope.
 
 Not scope-gated. `mcp_scopes.py` filters the tool list per grant, and these are
 deliberately outside that: a skill file is public documentation about how to call
@@ -21,12 +21,20 @@ an API. It holds no persona data, and a client that cannot read anybody's person
 still benefits from knowing how the tools work.
 """
 
+from collections.abc import Sequence
 import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List
 
-from fastmcp.resources import ResourceContent, ResourceResult
+from fastmcp.resources import Resource, ResourceContent, ResourceResult
+from fastmcp.skills import Skill as FastMCPSkill
+from fastmcp.skills.provider import (
+    SkillCatalogProvider,
+    SkillFileResource,
+    SkillManifestResource,
+)
+from fastmcp.utilities.versions import VersionSpec
 from mcp.types import Annotations
 
 SKILLS_DIR = Path(__file__).parent / "skills"
@@ -146,40 +154,84 @@ def _public_skill_resource(body: str, mime_type: str) -> ResourceResult:
     )
 
 
-def _reader(body: str):
-    """A zero-argument function returning `body`.
+class _PublicSkillFileResource(SkillFileResource):
+    """SkillFileResource carrying explicit public cache hints."""
 
-    A factory rather than the usual `def read(_body=body)` default-argument trick
-    for binding a loop variable. FastMCP reads ANY function parameter as a URI
-    template placeholder, so the default-argument version makes it try to build a
-    ResourceTemplate from a URI with no `{}` in it, and registration fails.
-    """
+    async def read(self) -> ResourceResult:
+        result = await super().read()
+        return ResourceResult(
+            result.contents,
+            ttl_ms=SKILL_CACHE_TTL_MS,
+            cache_scope="public",
+        )
 
-    def read() -> ResourceResult:
-        return _public_skill_resource(body, "text/markdown")
 
-    return read
+class _PublicSkillManifestResource(SkillManifestResource):
+    """SkillManifestResource carrying explicit public cache hints."""
+
+    async def read(self) -> ResourceResult:
+        body = await super().read()
+        return _public_skill_resource(body, "application/json")
+
+
+def _as_public_resource(resource: Resource) -> Resource:
+    """Preserve assistant annotations, entrypoint names, and public caching."""
+    if isinstance(resource, SkillFileResource):
+        skill_name = resource.skill_path.rsplit("/", 1)[-1]
+        is_entrypoint = resource.file_path == "SKILL.md"
+        return _PublicSkillFileResource(
+            uri=resource.uri,
+            name=skill_name if is_entrypoint else resource.name,
+            title=f"Skill: {skill_name}" if is_entrypoint else resource.title,
+            description=resource.description,
+            mime_type=resource.mime_type,
+            annotations=_FOR_THE_ASSISTANT,
+            provider=resource.provider,
+            skill_path=resource.skill_path,
+            file_path=resource.file_path,
+            file=resource.file,
+        )
+    if isinstance(resource, SkillManifestResource):
+        return _PublicSkillManifestResource(
+            uri=resource.uri,
+            name=resource.name,
+            title=resource.title,
+            description=resource.description,
+            mime_type=resource.mime_type,
+            annotations=_FOR_THE_ASSISTANT,
+            manifest=resource.manifest,
+        )
+    return resource
+
+
+class _PublicSkillCatalogProvider(SkillCatalogProvider):
+    """SkillCatalogProvider serving skill resources with public cache hints."""
+
+    async def _list_resources(self) -> Sequence[Resource]:
+        return [_as_public_resource(r) for r in await super()._list_resources()]
+
+    async def _get_resource(
+        self, uri: str, version: VersionSpec | None = None
+    ) -> Resource | None:
+        resource = await super()._get_resource(uri, version=version)
+        return None if resource is None else _as_public_resource(resource)
 
 
 def register(mcp) -> List[Skill]:
-    """Attach one resource per skill, plus the index, to a FastMCP server.
+    """Attach the skill catalog provider and index resource to a FastMCP server.
 
     Returns what it registered, so a caller can log or assert on it.
     """
     skills = discover()
 
-    for skill in skills:
-        # Read now rather than at call time: the file ships inside the image and
-        # cannot change under a running server, so reading here means a missing
-        # or unreadable file fails at startup instead of on somebody's request.
-        mcp.resource(
-            skill.uri,
-            name=skill.name,
-            title=f"Skill: {skill.name}",
-            description=skill.description,
-            mime_type="text/markdown",
-            annotations=_FOR_THE_ASSISTANT,
-        )(_reader(skill.path.read_text()))
+    # Load from disk now so a missing or invalid skill fails at startup rather
+    # than on a client request, and key as `mygist/<name>` to preserve exact
+    # `skill://mygist/<name>/SKILL.md` URIs.
+    catalog = {
+        f"mygist/{s.name}": FastMCPSkill.from_directory(s.path.parent)
+        for s in skills
+    }
+    mcp.add_provider(_PublicSkillCatalogProvider(catalog))
 
     index = {
         "skills": [
