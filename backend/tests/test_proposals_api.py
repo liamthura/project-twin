@@ -81,7 +81,7 @@ def test_the_count_endpoint_reports_both_queues(clean_database):
     _seed_entity()
     _seed_note()
     body = client.get("/api/proposals/count", headers=auth).json()
-    assert body == {"entity": 1, "note": 1, "total": 2}
+    assert body == {"entity": 1, "note": 1, "quarantined": 0, "total": 2}
 
 
 def test_counting_does_not_mark_rows_as_seen(clean_database):

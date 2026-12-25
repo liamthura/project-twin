@@ -32,6 +32,7 @@ import mimetypes
 import re
 import secrets
 import sys
+import uuid
 import zipfile
 import io
 import shutil
@@ -55,6 +56,7 @@ import auth_preflight
 import auth_proxy
 import db
 import feedback_store
+import integrity_guard
 import jwt_auth
 import mcp_activity
 import watchtower
@@ -1237,18 +1239,71 @@ class ResolveRequest(BaseModel):
     agents get details slightly wrong often enough that edit-then-approve is
     the difference between a usable queue and an abandoned one.
     `entity` names the destination when promoting a note.
+    `acknowledge_flags` confirms the user reviewed non-secret Memory Integrity
+    Guard warnings before releasing a quarantined proposal.
     """
     data: Optional[Dict[str, Any]] = None
     entity: Optional[str] = None
+    acknowledge_flags: bool = False
+
+
+def _can_release_quarantine(request: Request) -> bool:
+    """Whether this HTTP caller may release a quarantined proposal.
+
+    When Better Auth is enabled (`jwt_auth.is_enabled()`), releasing quarantine
+    requires an authenticated browser session JWT (`credential_kind == "session"`),
+    blocking opaque machine tokens and OAuth credentials. On bare detached
+    self-hosted instances without Better Auth (where the SPA itself uses an
+    opaque `persona:write` token), `/api/proposals/{id}/approve` and `/promote`
+    may release with explicit `acknowledge_flags=True` while MCP
+    `review_proposals` stays completely blocked.
+    """
+    kind = getattr(request.state, "credential_kind", None)
+    if kind == "oauth":
+        return False
+    if jwt_auth.is_enabled():
+        return kind == "session"
+    return True
 
 
 @app.get("/api/proposals")
-async def list_proposals(kind: str = "entity"):
-    """Pending proposals of one kind. Listing marks them seen, which is what
-    protects a row from eviction."""
-    if kind not in ("entity", "note"):
+async def list_proposals(
+    kind: Optional[str] = None,
+    status: str = "pending",
+    batch_id: Optional[str] = None,
+):
+    """Pending or quarantined proposals.
+
+    Defaults to `status="pending"` (quarantined rows never appear unless
+    explicitly requested). Listing pending rows marks them seen, which is what
+    protects a row from eviction.
+    """
+    if status not in ("pending", "quarantined"):
+        raise HTTPException(status_code=400, detail="status must be 'pending' or 'quarantined'")
+    if batch_id is not None:
+        try:
+            uuid.UUID(batch_id)
+        except (ValueError, AttributeError, TypeError):
+            raise HTTPException(status_code=400, detail="invalid batch_id")
+    if status == "quarantined":
+        if kind is not None and kind not in ("entity", "note"):
+            raise HTTPException(status_code=400, detail="kind must be 'entity' or 'note'")
+        return {"proposals": proposals_store.list_quarantined(kind=kind, batch_id=batch_id)}
+
+    effective_kind = kind if kind is not None else "entity"
+    if effective_kind not in ("entity", "note"):
         raise HTTPException(status_code=400, detail="kind must be 'entity' or 'note'")
-    return {"proposals": proposals_store.list_pending(kind)}
+    return {"proposals": proposals_store.list_pending(effective_kind, batch_id=batch_id)}
+
+
+@app.get("/api/integrity/audit")
+async def integrity_audit(limit: int = 50):
+    """Newest-first Memory Integrity Guard audit events for the current user.
+
+    Never exposed over MCP. Stores only rule/field metadata -- never raw
+    secrets or proposal prose.
+    """
+    return {"events": integrity_guard.list_audit_events(limit=limit)}
 
 
 @app.get("/api/sweep")
@@ -1380,14 +1435,48 @@ def _load_pending(proposal_id: str) -> dict:
     return proposal
 
 
+def _load_resolvable(proposal_id: str) -> dict:
+    """Load a pending or quarantined proposal for explicit web approval/promotion."""
+    try:
+        proposal = proposals_store.get(proposal_id)
+    except Exception:
+        proposal = None
+    if proposal is None or proposal["status"] not in ("pending", "quarantined"):
+        raise HTTPException(status_code=404, detail="proposal not found")
+    return proposal
+
+
 @app.post("/api/proposals/{proposal_id}/approve")
-async def approve_proposal(proposal_id: str, body: Optional[ResolveRequest] = None):
+async def approve_proposal(
+    proposal_id: str,
+    request: Request,
+    body: Optional[ResolveRequest] = None,
+):
     """Approve an entity proposal, writing it through the same path
     persona_modify uses so every existing validation and advisory applies."""
-    proposal = _load_pending(proposal_id)
+    proposal = _load_resolvable(proposal_id)
     try:
         return proposal_resolution.approve_entity_proposal(
-            proposal, override_data=body.data if body else None
+            proposal,
+            override_data=body.data if body else None,
+            acknowledge_flags=bool(body.acknowledge_flags) if body else False,
+            allow_quarantine_release=_can_release_quarantine(request),
+            audit_source="review_ui",
+        )
+    except integrity_guard.SecretDetectedError as exc:
+        return JSONResponse(
+            status_code=422,
+            content={"error": "secret_must_be_removed", "flags": exc.flags_as_dicts()},
+        )
+    except integrity_guard.QuarantineRequiresSessionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except integrity_guard.QuarantineRequiresAckError as exc:
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": "quarantine_requires_acknowledgement",
+                "flags": exc.flags_as_dicts(),
+            },
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -1395,15 +1484,22 @@ async def approve_proposal(proposal_id: str, body: Optional[ResolveRequest] = No
 
 @app.post("/api/proposals/{proposal_id}/reject")
 async def reject_proposal(proposal_id: str):
-    """Reject it. The row becomes a tombstone so no agent raises it again."""
-    if not proposal_resolution.reject_proposal(proposal_id):
+    """Reject it (pending or quarantined). The row becomes a tombstone so no
+    agent raises it again."""
+    if not proposal_resolution.reject_proposal(
+        proposal_id, allow_quarantined=True, audit_source="review_ui"
+    ):
         raise HTTPException(status_code=404, detail="proposal not found")
     # Nothing changed, so there is nothing for the UI to link to.
     return {"status": "rejected", "section": None}
 
 
 @app.post("/api/proposals/{proposal_id}/promote")
-async def promote_proposal(proposal_id: str, body: ResolveRequest):
+async def promote_proposal(
+    proposal_id: str,
+    body: ResolveRequest,
+    request: Request,
+):
     """Turn a note into typed data.
 
     Provenance is recorded on the ledger row regardless -- `promoted_to` says
@@ -1411,7 +1507,7 @@ async def promote_proposal(proposal_id: str, body: ResolveRequest):
     proposed it. The agent-observation tag is applied on top wherever the
     target entity declares a `tags` field, which today is four of them.
     """
-    proposal = _load_pending(proposal_id)
+    proposal = _load_resolvable(proposal_id)
     if proposal["kind"] != "note":
         raise HTTPException(status_code=400, detail="only notes are promoted")
     if not body.entity or not body.data:
@@ -1419,6 +1515,37 @@ async def promote_proposal(proposal_id: str, body: ResolveRequest):
 
     entity = body.entity.lower()
     data = dict(body.data)
+    was_quarantined = proposal["status"] == "quarantined"
+    origin = proposal.get("origin") or "agent_proposed"
+
+    scan = integrity_guard.scan_payload(
+        data=data, entity=entity, origin=origin
+    )
+    if scan.has_secret:
+        return JSONResponse(
+            status_code=422,
+            content={"error": "secret_must_be_removed", "flags": scan.flags_as_dicts()},
+        )
+    if was_quarantined or scan.verdict != "clean":
+        effective_flags = (
+            proposal.get("integrity_flags") or scan.flags_as_dicts()
+            if was_quarantined
+            else scan.flags_as_dicts()
+        )
+        if not _can_release_quarantine(request):
+            raise HTTPException(
+                status_code=403,
+                detail="sign in to MyGist in a browser to release a quarantined proposal",
+            )
+        if not body.acknowledge_flags:
+            return JSONResponse(
+                status_code=409,
+                content={
+                    "error": "quarantine_requires_acknowledgement",
+                    "flags": effective_flags,
+                },
+            )
+
     section = server._section_for_entity(entity)
     spec = server.ENTITY_SCHEMA.get(section, {}).get(entity, {}) if section else {}
     if "tags" in set(spec.get("required", [])) | set(spec.get("optional", [])):
@@ -1433,8 +1560,21 @@ async def promote_proposal(proposal_id: str, body: ResolveRequest):
 
     # Prefer the assigned id over the entity type: `project_c140959c` makes the
     # ledger reversible, where `project` only says what kind of thing it became.
-    proposals_store.resolve(proposal_id, "promoted",
-                            promoted_to=proposal_resolution.written_entity_id() or entity)
+    allowed = ("pending", "quarantined") if was_quarantined else ("pending",)
+    proposals_store.resolve(
+        proposal_id,
+        "promoted",
+        promoted_to=proposal_resolution.written_entity_id() or entity,
+        allowed_statuses=allowed,
+    )
+    if was_quarantined:
+        integrity_guard.record_audit_event(
+            "proposal_released",
+            "review_ui",
+            target_id=str(proposal["id"]),
+            flags=proposal.get("integrity_flags") or scan.flags_as_dicts(),
+            actor="user",
+        )
     return {"status": "promoted", "result": result, "section": section}
 
 

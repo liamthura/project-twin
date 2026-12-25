@@ -91,7 +91,7 @@ def test_the_endpoint_and_its_old_name(clean_database):
     # Registering mints a token and talks REST, not MCP, so nothing has called.
     assert body["connection"]["state"] == "waiting"
     assert body["assistant"]["called"] is False
-    assert body["pending"] == {"entity": 0, "note": 0, "total": 0}
+    assert body["pending"] == {"entity": 0, "note": 0, "quarantined": 0, "total": 0}
     db.current_user_id.set(client.get("/api/auth/whoami", headers=auth).json()["user_id"])
     mcp_activity.record("claude-code 2.0.14", "tools/call", "get_context")
     body = client.get("/api/watchtower", headers=auth).json()

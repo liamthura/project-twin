@@ -229,6 +229,7 @@ def sweep_user(user_id: str, dry_run: bool = False, cap: int = PER_RUN_CAP) -> d
             outcome = proposals_store.create(
                 "note",
                 client=SWEEP_CLIENT,
+                origin="curator",
                 rationale="Found by the unattended sweep: an inconsistency "
                           "inside your own data, not an inference about you.",
                 evidence="Nothing you said -- this comes from comparing your "

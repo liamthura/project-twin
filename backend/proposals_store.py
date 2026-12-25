@@ -21,13 +21,27 @@ NOTE_WINDOW = 50
 # rows are protected only up to here.
 NOTE_BACKSTOP = 100
 
-_TOMBSTONED = ("pending", "rejected", "promoted")
+_TOMBSTONED = ("pending", "quarantined", "rejected", "promoted")
+
+VALID_ORIGINS = frozenset({"user_stated", "imported", "agent_proposed", "curator"})
+VALID_TRUST_LEVELS = frozenset({"trusted", "untrusted", "quarantined"})
 
 _COLUMNS = (
     "id, kind, action, entity, data, note, section_hint, rationale, evidence,"
     " confidence, proposed_by, fingerprint, status, seen_count, seen_at,"
-    " created_at, resolved_at, promoted_to"
+    " created_at, resolved_at, promoted_to,"
+    " origin, trust_level, integrity_flags, batch_id"
 )
+
+
+def _row_dict(row: dict) -> dict:
+    out = dict(row)
+    out["id"] = str(out["id"])
+    if out.get("batch_id") is not None:
+        out["batch_id"] = str(out["batch_id"])
+    if out.get("integrity_flags") is None:
+        out["integrity_flags"] = []
+    return out
 
 
 def _normalise(value: str) -> str:
@@ -47,10 +61,21 @@ def fingerprint(kind: str, entity: str | None, identifier: str | None,
 
 def create(kind, *, client, rationale, evidence=None, confidence=None,
            action=None, entity=None, identifier=None, data=None, note=None,
-           section_hint=None) -> dict:
+           section_hint=None, origin="agent_proposed", trust_level="untrusted",
+           integrity_flags=None, status="pending", batch_id=None) -> dict:
     """Store a proposal, or report why it was not stored."""
+    if origin not in VALID_ORIGINS:
+        raise ValueError(f"invalid proposal origin: {origin!r}")
+    if status not in ("pending", "quarantined"):
+        raise ValueError(f"invalid initial proposal status: {status!r}")
+    if status == "quarantined":
+        trust_level = "quarantined"
+    if trust_level not in VALID_TRUST_LEVELS:
+        raise ValueError(f"invalid proposal trust_level: {trust_level!r}")
+
     user_id = db.current_user_id.get()
     fp = fingerprint(kind, entity, identifier, note)
+    flags_payload = list(integrity_flags or [])
 
     with db.get_pool().connection() as conn:
         existing = conn.execute(
@@ -66,23 +91,35 @@ def create(kind, *, client, rationale, evidence=None, confidence=None,
                 " where id = %s", (existing["id"],),
             )
             return {"result": "duplicate_pending", "id": str(existing["id"])}
+        if existing and existing["status"] == "quarantined":
+            conn.execute(
+                "update persona_proposals set seen_count = seen_count + 1"
+                " where id = %s", (existing["id"],),
+            )
+            return {"result": "duplicate_quarantined", "id": str(existing["id"])}
         if existing:
             return {"result": "previously_rejected", "id": None}
 
         row = conn.execute(
             "insert into persona_proposals"
             " (user_id, kind, action, entity, data, note, section_hint,"
-            "  rationale, evidence, confidence, proposed_by, fingerprint)"
-            " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+            "  rationale, evidence, confidence, proposed_by, fingerprint,"
+            "  status, origin, trust_level, integrity_flags, batch_id)"
+            " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,"
+            "         %s, %s, %s, %s, %s)"
             " returning id",
             (user_id, kind, action, entity,
              json.dumps(data) if data is not None else None,
-             note, section_hint, rationale, evidence, confidence, client, fp),
+             note, section_hint, rationale, evidence, confidence, client, fp,
+             status, origin, trust_level, json.dumps(flags_payload), batch_id),
         ).fetchone()
 
-    if kind == "note":
+    if kind == "note" and status == "pending":
         _evict(user_id)
-    return {"result": "stored", "id": str(row["id"])}
+    return {
+        "result": "quarantined" if status == "quarantined" else "stored",
+        "id": str(row["id"]),
+    }
 
 
 def _evict(user_id: str) -> None:
@@ -137,10 +174,10 @@ def for_entity(entity_id: str) -> list[dict]:
             " order by resolved_at desc nulls last, created_at desc",
             (db.current_user_id.get(), entity_id),
         ).fetchall()
-    return [dict(r, id=str(r["id"])) for r in rows]
+    return [_row_dict(r) for r in rows]
 
 
-def list_pending(kind: str, mark_seen: bool = True) -> list[dict]:
+def list_pending(kind: str, mark_seen: bool = True, batch_id: str | None = None) -> list[dict]:
     """Pending proposals of one kind, newest first.
 
     Marks them seen by default, which is what protects a row from eviction.
@@ -149,38 +186,86 @@ def list_pending(kind: str, mark_seen: bool = True) -> list[dict]:
     """
     user_id = db.current_user_id.get()
     with db.get_pool().connection() as conn:
+        if batch_id is not None:
+            rows = conn.execute(
+                f"select {_COLUMNS} from persona_proposals"
+                " where user_id = %s and kind = %s and status = 'pending'"
+                "   and batch_id = %s"
+                " order by created_at desc",
+                (user_id, kind, batch_id),
+            ).fetchall()
+            if rows and mark_seen:
+                conn.execute(
+                    "update persona_proposals set seen_at = now()"
+                    " where user_id = %s and kind = %s and status = 'pending'"
+                    "   and batch_id = %s and seen_at is null",
+                    (user_id, kind, batch_id),
+                )
+        else:
+            rows = conn.execute(
+                f"select {_COLUMNS} from persona_proposals"
+                " where user_id = %s and kind = %s and status = 'pending'"
+                " order by created_at desc",
+                (user_id, kind),
+            ).fetchall()
+            if rows and mark_seen:
+                conn.execute(
+                    "update persona_proposals set seen_at = now()"
+                    " where user_id = %s and kind = %s and status = 'pending'"
+                    "   and seen_at is null",
+                    (user_id, kind),
+                )
+    return [_row_dict(r) for r in rows]
+
+
+def list_quarantined(
+    kind: str | None = None, batch_id: str | None = None
+) -> list[dict]:
+    """Quarantined proposals for explicit Review UI access, newest first.
+
+    Never called from MCP or agent read paths; never touches `seen_at`.
+    """
+    user_id = db.current_user_id.get()
+    clauses = ["user_id = %s", "status = 'quarantined'"]
+    params: list = [user_id]
+    if kind is not None:
+        clauses.append("kind = %s")
+        params.append(kind)
+    if batch_id is not None:
+        clauses.append("batch_id = %s")
+        params.append(batch_id)
+    where = " and ".join(clauses)
+    with db.get_pool().connection() as conn:
         rows = conn.execute(
             f"select {_COLUMNS} from persona_proposals"
-            " where user_id = %s and kind = %s and status = 'pending'"
+            f" where {where}"
             " order by created_at desc",
-            (user_id, kind),
+            params,
         ).fetchall()
-        if rows and mark_seen:
-            conn.execute(
-                "update persona_proposals set seen_at = now()"
-                " where user_id = %s and kind = %s and status = 'pending'"
-                "   and seen_at is null",
-                (user_id, kind),
-            )
-    return [dict(r, id=str(r["id"])) for r in rows]
+    return [_row_dict(r) for r in rows]
 
 
 def pending_counts() -> dict:
-    """How many proposals are waiting, per kind.
+    """How many proposals are waiting, per kind, plus quarantined count.
 
     Deliberately not list_pending(mark_seen=False) + len(): the sidebar dot
     polls this from every tab, and there is no reason to ship whole rows across
-    the wire to render a dot.
+    the wire to render a dot. `total` stays the pending review count;
+    `quarantined` drives a distinct Review badge.
     """
     with db.get_pool().connection() as conn:
         rows = conn.execute(
-            "select kind, count(*) as n from persona_proposals"
-            " where user_id = %s and status = 'pending' group by kind",
+            "select status, kind, count(*) as n from persona_proposals"
+            " where user_id = %s and status in ('pending', 'quarantined')"
+            " group by status, kind",
             (db.current_user_id.get(),),
         ).fetchall()
-    counts = {"entity": 0, "note": 0}
+    counts = {"entity": 0, "note": 0, "quarantined": 0}
     for r in rows:
-        counts[r["kind"]] = r["n"]
+        if r["status"] == "quarantined":
+            counts["quarantined"] += r["n"]
+        else:
+            counts[r["kind"]] = r["n"]
     counts["total"] = counts["entity"] + counts["note"]
     return counts
 
@@ -191,16 +276,28 @@ def get(proposal_id: str) -> dict | None:
             f"select {_COLUMNS} from persona_proposals where user_id = %s and id = %s",
             (db.current_user_id.get(), proposal_id),
         ).fetchone()
-    return dict(row, id=str(row["id"])) if row else None
+    return _row_dict(row) if row else None
 
 
-def resolve(proposal_id: str, status: str, promoted_to: str | None = None) -> bool:
+def resolve(
+    proposal_id: str,
+    status: str,
+    promoted_to: str | None = None,
+    *,
+    allowed_statuses: tuple[str, ...] = ("pending",),
+) -> bool:
     with db.get_pool().connection() as conn:
         row = conn.execute(
             "update persona_proposals"
             " set status = %s, resolved_at = now(), promoted_to = %s"
-            " where user_id = %s and id = %s and status = 'pending'"
+            " where user_id = %s and id = %s and status = any(%s)"
             " returning id",
-            (status, promoted_to, db.current_user_id.get(), proposal_id),
+            (
+                status,
+                promoted_to,
+                db.current_user_id.get(),
+                proposal_id,
+                list(allowed_statuses),
+            ),
         ).fetchone()
     return row is not None

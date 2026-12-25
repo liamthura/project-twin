@@ -38,6 +38,7 @@ from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 from dotenv import load_dotenv
 
 import db
+import integrity_guard
 import persona_export
 import persona_store
 import proposal_resolution
@@ -3208,6 +3209,21 @@ def persona_modify(
     RETURN:
         Success/error message
     """
+    if action not in ("remove", "unlink"):
+        scan = integrity_guard.scan_payload(
+            data=data, entity=entity, origin="agent_direct"
+        )
+        if scan.verdict != "clean":
+            actor = db.current_client.get() or "unknown"
+            integrity_guard.record_audit_event(
+                "write_blocked",
+                "persona_modify",
+                target_id=entity.lower() if isinstance(entity, str) else None,
+                flags=scan.flags,
+                actor=actor,
+            )
+            raise ToolError(integrity_guard.format_block_error(scan.flags))
+
     match = None
     supports_update = False
     if action == "add" and entity.lower() in ADVISORY_ENTITIES:
@@ -3215,7 +3231,14 @@ def persona_modify(
         match = _find_strong_match(file_type, normalize_data(data, entity.lower()))
         supports_update = "update" in ENTITY_SCHEMA.get(file_type, {}).get(
             entity.lower(), {}).get("actions", [])
-    result = execute_modify(action, entity, data)
+    client_token = None
+    if not db.current_client.get():
+        client_token = db.current_client.set("unknown")
+    try:
+        result = execute_modify(action, entity, data)
+    finally:
+        if client_token is not None:
+            db.current_client.reset(client_token)
     # A failed write read as a success is the worst outcome here, so failures
     # come back flagged as errors rather than as a string that starts with ❌.
     if result.startswith("❌"):
@@ -3260,22 +3283,63 @@ def persona_batch(operations: list) -> str:
     """
     if not operations:
         raise ToolError("No operations provided")
-    
-    results = []
+
+    # Pre-scan every operation before executing any write so a flagged item
+    # cannot piggyback on earlier writes in the same batch.
+    blocked_flags = []
     for i, op in enumerate(operations):
+        if not isinstance(op, dict):
+            continue
         action = op.get("action", "")
+        if action in ("remove", "unlink"):
+            continue
         entity = op.get("entity", "")
         data = op.get("data", {})
-        match = None
-        supports_update = False
-        if action == "add" and entity.lower() in ADVISORY_ENTITIES:
-            file_type, _list_key = ADVISORY_ENTITIES[entity.lower()]
-            match = _find_strong_match(file_type, normalize_data(data, entity.lower()))
-            supports_update = "update" in ENTITY_SCHEMA.get(file_type, {}).get(
-                entity.lower(), {}).get("actions", [])
-        result = execute_modify(action, entity, data)
-        result = _augment_add_result(action, entity.lower(), data, match, supports_update, result)
-        results.append(f"{i+1}. {result}")
+        scan = integrity_guard.scan_payload(
+            data=data, entity=entity, origin="agent_direct"
+        )
+        if scan.verdict != "clean":
+            for f in scan.flags:
+                blocked_flags.append(
+                    integrity_guard.IntegrityFlag(
+                        category=f.category,
+                        rule=f.rule,
+                        field=f"operations[{i}].{f.field}",
+                        severity=f.severity,
+                    )
+                )
+    if blocked_flags:
+        actor = db.current_client.get() or "unknown"
+        integrity_guard.record_audit_event(
+            "write_blocked",
+            "persona_batch",
+            flags=blocked_flags,
+            actor=actor,
+        )
+        raise ToolError(integrity_guard.format_block_error(blocked_flags))
+
+    results = []
+    client_token = None
+    if not db.current_client.get():
+        client_token = db.current_client.set("unknown")
+    try:
+        for i, op in enumerate(operations):
+            action = op.get("action", "")
+            entity = op.get("entity", "")
+            data = op.get("data", {})
+            match = None
+            supports_update = False
+            if action == "add" and entity.lower() in ADVISORY_ENTITIES:
+                file_type, _list_key = ADVISORY_ENTITIES[entity.lower()]
+                match = _find_strong_match(file_type, normalize_data(data, entity.lower()))
+                supports_update = "update" in ENTITY_SCHEMA.get(file_type, {}).get(
+                    entity.lower(), {}).get("actions", [])
+            result = execute_modify(action, entity, data)
+            result = _augment_add_result(action, entity.lower(), data, match, supports_update, result)
+            results.append(f"{i+1}. {result}")
+    finally:
+        if client_token is not None:
+            db.current_client.reset(client_token)
 
     return "\n".join(results)
 
@@ -3415,8 +3479,9 @@ data: add -> every required field; update -> identifier (and parent) plus
     ONLY what changes; remove -> identifier and parent. Worked examples:
     skill://mygist/mygist-writing/SKILL.md
 
-RETURNS {"results": [{n, result, ...}]}: stored | duplicate_pending |
-previously_rejected | conflicts_with_existing | invalid.
+RETURNS {"results": [{n, result, ...}]}: stored | quarantined |
+duplicate_pending | duplicate_quarantined | previously_rejected |
+conflicts_with_existing | invalid.
 """
 
 
@@ -3438,19 +3503,49 @@ def propose_update(proposals: list, client: str) -> str:
         raise ToolError("No proposals provided")
 
     results = []
+    client_clean = client.strip()
     for i, p in enumerate(proposals, start=1):
         kwargs, error = _validate_proposal(p if isinstance(p, dict) else {})
         if error:
             results.append(dict(error, n=i))
             continue
 
-        outcome = proposals_store.create(p["kind"], client=client.strip(), **kwargs)
+        scan = integrity_guard.scan_payload(
+            data=kwargs.get("data"),
+            note=kwargs.get("note"),
+            rationale=kwargs.get("rationale"),
+            evidence=kwargs.get("evidence"),
+            entity=kwargs.get("entity"),
+            origin="agent_proposed",
+        )
+        is_quarantined = scan.verdict != "clean"
+        flag_dicts = scan.flags_as_dicts() if is_quarantined else []
+
+        outcome = proposals_store.create(
+            p["kind"],
+            client=client_clean,
+            origin="agent_proposed",
+            trust_level="quarantined" if is_quarantined else "untrusted",
+            integrity_flags=flag_dicts,
+            status="quarantined" if is_quarantined else "pending",
+            **kwargs,
+        )
         entry = {"n": i, "result": outcome["result"], "id": outcome["id"]}
 
+        if is_quarantined and outcome["result"] == "quarantined":
+            # Name only rule categories, never echo matched secrets or PII.
+            entry["flags"] = sorted({f.category for f in scan.flags})
+            integrity_guard.record_audit_event(
+                "proposal_quarantined",
+                "propose_update",
+                target_id=outcome["id"],
+                flags=scan.flags,
+                actor=client_clean,
+            )
         # A proposal that contradicts a value already on record is still
         # stored -- the user decides -- but they should not have to go and
         # look up what it currently says.
-        if outcome["result"] == "stored" and p["kind"] == "entity":
+        elif outcome["result"] == "stored" and p["kind"] == "entity":
             match = _find_strong_match(
                 _section_for_entity(kwargs["entity"]), kwargs["data"]
             )
@@ -3468,6 +3563,9 @@ def propose_update(proposals: list, client: str) -> str:
 
 
 _MAX_REVIEW_BATCH = 5
+_QUARANTINE_MCP_REFUSAL = (
+    "Proposal requires browser review in MyGist because it was flagged by Memory Integrity Guard."
+)
 
 
 def _safe_get_proposal(proposal_id: str) -> Optional[dict]:
@@ -3613,6 +3711,8 @@ def review_proposals(
     if not _is_modern_protocol(ctx):
         if target_id is not None:
             prop = _safe_get_proposal(target_id)
+            if prop is not None and prop.get("status") == "quarantined":
+                return _QUARANTINE_MCP_REFUSAL
             if prop is None or prop.get("status") != "pending":
                 return "Proposal not found or already resolved."
             return _format_legacy_proposal_summary([prop], 0, targeted=True)
@@ -3623,6 +3723,8 @@ def review_proposals(
     if ctx.request_state is None:
         if target_id is not None:
             prop = _safe_get_proposal(target_id)
+            if prop is not None and prop.get("status") == "quarantined":
+                return _QUARANTINE_MCP_REFUSAL
             if prop is None or prop.get("status") != "pending":
                 return "Proposal not found or already resolved."
             targets = [prop]
@@ -3673,11 +3775,30 @@ def review_proposals(
             outcomes.append({"id": current_id, "outcome": "skipped"})
         elif decision in ("approve", "reject"):
             proposal = _safe_get_proposal(current_id)
-            if proposal is None or proposal.get("status") != "pending":
+            if proposal is not None and proposal.get("status") == "quarantined":
+                outcomes.append(
+                    {"id": current_id, "outcome": "error", "detail": _QUARANTINE_MCP_REFUSAL}
+                )
+            elif proposal is None or proposal.get("status") != "pending":
                 outcomes.append({"id": current_id, "outcome": "already_resolved"})
             elif decision == "approve":
                 try:
                     res = proposal_resolution.approve_entity_proposal(proposal)
+                except integrity_guard.SecretDetectedError:
+                    outcomes.append(
+                        {
+                            "id": current_id,
+                            "outcome": "error",
+                            "detail": "Blocked by Memory Integrity Guard: remove secrets in the MyGist web Review tab.",
+                        }
+                    )
+                except (
+                    integrity_guard.QuarantineRequiresSessionError,
+                    integrity_guard.QuarantineRequiresAckError,
+                ):
+                    outcomes.append(
+                        {"id": current_id, "outcome": "error", "detail": _QUARANTINE_MCP_REFUSAL}
+                    )
                 except ValueError as exc:
                     outcomes.append(
                         {"id": current_id, "outcome": "error", "detail": str(exc)}
@@ -3704,6 +3825,11 @@ def review_proposals(
     while remaining_ids:
         next_id = remaining_ids.pop(0)
         next_prop = _safe_get_proposal(next_id)
+        if next_prop is not None and next_prop.get("status") == "quarantined":
+            outcomes.append(
+                {"id": next_id, "outcome": "error", "detail": _QUARANTINE_MCP_REFUSAL}
+            )
+            continue
         if next_prop is None or next_prop.get("status") != "pending":
             outcomes.append({"id": next_id, "outcome": "already_resolved"})
             continue
