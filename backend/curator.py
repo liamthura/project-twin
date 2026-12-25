@@ -84,7 +84,7 @@ def _short(text: str, limit: int = 120) -> str:
 
 def _normalise_title(title: str) -> str:
     """Lowercase, strip punctuation, collapse whitespace for exact-title matching."""
-    return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", "", (title or "").lower())).strip()
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s]|_", " ", (title or "").lower())).strip()
 
 
 def _add_finding(
