@@ -400,7 +400,7 @@ def test_quarantined_pending_and_rejected_proposals_never_leak(clean_database):
             evidence="e",
             status="pending",
         )
-        proposals_store.reject(rej["id"])
+        assert proposals_store.resolve(rej["id"], "rejected") is True
     finally:
         db.current_user_id.reset(tok)
 
