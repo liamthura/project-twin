@@ -54,6 +54,7 @@ load_dotenv()
 # Persona data + auth now live in Postgres (see db.py / persona_store.py).
 import auth_preflight
 import auth_proxy
+import context_receipts
 import curator
 import db
 import embeddings
@@ -74,6 +75,7 @@ import scopes
 import secret_patterns
 import sections
 import settings_store
+import skill_resources
 import waitlist_store
 
 # StaticFiles types a response from `mimetypes.guess_type`, and Python 3.11's
@@ -883,6 +885,96 @@ async def watchtower_report(since: Optional[str] = None):
 async def usage():
     """Renamed /api/watchtower in 0.3.0. Answers for one more release."""
     return watchtower.report(db.current_user_id.get())
+
+
+@app.get("/api/mcp/capabilities")
+async def mcp_capabilities():
+    """Read-only parity summary of MCP tools, prompts, SEP-2640 skills, scopes, and protocol eras."""
+    tools = await mcp.list_tools(run_middleware=False)
+    prompts = await mcp.list_prompts(run_middleware=False)
+    skills = []
+    for skill in skill_resources.discover():
+        raw = skill.path.read_bytes()
+        skills.append(
+            {
+                "name": skill.name,
+                "uri": skill.uri,
+                "description": skill.description,
+                "digest": f"sha256:{hashlib.sha256(raw).hexdigest()}",
+                "size": len(raw),
+            }
+        )
+    return {
+        "protocol_versions": ["2026-07-28", "2025-11-25"],
+        "tools": [
+            {
+                "name": t.name,
+                "title": t.title,
+                "scope": scopes.TOOL_SCOPES.get(t.name),
+                "read_only": bool(t.annotations and t.annotations.read_only_hint),
+            }
+            for t in sorted(tools, key=lambda item: item.name)
+        ],
+        "prompts": [
+            {
+                "name": p.name,
+                "title": p.title,
+                "scope": scopes.PROMPT_SCOPES.get(p.name, scopes.WRITE),
+            }
+            for p in sorted(prompts, key=lambda item: item.name)
+        ],
+        "skills": skills,
+        "scopes": {
+            "read": scopes.READ,
+            "propose": scopes.PROPOSE,
+            "write": scopes.WRITE,
+        },
+    }
+
+
+@app.get("/api/mcp/preview")
+async def mcp_preview(
+    scope: str = "minimal",
+    detail: Optional[str] = None,
+    topic: Optional[str] = None,
+    include_inactive: bool = False,
+    days: Optional[int] = None,
+    limit: Optional[int] = None,
+    as_of: Optional[str] = None,
+):
+    """Read-only preview of what MCP `get_context` returns plus its token receipt."""
+    parts = [s.strip() for s in scope.split(",") if s.strip()] if "," in scope else None
+    scope_arg: Any = parts if parts else scope
+    effective_detail = (
+        detail
+        if detail is not None
+        else ("full" if scope_arg == "minimal" else "titles")
+    )
+    payload = server.get_scoped_context(
+        scope=scope_arg,
+        topic=topic,
+        include_inactive=include_inactive,
+        days=days,
+        limit=limit,
+        detail=effective_detail,
+        as_of=as_of,
+    )
+    if "error" in payload:
+        raise HTTPException(status_code=400, detail=payload["error"])
+    serialized = json.dumps(
+        payload, ensure_ascii=False, separators=(",", ":"), default=str
+    )
+    if secret_patterns.match_secret(serialized):
+        return JSONResponse(
+            status_code=422,
+            content={"error": "credential_like_text", "field": "document"},
+        )
+    receipt = context_receipts.build_receipt(
+        len(serialized),
+        context_receipts.baseline_chars(db.current_user_id.get()),
+        trim_reason=context_receipts._trim_reason("get_context", payload),
+    )
+    return {**payload, "receipt": receipt}
 
 
 @app.post("/api/auth/set-password")
