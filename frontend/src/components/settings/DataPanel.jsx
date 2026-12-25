@@ -7,13 +7,36 @@
  * otherwise hold email, password, sign out, two preferences, export and import.
  */
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight, Copy, Download, Loader2, Upload } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Copy, Download, Loader2, Shield, Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { segmentClass } from "@/components/ui/segmented-control";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
-import { exportData, exportPersona, importData, saveExportFilename } from "@/lib/api.js";
+import {
+  exportCard,
+  exportData,
+  exportPersona,
+  getImportPrompt,
+  importData,
+  importMemory,
+  listIntegrityAudit,
+  saveExportFilename,
+} from "@/lib/api.js";
+
+const IMPORT_SOURCES = [
+  ["chatgpt", "ChatGPT"],
+  ["claude", "Claude"],
+  ["gemini", "Gemini"],
+  ["mygist_card", "MyGist Card"],
+  ["other", "Other"],
+];
+
+const FALLBACK_IMPORT_PROMPT =
+  "List every durable fact you have saved about me — grouped under ## Profile, ## Preferences, ## Projects, ## Skills & Knowledge, ## Goals, and ## Lifestyle & Hobbies — as concise first-person bullet points. Exclude passwords, API keys, payment details, and private contact details of other people.";
 
 const EXPORT_LEVELS = [
   ["minimal", "Minimal"],
@@ -74,11 +97,30 @@ export function DataPanel({
   onAdvancedOpenChange,
   exportFilename = "",
   onExportFilenameSaved,
+  routingEnabled = false,
+  onImported,
+  onOpenReview,
 } = {}) {
   const { toast } = useToast();
 
   const [exporting, setExporting] = useState(false);
+  const [downloadingCard, setDownloadingCard] = useState(false);
   const [importing, setImporting] = useState(false);
+  // Bring-Your-Memory state
+  const [memorySource, setMemorySource] = useState("claude");
+  const [memoryText, setMemoryText] = useState("");
+  const [autoClassify, setAutoClassify] = useState(false);
+  const [memoryImporting, setMemoryImporting] = useState(false);
+  const [memoryResult, setMemoryResult] = useState(null);
+  const [memoryError, setMemoryError] = useState(null);
+  const [promptCopied, setPromptCopied] = useState(false);
+  const [promptText, setPromptText] = useState(FALLBACK_IMPORT_PROMPT);
+  const memoryFileInput = useRef(null);
+  // Integrity Audit viewer state
+  const [auditOpen, setAuditOpen] = useState(false);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditEvents, setAuditEvents] = useState([]);
+  const [auditError, setAuditError] = useState(null);
   // Markdown persona export state
   const [filename, setFilename] = useState(exportFilename || "");
   const [savedFilename, setSavedFilename] = useState(exportFilename || "");
@@ -274,6 +316,125 @@ export function DataPanel({
     else runImport(file);
   };
 
+  const handleDownloadCard = async () => {
+    setDownloadingCard(true);
+    setPreviewError(null);
+    try {
+      const card = await exportCard(level);
+      const cardName = `mygist-card-${level}.json`;
+      const blob = new Blob([JSON.stringify(card, null, 2)], {
+        type: "application/json;charset=utf-8",
+      });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = cardName;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      toast({
+        title: "Download started",
+        description: `Downloaded ${cardName}`,
+        variant: "success",
+      });
+    } catch (error) {
+      if (error.status === 422 && error.code === "credential_like_text") {
+        setPreviewOpen(true);
+        setPreviewError(
+          `This looks like it contains a password or a key, so MyGist will not export it. Remove it from ${labelForField(error.field)} in the editor.`,
+        );
+      } else {
+        toast({
+          title: "Card download failed",
+          description: error.detail || error.message,
+          variant: "destructive",
+        });
+      }
+    } finally {
+      setDownloadingCard(false);
+    }
+  };
+
+  const handleCopyImportPrompt = async () => {
+    let textToCopy = promptText;
+    try {
+      const res = await getImportPrompt();
+      if (res?.prompt) {
+        textToCopy = res.prompt;
+        setPromptText(res.prompt);
+      }
+    } catch {
+      // Fallback prompt stays ready offline.
+    }
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+      setPromptCopied(true);
+      toast({
+        title: "Prompt copied",
+        description: "Paste it into ChatGPT, Claude, or Gemini.",
+        variant: "success",
+      });
+    } catch (error) {
+      toast({
+        title: "Copy failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  };
+
+  const runMemoryImport = async ({ text = "", file = null }) => {
+    setMemoryImporting(true);
+    setMemoryError(null);
+    setMemoryResult(null);
+    try {
+      const res = await importMemory({
+        text,
+        file,
+        source: memorySource,
+        autoClassify: routingEnabled ? autoClassify : false,
+      });
+      setMemoryResult(res);
+      if (!file) setMemoryText("");
+      onImported?.();
+      const pending = res?.counts?.pending ?? 0;
+      const quarantined = res?.counts?.quarantined ?? 0;
+      toast({
+        title: "Imported to Review",
+        description: `${pending} ready to review${quarantined ? `, ${quarantined} quarantined` : ""}.`,
+        variant: "success",
+      });
+    } catch (error) {
+      setMemoryError(error.detail || error.message || "Memory import failed.");
+    } finally {
+      setMemoryImporting(false);
+    }
+  };
+
+  const handleMemoryFileChosen = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    runMemoryImport({ file });
+  };
+
+  const toggleAuditLog = async () => {
+    const next = !auditOpen;
+    setAuditOpen(next);
+    if (!next) return;
+    setAuditLoading(true);
+    setAuditError(null);
+    try {
+      const events = await listIntegrityAudit(50);
+      setAuditEvents(events);
+    } catch (error) {
+      setAuditError(error.detail || error.message || "Could not load integrity log.");
+    } finally {
+      setAuditLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="divide-y rounded-lg border">
@@ -362,7 +523,7 @@ export function DataPanel({
             </div>
           </div>
 
-          <div>
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -379,6 +540,21 @@ export function DataPanel({
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 "Preview"
+              )}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleDownloadCard}
+              disabled={downloadingCard || previewLoading}
+            >
+              {downloadingCard ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <>
+                  <Download className="h-4 w-4" />
+                  Download MyGist Card (JSON)
+                </>
               )}
             </Button>
           </div>
@@ -447,6 +623,145 @@ export function DataPanel({
                     </Button>
                   </div>
                 </>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="space-y-3 p-3">
+          <div className="space-y-0.5">
+            <p className="text-sm font-medium">Bring your memory</p>
+            <p className="text-xs text-muted-foreground">
+              Import saved memories from ChatGPT, Claude, Gemini, or a MyGist Card.
+              Everything lands in Review first — nothing is added until you approve it.
+            </p>
+          </div>
+
+          <div role="group" aria-labelledby="memory-source-label" className="space-y-2">
+            <p id="memory-source-label" className="text-xs font-medium">
+              Source
+            </p>
+            <div className="flex flex-wrap rounded-lg bg-muted p-0.5">
+              {IMPORT_SOURCES.map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={memorySource === key}
+                  onClick={() => setMemorySource(key)}
+                  className={segmentClass(memorySource === key, false)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5 rounded-md border bg-muted/20 p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium">Step 1: Ask your assistant for its memory</p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleCopyImportPrompt}
+              >
+                {promptCopied ? (
+                  <Check className="h-3.5 w-3.5" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+                Copy memory prompt
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">{promptText}</p>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="memory-import-text" className="text-xs font-medium">
+              Step 2: Paste memory text or upload a file
+            </Label>
+            <Textarea
+              id="memory-import-text"
+              value={memoryText}
+              onChange={(e) => {
+                setMemoryText(e.target.value);
+                if (memoryError) setMemoryError(null);
+              }}
+              placeholder="Paste your exported memory bullets, Markdown, or MyGist Card JSON..."
+              rows={4}
+              disabled={memoryImporting}
+              className="text-xs"
+            />
+            {routingEnabled && (
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="memory-auto-classify"
+                  checked={autoClassify}
+                  onCheckedChange={(v) => setAutoClassify(v === true)}
+                />
+                <Label htmlFor="memory-auto-classify" className="text-xs font-normal">
+                  Auto-classify notes into sections (uses TypeSafe routing)
+                </Label>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => runMemoryImport({ text: memoryText })}
+                disabled={memoryImporting || !memoryText.trim()}
+              >
+                {memoryImporting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  "Import pasted text"
+                )}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => memoryFileInput.current?.click()}
+                disabled={memoryImporting}
+              >
+                <Upload className="h-4 w-4" />
+                Upload .md / .txt / .json / .zip
+              </Button>
+              <input
+                ref={memoryFileInput}
+                data-testid="memory-import-file"
+                type="file"
+                accept=".md,.txt,.json,.zip"
+                onChange={handleMemoryFileChosen}
+                className="hidden"
+              />
+            </div>
+          </div>
+
+          {memoryError && (
+            <p role="alert" className="text-xs text-destructive">
+              {memoryError}
+            </p>
+          )}
+
+          {memoryResult?.counts && (
+            <div className="space-y-1.5 rounded-md border bg-muted/30 p-2.5 text-xs">
+              <p className="font-medium">
+                Queued for review ({memoryResult.format})
+              </p>
+              <p className="text-muted-foreground">
+                {memoryResult.counts.pending} pending
+                {memoryResult.counts.quarantined > 0 && ` · ${memoryResult.counts.quarantined} quarantined`}
+                {memoryResult.counts.skipped_existing > 0 && ` · ${memoryResult.counts.skipped_existing} already in persona`}
+                {memoryResult.counts.duplicate_pending > 0 && ` · ${memoryResult.counts.duplicate_pending} duplicate`}
+                {memoryResult.counts.previously_rejected > 0 && ` · ${memoryResult.counts.previously_rejected} previously rejected`}
+                {memoryResult.counts.truncated > 0 && ` · ${memoryResult.counts.truncated} truncated (100-item batch cap)`}
+              </p>
+              {onOpenReview ? (
+                <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={onOpenReview}>
+                  Open Review queue
+                </Button>
+              ) : (
+                <a href="#/review" className="inline-block text-xs underline hover:text-foreground">
+                  Open Review queue
+                </a>
               )}
             </div>
           )}
@@ -544,6 +859,61 @@ export function DataPanel({
             className="hidden"
           />
         </div>
+      </div>
+
+      <div className="border-t pt-4">
+        <button
+          type="button"
+          aria-expanded={auditOpen}
+          onClick={toggleAuditLog}
+          className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+        >
+          {auditOpen ? (
+            <ChevronDown className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          )}
+          <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+          Integrity log
+        </button>
+        {auditOpen && (
+          <div className="mt-3 space-y-2">
+            {auditLoading && (
+              <p className="text-xs text-muted-foreground">Loading integrity log…</p>
+            )}
+            {auditError && (
+              <p role="alert" className="text-xs text-destructive">
+                {auditError}
+              </p>
+            )}
+            {!auditLoading && !auditError && auditEvents.length === 0 && (
+              <p className="text-xs text-muted-foreground">No integrity events recorded yet.</p>
+            )}
+            {!auditLoading && !auditError && auditEvents.length > 0 && (
+              <ul className="divide-y rounded-lg border text-xs">
+                {auditEvents.map((ev) => (
+                  <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                    <div className="space-y-0.5">
+                      <p className="font-medium">
+                        {ev.event_type} · <span className="text-muted-foreground">{ev.source}</span>
+                      </p>
+                      {Array.isArray(ev.flags) && ev.flags.length > 0 && (
+                        <p className="text-muted-foreground">
+                          {ev.flags.map((f, idx) => `${f.category}:${f.rule} (${f.field})`).join(", ")}
+                        </p>
+                      )}
+                    </div>
+                    {ev.created_at && (
+                      <span className="font-mono text-muted-foreground">
+                        {ev.created_at.slice(0, 19).replace("T", " ")}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
 
       {advanced && (

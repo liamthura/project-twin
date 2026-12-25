@@ -114,7 +114,7 @@ def create(kind, *, client, rationale, evidence=None, confidence=None,
              status, origin, trust_level, json.dumps(flags_payload), batch_id),
         ).fetchone()
 
-    if kind == "note" and status == "pending":
+    if kind == "note" and status == "pending" and batch_id is None:
         _evict(user_id)
     return {
         "result": "quarantined" if status == "quarantined" else "stored",
@@ -123,12 +123,14 @@ def create(kind, *, client, rationale, evidence=None, confidence=None,
 
 
 def _evict(user_id: str) -> None:
-    """Trim pending notes back to the window. Seen rows go first; unseen rows
-    are only touched past the backstop."""
+    """Trim unbatched pending notes back to the window. Seen rows go first;
+    unseen rows are only touched past the backstop. Imported batches with a
+    `batch_id` are exempt (bounded by `MAX_IMPORT_ITEMS` at import time)."""
     with db.get_pool().connection() as conn:
         total = conn.execute(
             "select count(*) as n from persona_proposals"
-            " where user_id = %s and kind = 'note' and status = 'pending'",
+            " where user_id = %s and kind = 'note' and status = 'pending'"
+            "   and batch_id is null",
             (user_id,),
         ).fetchone()["n"]
         if total <= NOTE_WINDOW:
@@ -137,6 +139,7 @@ def _evict(user_id: str) -> None:
         victims = conn.execute(
             "select id from persona_proposals"
             " where user_id = %s and kind = 'note' and status = 'pending'"
+            "   and batch_id is null"
             + (" and seen_at is not null" if seen_only else "") +
             " order by (seen_at is null), seen_count asc, created_at asc"
             " limit %s",
@@ -268,6 +271,54 @@ def pending_counts() -> dict:
             counts[r["kind"]] = r["n"]
     counts["total"] = counts["entity"] + counts["note"]
     return counts
+
+
+def list_batches() -> list[dict]:
+    """Open proposal batches (with at least one pending or quarantined row), newest first."""
+    user_id = db.current_user_id.get()
+    with db.get_pool().connection() as conn:
+        rows = conn.execute(
+            "select batch_id,"
+            "       min(origin) as origin,"
+            "       min(proposed_by) as proposed_by,"
+            "       min(created_at) as created_at,"
+            "       count(*) filter (where status = 'pending' and kind = 'entity') as pending_entity,"
+            "       count(*) filter (where status = 'pending' and kind = 'note') as pending_note,"
+            "       count(*) filter (where status = 'quarantined') as quarantined"
+            "  from persona_proposals"
+            " where user_id = %s"
+            "   and batch_id is not null"
+            "   and status in ('pending', 'quarantined')"
+            " group by batch_id"
+            " order by min(created_at) desc",
+            (user_id,),
+        ).fetchall()
+    return [
+        {
+            "batch_id": str(r["batch_id"]),
+            "origin": r["origin"],
+            "proposed_by": r["proposed_by"],
+            "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+            "pending_entity": int(r["pending_entity"] or 0),
+            "pending_note": int(r["pending_note"] or 0),
+            "quarantined": int(r["quarantined"] or 0),
+        }
+        for r in rows
+    ]
+
+
+def list_batch_proposals(batch_id: str) -> list[dict]:
+    """All open (pending or quarantined) proposals belonging to one batch, oldest first."""
+    user_id = db.current_user_id.get()
+    with db.get_pool().connection() as conn:
+        rows = conn.execute(
+            f"select {_COLUMNS} from persona_proposals"
+            " where user_id = %s and batch_id = %s"
+            "   and status in ('pending', 'quarantined')"
+            " order by created_at asc",
+            (user_id, batch_id),
+        ).fetchall()
+    return [_row_dict(r) for r in rows]
 
 
 def get(proposal_id: str) -> dict | None:

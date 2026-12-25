@@ -1,7 +1,17 @@
-import { FolderInput, X } from "lucide-react";
+import { useState } from "react";
+import { AlertTriangle, FolderInput, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { FOCUS_RING } from "@/components/controls";
+
+const CATEGORY_LABEL = {
+  secret: "secret",
+  injection: "injection",
+  pii: "pii",
+  instruction_field: "standing instruction",
+};
 
 /**
  * One observation, laid out as an inbox row is: one header line saying what
@@ -15,6 +25,12 @@ import { FOCUS_RING } from "@/components/controls";
 export default function ObservationCard({
   row, busy, canPromote, onPromote, onDelete, selected = false, onSelect, focusProps, place,
 }) {
+  const [acknowledged, setAcknowledged] = useState(false);
+  const flags = Array.isArray(row.integrity_flags) ? row.integrity_flags : [];
+  const isQuarantined = row.status === "quarantined" || flags.length > 0;
+  const hasSecret = flags.some((f) => f.category === "secret");
+  const promoteBlocked = isQuarantined && !hasSecret && !acknowledged;
+
   return (
     <div
       {...focusProps}
@@ -48,6 +64,33 @@ export default function ObservationCard({
             {row.evidence && (
               <p className="break-words italic text-muted-foreground">“{row.evidence}”</p>
             )}
+            {flags.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                {flags.map((f, idx) => (
+                  <Badge
+                    key={`${f.category}-${f.rule}-${f.field}-${idx}`}
+                    variant={f.category === "secret" ? "destructive" : "secondary"}
+                    className="gap-1 text-xs font-normal"
+                  >
+                    <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                    {CATEGORY_LABEL[f.category] || f.category}
+                    {f.field ? ` · ${f.field}` : ""}
+                  </Badge>
+                ))}
+              </div>
+            )}
+            {isQuarantined && !hasSecret && (
+              <div className="flex items-center gap-2 pt-1">
+                <Checkbox
+                  id={`ack-obs-${row.id}`}
+                  checked={acknowledged}
+                  onCheckedChange={(v) => setAcknowledged(v === true)}
+                />
+                <Label htmlFor={`ack-obs-${row.id}`} className="text-xs font-normal">
+                  I reviewed this warning — approve anyway
+                </Label>
+              </div>
+            )}
           </div>
         </div>
 
@@ -55,7 +98,8 @@ export default function ObservationCard({
             and the same tombstone as Reject, so it looks the same. */}
         <span className="ml-auto flex shrink-0 items-center gap-1">
           <Button
-            size="sm" variant="ghost" disabled={busy || !canPromote} onClick={onPromote} data-guide="promote"
+            size="sm" variant="ghost" disabled={busy || !canPromote || promoteBlocked}
+            onClick={() => onPromote(isQuarantined)} data-guide="promote"
             className="text-primary hover:bg-primary/10 hover:text-primary"
             aria-label={`Promote ${row.note}`}
           >

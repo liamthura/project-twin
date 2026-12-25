@@ -20,6 +20,7 @@ import secret_patterns
 import sections
 
 LEVELS: tuple[str, ...] = ("minimal", "standard", "professional", "full")
+CARD_SCHEMA = "mygist-card/v1"
 
 MAX_VALUE_CHARS = 300
 BUDGETS: dict[str, tuple[int, int]] = {
@@ -1093,6 +1094,7 @@ def render_export(
                 blocks.append([trimmed_line])
 
         blocks.append([footer_line])
+        blocks.append([f"<!-- mygist-card:v1 level={level} exported={day.isoformat()} -->"])
         doc = "\n\n".join("\n".join(b) for b in blocks) + "\n"
         return doc, not has_content
 
@@ -1149,25 +1151,214 @@ def render_export(
 
 
 # ---------------------------------------------------------------------------
+# Portable JSON Card renderer (`mygist-card/v1`, MYGIST-16)
+# ---------------------------------------------------------------------------
+
+
+def _clean_card_value(
+    value: Any,
+    *,
+    section_key: str,
+    path: tuple[str, ...],
+    field_path: str,
+) -> Any:
+    """Recursively strip bookkeeping keys, pack defaults, and empty leaves; scan secrets."""
+    if isinstance(value, str):
+        stripped = value.strip()
+        if not stripped:
+            return None
+        if _is_pack_default(section_key, path, stripped):
+            return None
+        _check_secret_str(value, field_path)
+        return value
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value
+    if isinstance(value, list):
+        cleaned_list = []
+        for item in value:
+            cleaned_item = _clean_card_value(
+                item, section_key=section_key, path=path, field_path=field_path
+            )
+            if cleaned_item is not None:
+                cleaned_list.append(cleaned_item)
+        return cleaned_list or None
+    if isinstance(value, dict):
+        cleaned_dict: dict[str, Any] = {}
+        for k, v in value.items():
+            if k in BOOKKEEPING_KEYS:
+                continue
+            child_path = (*path, k)
+            child_field = f"{field_path}.{k}" if path else f"{section_key}.{k}"
+            cleaned_val = _clean_card_value(
+                v, section_key=section_key, path=child_path, field_path=child_field
+            )
+            if cleaned_val is not None:
+                cleaned_dict[k] = cleaned_val
+        return cleaned_dict or None
+    return None
+
+
+def _pick_card_fields(
+    source: dict,
+    keys: tuple[str, ...],
+    *,
+    section_key: str,
+    base_path: tuple[str, ...] = (),
+) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k in keys:
+        if k not in source:
+            continue
+        path = (*base_path, k)
+        field_path = ".".join((section_key, *path))
+        cleaned = _clean_card_value(
+            source[k], section_key=section_key, path=path, field_path=field_path
+        )
+        if cleaned is not None:
+            out[k] = cleaned
+    return out
+
+
+def render_card(
+    data: dict,
+    *,
+    level: str,
+    enabled_sections: set[str],
+    rendered_on: Optional[date] = None,
+) -> dict[str, Any]:
+    """Render persona `data` as a portable `mygist-card/v1` JSON object at `level`."""
+    if level not in LEVELS:
+        raise ValueError(f"Unknown export level '{level}'. Valid levels: {', '.join(LEVELS)}")
+
+    import json
+
+    day = rendered_on or datetime.now(timezone.utc).date()
+    exported_at = (
+        f"{rendered_on.isoformat()}T00:00:00Z"
+        if rendered_on is not None
+        else datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    )
+    clean = _strip_excluded(data, enabled_sections)
+    sections_out: dict[str, Any] = {}
+
+    if level in ("minimal", "standard"):
+        profile = clean.get("profile") if isinstance(clean.get("profile"), dict) else {}
+        profile_keys = ("name", "preferred_name", "current_role", "bio")
+        if level == "standard":
+            profile_keys = (*profile_keys, "location")
+        p_out = _pick_card_fields(profile, profile_keys, section_key="profile")
+        if p_out:
+            sections_out["profile"] = p_out
+
+        prefs = clean.get("preferences") if isinstance(clean.get("preferences"), dict) else {}
+        pref_out: dict[str, Any] = {}
+        comm = prefs.get("communication") if isinstance(prefs.get("communication"), dict) else {}
+        comm_default = comm.get("default") if isinstance(comm.get("default"), dict) else {}
+        cd_out = _pick_card_fields(
+            comm_default,
+            ("tone", "detail_level", "locale"),
+            section_key="preferences",
+            base_path=("communication", "default"),
+        )
+        if cd_out:
+            pref_out["communication"] = {"default": cd_out}
+        rf_out = _clean_card_value(
+            prefs.get("response_format"),
+            section_key="preferences",
+            path=("response_format",),
+            field_path="preferences.response_format",
+        )
+        if rf_out is not None:
+            pref_out["response_format"] = rf_out
+
+        if level == "standard":
+            cs = prefs.get("code_style") if isinstance(prefs.get("code_style"), dict) else {}
+            cs_out = _pick_card_fields(
+                cs,
+                ("preferred_languages", "frameworks", "tools"),
+                section_key="preferences",
+                base_path=("code_style",),
+            )
+            if cs_out:
+                pref_out["code_style"] = cs_out
+            ld_out = _clean_card_value(
+                prefs.get("likes_dislikes"),
+                section_key="preferences",
+                path=("likes_dislikes",),
+                field_path="preferences.likes_dislikes",
+            )
+            if ld_out is not None:
+                pref_out["likes_dislikes"] = ld_out
+            ls = prefs.get("learning_style") if isinstance(prefs.get("learning_style"), dict) else {}
+            ls_out = _pick_card_fields(
+                ls,
+                ("preferred", "avoid"),
+                section_key="preferences",
+                base_path=("learning_style",),
+            )
+            if ls_out:
+                pref_out["learning_style"] = ls_out
+
+        if pref_out:
+            sections_out["preferences"] = pref_out
+
+        if level == "standard" and "projects" in clean:
+            proj = clean.get("projects") if isinstance(clean.get("projects"), dict) else {}
+            tom_out = _clean_card_value(
+                proj.get("top_of_mind"),
+                section_key="projects",
+                path=("top_of_mind",),
+                field_path="projects.top_of_mind",
+            )
+            if tom_out is not None:
+                sections_out["projects"] = {"top_of_mind": tom_out}
+    elif level == "professional":
+        for sec_key, sec_val in clean.items():
+            if not isinstance(sec_val, dict):
+                continue
+            spec = sections.SECTION_REGISTRY.get(sec_key)
+            allowed_keys: list[str] = []
+            if spec and spec.context_fields.get("professional"):
+                allowed_keys.extend(spec.context_fields["professional"])
+            for ak in sections.ALWAYS_ON.get(sec_key, []):
+                if ak not in allowed_keys:
+                    allowed_keys.append(ak)
+            if not allowed_keys:
+                continue
+            if sec_key == "profile":
+                allowed_keys = [k for k in allowed_keys if k not in NEVER_EXPORTED_PROFILE_FIELDS]
+            picked = _pick_card_fields(sec_val, tuple(allowed_keys), section_key=sec_key)
+            if picked:
+                sections_out[sec_key] = picked
+    else:  # full
+        for sec_key, sec_val in clean.items():
+            if not isinstance(sec_val, dict):
+                continue
+            cleaned_sec = _clean_card_value(
+                sec_val, section_key=sec_key, path=(), field_path=sec_key
+            )
+            if cleaned_sec:
+                sections_out[sec_key] = cleaned_sec
+
+    payload = {
+        "schema": CARD_SCHEMA,
+        "exported_at": exported_at,
+        "level": level,
+        "sections": sections_out,
+    }
+    if secret_patterns.match_secret(json.dumps(payload)):
+        raise CredentialLikeTextError("document")
+    return payload
+
+
+# ---------------------------------------------------------------------------
 # Read-path entrypoint (uses current_user_id from db.py)
 # ---------------------------------------------------------------------------
 
 
-def resolve_export_filename(profile: Optional[dict] = None) -> str:
-    """Return the user's saved export_filename, or derive one from their profile."""
-    import persona_store
-    import settings_store
-
-    saved = settings_store.get_export_filename()
-    if saved:
-        return saved
-    if profile is None:
-        profile = persona_store.load("profile")
-    return default_export_filename(profile)
-
-
-def build_export(level: str, *, rendered_on: Optional[date] = None) -> ExportResult:
-    """Load the current user's persona from the store/read path and render it."""
+def _load_for_level(level: str) -> tuple[dict, set[str], Optional[dict]]:
     if level not in LEVELS:
         raise ValueError(f"Unknown export level '{level}'. Valid levels: {', '.join(LEVELS)}")
 
@@ -1198,6 +1389,25 @@ def build_export(level: str, *, rendered_on: Optional[date] = None) -> ExportRes
         data = server._strip_related(data)
         data = server._mark_stale(data)
 
+    return data, enabled, trimmed
+
+
+def resolve_export_filename(profile: Optional[dict] = None) -> str:
+    """Return the user's saved export_filename, or derive one from their profile."""
+    import persona_store
+    import settings_store
+
+    saved = settings_store.get_export_filename()
+    if saved:
+        return saved
+    if profile is None:
+        profile = persona_store.load("profile")
+    return default_export_filename(profile)
+
+
+def build_export(level: str, *, rendered_on: Optional[date] = None) -> ExportResult:
+    """Load the current user's persona from the store/read path and render it."""
+    data, enabled, trimmed = _load_for_level(level)
     filename = resolve_export_filename(data.get("profile"))
     return render_export(
         data,
@@ -1206,4 +1416,15 @@ def build_export(level: str, *, rendered_on: Optional[date] = None) -> ExportRes
         filename=filename,
         rendered_on=rendered_on,
         trimmed=trimmed,
+    )
+
+
+def build_card(level: str, *, rendered_on: Optional[date] = None) -> dict[str, Any]:
+    """Load the current user's persona and render a `mygist-card/v1` JSON Card."""
+    data, enabled, _ = _load_for_level(level)
+    return render_card(
+        data,
+        level=level,
+        enabled_sections=enabled,
+        rendered_on=rendered_on,
     )

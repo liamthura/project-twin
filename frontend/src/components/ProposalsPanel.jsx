@@ -12,7 +12,9 @@ import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  listProposals, proposalCount, approveProposal, rejectProposal, promoteProposal, suggestDestinations,
+  listProposals, listQuarantinedProposals, listProposalBatches,
+  approveProposalBatch, rejectProposalBatch,
+  proposalCount, approveProposal, rejectProposal, promoteProposal, suggestDestinations,
   fillFields,
   listStale, keepEntry,
 } from "@/lib/api";
@@ -107,9 +109,11 @@ export default function ProposalsPanel({
     if (compareKeys) onNeedSections?.(compareKeys.split(","));
   }, [compareKeys, onNeedSections]);
   const [busy, setBusy] = useState(null);
+  const [batchBusy, setBatchBusy] = useState(null);
+  const [batches, setBatches] = useState([]);
   const [error, setError] = useState(null);
   const [promoting, setPromoting] = useState(null);
-  const [counts, setCounts] = useState({ entity: 0, note: 0, total: 0 });
+  const [counts, setCounts] = useState({ entity: 0, note: 0, quarantined: 0, total: 0 });
   const [connection, setConnection] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
@@ -157,9 +161,23 @@ export default function ProposalsPanel({
     try {
       // A row waiting out its Undo is still on the server, and the 15s poll
       // would otherwise bring it back.
-      const fresh = which === "stale"
-        ? (await listStale()).map((r) => ({ ...r, kind: "stale" }))
-        : await listProposals(which);
+      let fresh;
+      if (which === "stale") {
+        fresh = (await listStale()).map((r) => ({ ...r, kind: "stale" }));
+      } else if (which === "quarantined") {
+        fresh = typeof listQuarantinedProposals === "function"
+          ? await listQuarantinedProposals()
+          : [];
+      } else {
+        const [items, openBatches] = await Promise.all([
+          listProposals(which),
+          typeof listProposalBatches === "function"
+            ? listProposalBatches().catch(() => [])
+            : Promise.resolve([]),
+        ]);
+        fresh = items;
+        setBatches(openBatches);
+      }
       setRows(fresh.filter((r) => !pendingRef.current.has(r.id)));
       setError(null);
     } catch {
@@ -331,11 +349,14 @@ export default function ProposalsPanel({
             }
           : {}),
       });
-    } catch {
-      setError("That did not go through. The item is still in the queue.");
+    } catch (err) {
+      const msg = err?.code === "secret_must_be_removed"
+        ? "Remove the detected secret via Edit before approving."
+        : "That did not go through. The item is still in the queue.";
+      setError(msg);
       toast({
         title: "That did not go through",
-        description: "The item is still in the queue.",
+        description: msg,
         variant: "destructive",
       });
     } finally {
@@ -529,7 +550,7 @@ export default function ProposalsPanel({
     .filter((p) => p.enabled !== false && promotionTargets(p).length)
     .map((p) => ({ key: p.key, title: p.title || p.key, targets: promotionTargets(p) }));
 
-  function openPromote(row) {
+  function openPromote(row, acknowledgeFlags = false) {
     // Default to what the agent suggested, but only if that section can
     // actually hold a note -- otherwise fall back visibly rather than filing
     // somewhere the card never mentioned.
@@ -537,10 +558,12 @@ export default function ProposalsPanel({
     const section = hinted || promotable[0];
     setPromoting({
       row,
+      acknowledgeFlags: !!acknowledgeFlags,
       section: section?.key ?? "",
       entity: defaultTarget(section),
       fills: {},
     });
+    if (row.status === "quarantined") return;
     // Where it most likely goes, when the instance asks Jev (routing.py):
     // shown as Suggested, and chosen for the reader only when Jev is sure and
     // they have not picked anything themselves in the meantime.
@@ -585,6 +608,7 @@ export default function ProposalsPanel({
     });
     // Asked once per observation and type. A ref, not state: whether to ask
     // cannot wait for a render to find out.
+    if (promoting?.row?.status === "quarantined") return;
     const asking = `${promotingId}|${chosenKey}`;
     if (askedFill.current.has(asking) || promoting?.fills?.[chosenKey]) return;
     askedFill.current.add(asking);
@@ -603,13 +627,70 @@ export default function ProposalsPanel({
   }, [chosenKey, promotingId]);
 
   function confirmPromote() {
-    const { row, section, entity, values } = promoting;
+    const { row, section, entity, values, acknowledgeFlags } = promoting;
     const target = targetFor(section, entity);
     setPromoting(null);
     if (!target || missingRequired(target, values).length) return;
     return act(row.id, "Promoted to your persona", () =>
-      promoteProposal(row.id, entity, promotedData(values)));
+      acknowledgeFlags
+        ? promoteProposal(row.id, entity, promotedData(values), { acknowledgeFlags: true })
+        : promoteProposal(row.id, entity, promotedData(values)));
   }
+
+  async function handleApproveBatch(batchId) {
+    if (typeof approveProposalBatch !== "function") return;
+    setBatchBusy(batchId);
+    try {
+      const res = await approveProposalBatch(batchId);
+      const approved = res?.approved || [];
+      const skippedQ = res?.skipped_quarantined ?? 0;
+      const approvedIds = new Set(approved.map((a) => a.id));
+      setRows((current) => current.filter((r) => !approvedIds.has(r.id)));
+      const touched = new Set(approved.map((a) => a.section).filter(Boolean));
+      touched.forEach((s) => onSectionChanged?.(s));
+      refreshCounts();
+      refresh(kind);
+      toast({
+        title: `Approved ${approved.length} clean ${approved.length === 1 ? "item" : "items"}`,
+        description: skippedQ > 0 ? `${skippedQ} quarantined kept in Quarantined.` : undefined,
+        variant: "success",
+      });
+    } catch {
+      toast({
+        title: "Batch approval failed",
+        description: "Some items could not be approved.",
+        variant: "destructive",
+      });
+    } finally {
+      setBatchBusy(null);
+    }
+  }
+
+  async function handleRejectBatch(batchId) {
+    if (typeof rejectProposalBatch !== "function") return;
+    setBatchBusy(batchId);
+    try {
+      const res = await rejectProposalBatch(batchId, { includeQuarantined: false });
+      setRows((current) => current.filter((r) => r.batch_id !== batchId));
+      refreshCounts();
+      refresh(kind);
+      toast({
+        title: `Rejected ${res?.rejected ?? 0} items in batch`,
+        variant: "success",
+      });
+    } catch {
+      toast({
+        title: "Batch reject failed",
+        variant: "destructive",
+      });
+    } finally {
+      setBatchBusy(null);
+    }
+  }
+
+  const visibleKinds = (counts.quarantined > 0 || kind === "quarantined")
+    ? [...KINDS, { key: "quarantined", label: "Quarantined" }]
+    : KINDS;
 
   return (
     // Narrower than the editor, as Settings is: at full width a row's reason
@@ -636,7 +717,7 @@ export default function ProposalsPanel({
       <div className="flex items-center justify-between gap-2">
       <Tabs value={kind} onValueChange={setKind}>
         <TabsList>
-          {KINDS.map((k) => (
+          {visibleKinds.map((k) => (
             <TabsTrigger key={k.key} value={k.key}>
               {k.label}
               {/* Both the space and the margin are needed, at different
@@ -659,7 +740,7 @@ export default function ProposalsPanel({
       </Tabs>
       {/* Not on a touch screen, where there is no keyboard to use them, nor
           over an empty tab, where there is no row to use them on. */}
-      {rows.length > 0 && (
+      {rows.length > 0 && kind !== "quarantined" && (
         <Button
           variant="ghost"
           size="sm"
@@ -701,7 +782,7 @@ export default function ProposalsPanel({
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
-      {rows.length > 0 && (
+      {rows.length > 0 && kind !== "quarantined" && (
         <div className="flex items-center gap-2 px-3 text-sm text-muted-foreground">
           <Checkbox
             id="review-select-all"
@@ -721,6 +802,10 @@ export default function ProposalsPanel({
             <p>
               Nothing stale. An entry shows up here when it has gone a long time
               without changing, so you can keep it or update it.
+            </p>
+          ) : kind === "quarantined" ? (
+            <p>
+              Nothing quarantined. Flagged items appear here for explicit review.
             </p>
           ) : kind === "note" ? (
             <p>
@@ -761,47 +846,143 @@ export default function ProposalsPanel({
         </EmptyState>
       ) : (
         <div ref={listRef} onKeyDown={onListKeyDown} className="space-y-4">
-        {rows.map((row, index) => {
-          const common = {
-            key: row.id,
-            row,
-            busy: busy === row.id || bulkBusy,
-            selected: selected.has(row.id),
-            onSelect: (on) => choose(row.id, on),
-            // Roving: Tab enters the list at its first row, and j/k move.
-            focusProps: {
-              tabIndex: index === 0 ? 0 : -1,
-              "aria-describedby": "review-keys-hint",
-              "data-review-row": "",
-              "data-row-id": row.id,
-            },
+        {(() => {
+          const renderRow = (row, index) => {
+            const isQuarantinedTab = kind === "quarantined";
+            const common = {
+              row,
+              busy: busy === row.id || bulkBusy || (!!row.batch_id && batchBusy === row.batch_id),
+              selected: isQuarantinedTab ? false : selected.has(row.id),
+              onSelect: isQuarantinedTab ? undefined : (on) => choose(row.id, on),
+              focusProps: {
+                tabIndex: index === 0 ? 0 : -1,
+                "aria-describedby": "review-keys-hint",
+                "data-review-row": "",
+                "data-row-id": row.id,
+              },
+            };
+            if (row.kind === "stale") {
+              return (
+                <StaleRow
+                  key={row.id}
+                  {...common}
+                  section={sectionTitles[row.section] || row.section}
+                  onKeep={() => act(row.id, "Kept. It won't show as stale for a while.", () => keepEntry(row.id))}
+                  onOpen={() => onViewSection?.(row.section, row.id)}
+                />
+              );
+            }
+            if (row.kind === "entity") {
+              return (
+                <InboxRow
+                  key={row.id}
+                  {...common}
+                  packs={packs}
+                  onAdvance={() => advanceFrom(row.id)}
+                  packData={packData}
+                  onApprove={(edited, opts) =>
+                    isQuarantinedTab
+                      ? act(row.id, "Released and added to your persona", () =>
+                          approveProposal(row.id, edited, opts))
+                      : approveLater([row], edited)
+                  }
+                  onReject={() =>
+                    isQuarantinedTab
+                      ? act(row.id, "Rejected quarantined item", () => rejectProposal(row.id))
+                      : rejectLater([row], `${said("Rejected", row)}. It won't be suggested again.`)
+                  }
+                />
+              );
+            }
+            return (
+              <ObservationCard
+                key={row.id}
+                {...common}
+                place={row.section_hint && (sectionTitles[row.section_hint] || humanise(row.section_hint))}
+                canPromote={promotable.length > 0}
+                onPromote={(ack) => openPromote(row, ack === true)}
+                onDelete={() =>
+                  isQuarantinedTab
+                    ? act(row.id, "Deleted quarantined item", () => rejectProposal(row.id))
+                    : rejectLater([row], `${said("Deleted", row)}. It won't be suggested again.`)
+                }
+              />
+            );
           };
-          return row.kind === "stale" ? (
-            <StaleRow
-              {...common}
-              section={sectionTitles[row.section] || row.section}
-              onKeep={() => act(row.id, "Kept. It won't show as stale for a while.", () => keepEntry(row.id))}
-              onOpen={() => onViewSection?.(row.section, row.id)}
-            />
-          ) : row.kind === "entity" ? (
-            <InboxRow
-              {...common}
-              packs={packs}
-              onAdvance={() => advanceFrom(row.id)}
-              packData={packData}
-              onApprove={(edited) => approveLater([row], edited)}
-              onReject={() => rejectLater([row], `${said("Rejected", row)}. It won't be suggested again.`)}
-            />
-          ) : (
-            <ObservationCard
-              {...common}
-              place={row.section_hint && (sectionTitles[row.section_hint] || humanise(row.section_hint))}
-              canPromote={promotable.length > 0}
-              onPromote={() => openPromote(row)}
-              onDelete={() => rejectLater([row], `${said("Deleted", row)}. It won't be suggested again.`)}
-            />
-          );
-        })}
+
+          if (kind === "stale" || kind === "quarantined" || !rows.some((r) => r.batch_id)) {
+            return rows.map((row, index) => renderRow(row, index));
+          }
+
+          // Group imported proposals by batch_id while keeping unbatched rows flat.
+          const batchById = new Map(batches.map((b) => [b.batch_id, b]));
+          const groups = [];
+          const seenBatches = new Map();
+          rows.forEach((row, index) => {
+            if (!row.batch_id) {
+              groups.push({ type: "single", row, index });
+            } else {
+              let grp = seenBatches.get(row.batch_id);
+              if (!grp) {
+                grp = { type: "batch", batchId: row.batch_id, items: [] };
+                seenBatches.set(row.batch_id, grp);
+                groups.push(grp);
+              }
+              grp.items.push({ row, index });
+            }
+          });
+
+          return groups.map((g) => {
+            if (g.type === "single") return renderRow(g.row, g.index);
+            const meta = batchById.get(g.batchId);
+            const label = meta?.proposed_by || g.items[0]?.row?.proposed_by || "import";
+            const busyHere = batchBusy === g.batchId || bulkBusy;
+            return (
+              <div
+                key={`batch-${g.batchId}`}
+                role="region"
+                aria-label={`Import batch from ${label}`}
+                className="space-y-2.5 rounded-lg border bg-muted/20 p-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs">
+                    <span className="font-medium text-foreground">Import batch · {label}</span>
+                    {meta && (
+                      <span className="ml-2 text-muted-foreground">
+                        {meta.pending_entity} entities · {meta.pending_note} notes
+                        {meta.quarantined > 0 && ` · ${meta.quarantined} quarantined`}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {kind === "entity" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busyHere}
+                        onClick={() => handleApproveBatch(g.batchId)}
+                      >
+                        Approve clean items
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      disabled={busyHere}
+                      onClick={() => handleRejectBatch(g.batchId)}
+                    >
+                      Reject batch
+                    </Button>
+                  </div>
+                </div>
+                <div className="space-y-2.5">
+                  {g.items.map(({ row, index }) => renderRow(row, index))}
+                </div>
+              </div>
+            );
+          });
+        })()}
         </div>
       )}
 

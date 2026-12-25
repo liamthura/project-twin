@@ -59,6 +59,7 @@ import feedback_store
 import integrity_guard
 import jwt_auth
 import mcp_activity
+import memory_import
 import watchtower
 import persona_export
 import persona_store
@@ -978,6 +979,7 @@ async def get_settings():
         "default_export_filename": persona_export.default_export_filename(
             persona_store.load("profile")
         ),
+        "routing_enabled": routing.enabled(),
         "packs": [
             {
                 "key": key,
@@ -1155,6 +1157,26 @@ async def export_persona_markdown(level: str = "standard"):
     }
 
 
+@app.get("/api/export/card")
+async def export_persona_card(level: str = "standard"):
+    """Export the current user's persona as a `mygist-card/v1` JSON Card."""
+    if level not in persona_export.LEVELS:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Unknown export level '{level}'. "
+                f"Valid levels: {', '.join(persona_export.LEVELS)}"
+            ),
+        )
+    try:
+        return persona_export.build_card(level)
+    except persona_export.CredentialLikeTextError as exc:
+        return JSONResponse(
+            status_code=422,
+            content={"error": "credential_like_text", "field": exc.field},
+        )
+
+
 def deep_merge(existing: dict, incoming: dict) -> dict:
     """Deep merge two dicts. Arrays are concatenated (with dedup for objects with 'id')."""
     result = existing.copy()
@@ -1225,6 +1247,475 @@ async def import_data(file: UploadFile = File(...), mode: str = "replace"):
             return {"status": "success", "mode": mode, "imported_files": imported_files}
     except zipfile.BadZipFile:
         raise HTTPException(status_code=400, detail="Invalid zip file")
+
+
+# ============================================================================
+# Bring-Your-Memory import (MYGIST-16)
+# ============================================================================
+
+
+@app.get("/api/import/prompt")
+async def get_import_prompt():
+    """Static prompt users copy into ChatGPT/Claude/Gemini to export memories."""
+    return {
+        "prompt": memory_import.EXPORT_PROMPT_TEXT,
+        "instructions": memory_import.EXPORT_PROMPT_INSTRUCTIONS,
+    }
+
+
+def _values_equivalent(incoming: Any, existing: Any) -> bool:
+    if isinstance(incoming, str) and isinstance(existing, str):
+        return incoming.strip() == existing.strip()
+    if isinstance(incoming, list) and isinstance(existing, list):
+        if len(incoming) != len(existing):
+            return False
+        return all(_values_equivalent(a, b) for a, b in zip(incoming, existing))
+    if isinstance(incoming, dict) and isinstance(existing, dict):
+        keys = (set(incoming) | set(existing)) - integrity_guard.BOOKKEEPING_KEYS
+        for k in keys:
+            iv = incoming.get(k)
+            ev = existing.get(k)
+            if iv in (None, "", [], {}) and ev in (None, "", [], {}):
+                continue
+            if not _values_equivalent(iv, ev):
+                return False
+        return True
+    return incoming == existing
+
+
+def _dedupe_against_persona(
+    candidate: memory_import.ImportCandidate,
+) -> tuple[Optional[memory_import.ImportCandidate], bool]:
+    """Check one candidate against live `persona_store`.
+
+    Returns `(updated_candidate_or_None, skipped_existing)`.
+    When an entry with the same identifier exists and differs, switches
+    `action` to `"update"` (when the entity supports update).
+    """
+    if candidate.kind != "entity" or not candidate.entity:
+        return candidate, False
+
+    entity = candidate.entity.lower()
+    data = dict(candidate.data or {})
+    section = server._section_for_entity(entity)
+    if section is None:
+        return candidate, False
+
+    blob = persona_store.load(section)
+    if not isinstance(blob, dict):
+        return candidate, False
+
+    if entity == "basic_info":
+        changed = {
+            k: v
+            for k, v in data.items()
+            if not _values_equivalent(v, blob.get(k, ""))
+        }
+        if not changed:
+            return None, True
+        return (
+            memory_import.ImportCandidate(
+                kind="entity",
+                action="update",
+                entity="basic_info",
+                data=changed,
+                identifier="",
+                rationale=candidate.rationale,
+                evidence=candidate.evidence,
+            ),
+            False,
+        )
+
+    if entity == "communication_default":
+        existing_cd = (
+            blob.get("communication", {}).get("default", {})
+            if isinstance(blob.get("communication"), dict)
+            else {}
+        )
+        changed = {
+            k: v
+            for k, v in data.items()
+            if not _values_equivalent(v, existing_cd.get(k, ""))
+        }
+        if not changed:
+            return None, True
+        return (
+            memory_import.ImportCandidate(
+                kind="entity",
+                action="update",
+                entity="communication_default",
+                data=changed,
+                identifier="",
+                rationale=candidate.rationale,
+                evidence=candidate.evidence,
+            ),
+            False,
+        )
+
+    if entity == "sleep":
+        day_type = str(data.get("day_type") or "weekday")
+        existing_sleep = (
+            blob.get("wellness", {}).get("sleep", {}).get(day_type, {})
+            if isinstance(blob.get("wellness"), dict)
+            else {}
+        )
+        changed = {"day_type": day_type}
+        for k in ("bedtime", "wakeup"):
+            if k in data and not _values_equivalent(data[k], existing_sleep.get(k, "")):
+                changed[k] = data[k]
+        if len(changed) <= 1:
+            return None, True
+        return (
+            memory_import.ImportCandidate(
+                kind="entity",
+                action="update",
+                entity="sleep",
+                data=changed,
+                identifier=day_type,
+                rationale=candidate.rationale,
+                evidence=candidate.evidence,
+            ),
+            False,
+        )
+
+    if entity in ("like", "dislike"):
+        items = blob.get("likes_dislikes") or []
+        item_val = str(data.get("item") or "").strip()
+        stance = str(data.get("stance") or entity).strip().lower()
+        _, existing = server.find_in_array(items, item_val, "item")
+        if existing is not None:
+            if (existing.get("stance") or "like").strip().lower() == stance:
+                return None, True
+            return (
+                memory_import.ImportCandidate(
+                    kind="entity",
+                    action="update",
+                    entity=entity,
+                    data={"item": item_val, "stance": stance},
+                    identifier=item_val,
+                    rationale=candidate.rationale,
+                    evidence=candidate.evidence,
+                ),
+                False,
+            )
+        return candidate, False
+
+    if entity == "learning_entry":
+        entries = blob.get("entries") or []
+        topic = str(data.get("topic") or "").strip()
+        _, existing = server.find_in_array(entries, topic, "topic")
+        if existing is not None:
+            if all(
+                _values_equivalent(v, existing.get(k))
+                for k, v in data.items()
+                if k not in integrity_guard.BOOKKEEPING_KEYS
+            ):
+                return None, True
+            return (
+                memory_import.ImportCandidate(
+                    kind="entity",
+                    action="update",
+                    entity="learning_entry",
+                    data=data,
+                    identifier=topic,
+                    rationale=candidate.rationale,
+                    evidence=candidate.evidence,
+                ),
+                False,
+            )
+        return candidate, False
+
+    resolved = server._target_for(entity)
+    if resolved is None:
+        return candidate, False
+    _, target = resolved
+    cur: Any = blob
+    for step in target["path"]:
+        if not isinstance(cur, dict):
+            cur = None
+            break
+        cur = cur.get(step)
+    if not isinstance(cur, list):
+        return candidate, False
+
+    if target["kind"] == "strings":
+        ident_val = str(data.get(target["identifier"]) or "").strip()
+        if ident_val and any(
+            isinstance(x, str) and x.strip().lower() == ident_val.lower() for x in cur
+        ):
+            return None, True
+        return candidate, False
+
+    if target["kind"] == "rows" and target["identifier"]:
+        ident_key = target["identifier"]
+        ident_val = str(
+            data.get(ident_key) or data.get(target["param"]) or candidate.identifier or ""
+        ).strip()
+        _, existing = server.find_in_array(cur, ident_val, ident_key)
+        if existing is not None:
+            all_match = all(
+                _values_equivalent(v, existing.get(k))
+                for k, v in data.items()
+                if k not in integrity_guard.BOOKKEEPING_KEYS
+                and not (v in (None, "", [], {}) and existing.get(k) in (None, "", [], {}))
+            )
+            if all_match:
+                return None, True
+            actions = server.ENTITY_SCHEMA.get(section, {}).get(entity, {}).get("actions", [])
+            if "update" in actions:
+                return (
+                    memory_import.ImportCandidate(
+                        kind="entity",
+                        action="update",
+                        entity=entity,
+                        data=data,
+                        identifier=ident_val,
+                        rationale=candidate.rationale,
+                        evidence=candidate.evidence,
+                    ),
+                    False,
+                )
+    return candidate, False
+
+
+@app.post("/api/import/memory")
+async def import_memory(request: Request):
+    """Bring-Your-Memory import into Review (`persona_proposals`).
+
+    Accepts `application/json` or `multipart/form-data`. Parses strictly in
+    memory, runs Memory Integrity Guard on every candidate, enforces the
+    100-proposal per-import cap, and discards raw input immediately.
+    """
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > memory_import.MAX_BODY_BYTES + 65_536:
+                return JSONResponse(
+                    status_code=400,
+                    content={
+                        "error": "payload_too_large",
+                        "detail": "Import payload exceeds the 2 MB limit.",
+                    },
+                )
+        except ValueError:
+            pass
+
+    content_type = (request.headers.get("content-type") or "").lower()
+    raw_input: bytes | str = ""
+    filename: Optional[str] = None
+    source = "other"
+    fmt = "auto"
+    auto_classify = False
+
+    if "multipart/form-data" in content_type:
+        form = await request.form()
+        upload = form.get("file")
+        if upload is None or not hasattr(upload, "read"):
+            return JSONResponse(
+                status_code=400,
+                content={"error": "missing_file", "detail": "Upload file is required."},
+            )
+        filename = getattr(upload, "filename", None) or ""
+        lower_name = filename.lower()
+        if not lower_name.endswith((".md", ".txt", ".json", ".zip")):
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "error": "unsupported_file_type",
+                    "detail": "Supported file types are .md, .txt, .json, and .zip.",
+                },
+            )
+        raw_input = await upload.read(memory_import.MAX_BODY_BYTES + 1)
+        if len(raw_input) > memory_import.MAX_BODY_BYTES:
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "error": "payload_too_large",
+                    "detail": "Uploaded file exceeds the 2 MB limit.",
+                },
+            )
+        source = str(form.get("source") or "other").strip().lower()
+        fmt = str(form.get("format") or "auto").strip().lower()
+        auto_classify = str(form.get("auto_classify") or "").strip().lower() in (
+            "1",
+            "true",
+            "yes",
+            "on",
+        )
+    else:
+        raw_body = await request.body()
+        if len(raw_body) > memory_import.MAX_BODY_BYTES:
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "error": "payload_too_large",
+                    "detail": "Import body exceeds the 2 MB limit.",
+                },
+            )
+        try:
+            payload = json.loads(raw_body)
+        except json.JSONDecodeError:
+            return JSONResponse(
+                status_code=400,
+                content={"error": "invalid_json", "detail": "Request body must be valid JSON."},
+            )
+        if not isinstance(payload, dict):
+            return JSONResponse(
+                status_code=400,
+                content={"error": "invalid_payload", "detail": "Request body must be a JSON object."},
+            )
+        raw_input = str(payload.get("text") or "")
+        source = str(payload.get("source") or "other").strip().lower()
+        fmt = str(payload.get("format") or "auto").strip().lower()
+        auto_classify = bool(payload.get("auto_classify", False))
+        filename = payload.get("filename")
+
+    if source not in memory_import.VALID_SOURCES:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": "invalid_source",
+                "detail": f"source must be one of: {', '.join(sorted(memory_import.VALID_SOURCES))}",
+            },
+        )
+
+    source_label = memory_import.source_display_label(source)
+    try:
+        parsed = memory_import.parse_import(
+            raw_input,
+            filename=filename,
+            format=fmt,
+            source_label=source_label,
+        )
+    except memory_import.ImportValidationError as exc:
+        return JSONResponse(
+            status_code=400,
+            content={"error": exc.code, "detail": exc.message},
+        )
+    finally:
+        # Never keep raw input buffers around beyond parsing.
+        raw_input = ""
+
+    candidates: list[memory_import.ImportCandidate] = list(parsed.candidates)
+    if auto_classify and routing.enabled() and candidates:
+        candidates = await memory_import.classify_candidates(
+            candidates, _promotable_packs(), enabled=True
+        )
+
+    batch_id = str(uuid.uuid4())
+    proposed_by = f"import:{source}"
+    counts = {
+        "pending": 0,
+        "quarantined": 0,
+        "duplicate_pending": 0,
+        "previously_rejected": 0,
+        "skipped_existing": 0,
+        "truncated": 0,
+    }
+    batch_flags: list[dict[str, str]] = []
+
+    for cand in candidates:
+        deduped, skipped = _dedupe_against_persona(cand)
+        if skipped or deduped is None:
+            counts["skipped_existing"] += 1
+            continue
+
+        persisted = counts["pending"] + counts["quarantined"]
+        if persisted >= memory_import.MAX_IMPORT_ITEMS:
+            counts["truncated"] += 1
+            continue
+
+        if deduped.kind == "entity":
+            raw_prop = {
+                "kind": "entity",
+                "action": deduped.action,
+                "entity": deduped.entity,
+                "data": deduped.data or {},
+                "rationale": deduped.rationale,
+                "evidence": deduped.evidence,
+            }
+            kwargs, err = server._validate_proposal(raw_prop)
+            if err or not kwargs:
+                # Fall back to a note rather than silently dropping a valid claim.
+                fallback_text = (
+                    deduped.identifier
+                    or str((deduped.data or {}).get("name") or (deduped.data or {}).get("title") or "")
+                ).strip()
+                if not fallback_text:
+                    continue
+                kwargs = {
+                    "note": fallback_text,
+                    "section_hint": server._section_for_entity(str(deduped.entity or "")),
+                    "rationale": deduped.rationale,
+                    "evidence": deduped.evidence,
+                    "confidence": None,
+                }
+                kind = "note"
+            else:
+                kind = "entity"
+        else:
+            kind = "note"
+            kwargs = {
+                "note": deduped.text,
+                "section_hint": deduped.section_hint,
+                "rationale": deduped.rationale,
+                "evidence": deduped.evidence,
+                "confidence": None,
+            }
+
+        scan = integrity_guard.scan_payload(
+            data=kwargs.get("data"),
+            note=kwargs.get("note"),
+            rationale=kwargs.get("rationale"),
+            evidence=kwargs.get("evidence"),
+            entity=kwargs.get("entity"),
+            origin="imported",
+        )
+        is_quarantined = scan.verdict != "clean"
+        flag_dicts = scan.flags_as_dicts() if is_quarantined else []
+
+        outcome = proposals_store.create(
+            kind,
+            client=proposed_by,
+            origin="imported",
+            trust_level="quarantined" if is_quarantined else "untrusted",
+            integrity_flags=flag_dicts,
+            status="quarantined" if is_quarantined else "pending",
+            batch_id=batch_id,
+            **kwargs,
+        )
+        res = outcome["result"]
+        if res == "stored":
+            counts["pending"] += 1
+        elif res == "quarantined":
+            counts["quarantined"] += 1
+            batch_flags.extend(flag_dicts)
+            integrity_guard.record_audit_event(
+                "proposal_quarantined",
+                "import_memory",
+                target_id=outcome["id"],
+                flags=scan.flags,
+                actor=proposed_by,
+            )
+        elif res in ("duplicate_pending", "duplicate_quarantined"):
+            counts["duplicate_pending"] += 1
+        elif res == "previously_rejected":
+            counts["previously_rejected"] += 1
+
+    integrity_guard.record_audit_event(
+        "import_completed",
+        "import_memory",
+        target_id=batch_id,
+        flags=batch_flags,
+        actor=proposed_by,
+    )
+
+    return {
+        "batch_id": batch_id,
+        "source": source,
+        "format": parsed.format,
+        "counts": counts,
+    }
 
 
 # ============================================================================
@@ -1423,6 +1914,100 @@ async def count_proposals():
     """How many proposals are waiting. Drives the sidebar dot, so it is polled
     from every tab -- and unlike listing, it does not mark anything seen."""
     return proposals_store.pending_counts()
+
+
+class BatchApproveRequest(BaseModel):
+    section: Optional[str] = None
+    proposal_ids: Optional[list[str]] = None
+
+
+class BatchRejectRequest(BaseModel):
+    include_quarantined: bool = False
+
+
+def _validate_batch_uuid(batch_id: str) -> str:
+    try:
+        return str(uuid.UUID(batch_id))
+    except (ValueError, AttributeError, TypeError):
+        raise HTTPException(status_code=400, detail="invalid batch_id")
+
+
+@app.get("/api/proposals/batches")
+async def list_proposal_batches():
+    """Open proposal batches grouped by `batch_id`."""
+    return {"batches": proposals_store.list_batches()}
+
+
+@app.post("/api/proposals/batches/{batch_id}/approve")
+async def approve_proposal_batch(
+    batch_id: str,
+    body: Optional[BatchApproveRequest] = None,
+):
+    """Approve clean `pending` entity proposals in a batch.
+
+    Strictly skips `quarantined` proposals and `note` proposals.
+    """
+    bid = _validate_batch_uuid(batch_id)
+    rows = proposals_store.list_batch_proposals(bid)
+    quarantined = [r for r in rows if r["status"] == "quarantined"]
+    id_filter = set(body.proposal_ids) if body and body.proposal_ids is not None else None
+    section_filter = body.section if body and body.section else None
+
+    approved: list[dict[str, Any]] = []
+    failed: list[dict[str, Any]] = []
+    for row in rows:
+        if row["status"] != "pending" or row["kind"] != "entity":
+            continue
+        if id_filter is not None and row["id"] not in id_filter:
+            continue
+        if section_filter is not None and server._section_for_entity(row["entity"]) != section_filter:
+            continue
+        try:
+            res = proposal_resolution.approve_entity_proposal(
+                row,
+                acknowledge_flags=False,
+                allow_quarantine_release=False,
+                audit_source="review_ui",
+            )
+            approved.append({
+                "id": row["id"],
+                "entity": row["entity"],
+                "section": res["section"],
+            })
+        except integrity_guard.SecretDetectedError:
+            failed.append({"id": row["id"], "reason": "secret_must_be_removed"})
+        except integrity_guard.IntegrityError:
+            failed.append({"id": row["id"], "reason": "quarantine_requires_review"})
+        except ValueError as exc:
+            failed.append({"id": row["id"], "reason": str(exc)})
+
+    return {
+        "approved": approved,
+        "failed": failed,
+        "skipped_quarantined": len(quarantined),
+    }
+
+
+@app.post("/api/proposals/batches/{batch_id}/reject")
+async def reject_proposal_batch(
+    batch_id: str,
+    body: Optional[BatchRejectRequest] = None,
+):
+    """Reject proposals in a batch (tombstoning fingerprints)."""
+    bid = _validate_batch_uuid(batch_id)
+    include_quarantined = bool(body.include_quarantined) if body else False
+    rows = proposals_store.list_batch_proposals(bid)
+    rejected = 0
+    for row in rows:
+        if row["status"] == "quarantined" and not include_quarantined:
+            continue
+        if proposal_resolution.reject_proposal(
+            row["id"],
+            allow_quarantined=include_quarantined,
+            audit_source="review_ui",
+        ):
+            rejected += 1
+    return {"status": "rejected", "rejected": rejected, "batch_id": bid}
 
 
 def _load_pending(proposal_id: str) -> dict:
