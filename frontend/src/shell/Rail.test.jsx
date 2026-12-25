@@ -28,15 +28,42 @@ function renderRail(props = {}) {
 }
 
 describe("Rail", () => {
-  it("lists Review first, then every pack", () => {
-    // Review is the one place something waits for the reader, so it leads.
+  it("lists Workspace (Overview, Review, Time Machine), Persona packs, and MCP Control", () => {
     renderRail();
     const names = within(rail())
       .getAllByRole("button")
       .map((b) => b.textContent.trim());
-    expect(names[0]).toMatch(/^Review/);
+    expect(names[0]).toBe("Overview");
+    expect(names[1]).toMatch(/^Review/);
+    expect(names[2]).toBe("Time Machine");
     for (const p of PACKS) expect(item(p.title)).toBeInTheDocument();
+    expect(item("Assistants")).toBeInTheDocument();
+    expect(item("Skills & Cards")).toBeInTheDocument();
+    expect(item("Trust & Privacy")).toBeInTheDocument();
+    expect(item("Settings")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Sections$/ })).not.toBeInTheDocument();
+  });
+
+  it("shows compact Quarantine !N tag whenever quarantined > 0, even when pending is 0", () => {
+    renderRail({ pendingCount: 0, quarantinedCount: 2 });
+    const review = item("Review");
+    const tag = within(review).getByLabelText("2 quarantined");
+    expect(tag).toHaveTextContent("!2");
+    expect(tag.className).toContain("rounded-sm");
+    expect(tag.className).not.toContain("rounded-full");
+  });
+
+  it("collapses and expands the Persona pillar on toggle", async () => {
+    const user = userEvent.setup();
+    renderRail();
+    expect(item("Profile")).toBeInTheDocument();
+    const toggle = within(rail()).getByRole("button", { name: /^Persona$/i });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: /Profile/ })).not.toBeInTheDocument();
+    await user.click(toggle);
+    expect(item("Profile")).toBeInTheDocument();
   });
 
   it("links to Settings -> Sections, where sections are switched on and off", async () => {

@@ -1,12 +1,17 @@
 import {
+  ArrowsLeftRightIcon,
   BookOpenIcon,
   BrainIcon,
+  ClockCounterClockwiseIcon,
   FilmStripIcon,
   GearIcon,
   HeartIcon,
+  IdentificationCardIcon,
   KanbanIcon,
   PackageIcon,
   PaletteIcon,
+  ShieldCheckIcon,
+  SquaresFourIcon,
   TargetIcon,
   TrayIcon,
   UserIcon,
@@ -26,7 +31,13 @@ const PACK_ICONS = {
   profile: { Icon: UserIcon, name: "user" },
 };
 
+export const OVERVIEW_ICON = SquaresFourIcon;
 export const REVIEW_ICON = TrayIcon;
+export const HISTORY_ICON = ClockCounterClockwiseIcon;
+export const ASSISTANTS_ICON = ArrowsLeftRightIcon;
+export const PORTABILITY_ICON = IdentificationCardIcon;
+export const TRUST_ICON = ShieldCheckIcon;
+export const SETTINGS_ICON = GearIcon;
 
 /** A pack's icon, falling back to a generic one so a new pack still renders. */
 export function packIcon(key) {
@@ -35,6 +46,12 @@ export function packIcon(key) {
 
 /** Semantic icon identifier for a pack (or "package" when falling back). */
 export function packIconName(key) {
+  if (key === "overview") return "squares-four";
   if (key === "review") return "tray";
+  if (key === "history") return "clock-counter-clockwise";
+  if (key === "assistants") return "arrows-left-right";
+  if (key === "portability") return "identification-card";
+  if (key === "trust") return "shield-check";
+  if (key === "settings") return "gear";
   return PACK_ICONS[key]?.name || "package";
 }

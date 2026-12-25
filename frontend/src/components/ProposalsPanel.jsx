@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, Fragment } from "react";
-import { AlertTriangle, Keyboard } from "lucide-react";
+import { KeyboardIcon, WarningIcon } from "@phosphor-icons/react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -97,10 +97,21 @@ const KEYS = [
 const MOVES = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 };
 
 export default function ProposalsPanel({
-  onViewSection, onSectionChanged, onCounts, onOpenSettings, onConnect,
+  initialTab = null,
+  onTabChange,
+  onViewSection, onSectionChanged, onCounts, onCountsDetail, onOpenSettings, onConnect,
   sectionTitles = {}, packs = [], packData = {}, onNeedSections,
 }) {
-  const [kind, setKind] = useState("entity");
+  const [kind, setKind] = useState(() => initialTab || "entity");
+  useEffect(() => {
+    if (initialTab && initialTab !== kind) {
+      setKind(initialTab);
+    }
+  }, [initialTab]);
+  const handleKindChange = (nextKind) => {
+    setKind(nextKind);
+    onTabChange?.(nextKind);
+  };
   const [rows, setRows] = useState([]);
   // An update is shown against what it would replace, so its section has to
   // be on the page; ask for the ones the queue needs.
@@ -134,6 +145,8 @@ export default function ProposalsPanel({
   // rebuilt every render never fires at all.
   const onCountsRef = useRef(onCounts);
   onCountsRef.current = onCounts;
+  const onCountsDetailRef = useRef(onCountsDetail);
+  onCountsDetailRef.current = onCountsDetail;
 
   // The tab you are not looking at has to say how much is waiting in it, and
   // the count endpoint is the only read that does not mark rows seen.
@@ -152,6 +165,7 @@ export default function ProposalsPanel({
       }
       setCounts(next);
       onCountsRef.current?.(next.total);
+      onCountsDetailRef.current?.(next);
     } catch {
       // A stale badge beats a broken panel.
     }
@@ -715,15 +729,17 @@ export default function ProposalsPanel({
       />
 
       <div className="flex items-center justify-between gap-2">
-      <Tabs value={kind} onValueChange={setKind}>
+      <Tabs value={kind} onValueChange={handleKindChange}>
         <TabsList>
           {visibleKinds.map((k) => {
             const isQuarantinedTab = k.key === "quarantined";
             return (
-              <TabsTrigger key={k.key} value={k.key} className="px-3 sm:px-4">
+              <TabsTrigger key={k.key} value={k.key} className="px-3 max-md:min-h-[44px] sm:px-4">
                 {isQuarantinedTab && (
-                  <AlertTriangle
-                    className="mr-1.5 h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400"
+                  <WarningIcon
+                    size={14}
+                    weight="regular"
+                    className="mr-1.5 shrink-0 text-warning-ink"
                     aria-hidden="true"
                   />
                 )}
@@ -740,7 +756,7 @@ export default function ProposalsPanel({
                     <span
                       className={`ml-1.5 text-xs tabular-nums ${
                         isQuarantinedTab
-                          ? "font-semibold text-amber-800 dark:text-amber-300"
+                          ? "font-semibold text-warning-ink"
                           : "text-muted-foreground"
                       }`}
                     >
@@ -762,7 +778,7 @@ export default function ProposalsPanel({
           className="hidden text-muted-foreground sm:inline-flex coarse:hidden"
           onClick={() => setShowKeys(true)}
         >
-          <Keyboard className="h-4 w-4" aria-hidden="true" />
+          <KeyboardIcon size={16} weight="regular" aria-hidden="true" />
           Keyboard shortcuts
         </Button>
       )}

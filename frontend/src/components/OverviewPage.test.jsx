@@ -1,0 +1,340 @@
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import packsFixture from "@/__fixtures__/packs.json";
+
+vi.mock("@/lib/api.js", () => ({
+  getHealthDigest: vi.fn(),
+  getInstanceEgress: vi.fn(),
+  listCuratorRuns: vi.fn(),
+  listHistoryBatches: vi.fn(),
+  listQuarantinedProposals: vi.fn(),
+  listStale: vi.fn(),
+  runCurator: vi.fn(),
+}));
+
+vi.mock("@/lib/watchtower.js", () => ({
+  getWatchtower: vi.fn(),
+}));
+
+import {
+  getHealthDigest,
+  getInstanceEgress,
+  listCuratorRuns,
+  listHistoryBatches,
+  listQuarantinedProposals,
+  listStale,
+  runCurator,
+} from "@/lib/api.js";
+import { getWatchtower } from "@/lib/watchtower.js";
+import { splitQuarantineFlags } from "@/lib/overviewMetrics.js";
+import { OverviewPage } from "./OverviewPage";
+
+const POPULATED_DIGEST = {
+  generated_at: "2026-12-25T10:00:00Z",
+  tokens: {
+    minimal: 320,
+    professional: 880,
+    full: 2400,
+    by_section: [
+      { section: "profile", entities: 6, chars: 800, tokens: 200, disabled: false },
+      { section: "preferences", entities: 8, chars: 1100, tokens: 275, disabled: false },
+      { section: "projects", entities: 9, chars: 1400, tokens: 350, disabled: false },
+      { section: "goals", entities: 4, chars: 600, tokens: 150, disabled: false },
+      { section: "knowledge", entities: 5, chars: 700, tokens: 175, disabled: false },
+      { section: "lifestyle", entities: 2, chars: 300, tokens: 75, disabled: false },
+      { section: "circle", entities: 0, chars: 0, tokens: 0, disabled: false },
+      { section: "learning_log", entities: 3, chars: 450, tokens: 112, disabled: false },
+    ],
+  },
+  hygiene: {
+    stale_count: 1,
+    duplicate_candidates: 0,
+    passed_goals: 0,
+    dangling_links: 0,
+    overlong_fields: 0,
+  },
+  queue: {
+    pending_entity: 2,
+    pending_note: 1,
+    quarantined: 2,
+    open_batches: 1,
+  },
+  recent_changes_7d: 14,
+  last_curator_run: {
+    id: "run_1",
+    trigger: "manual",
+    found_count: 1,
+    filed_count: 1,
+    completed_at: "2026-12-25T09:00:00Z",
+  },
+};
+
+function setupPopulatedMocks() {
+  getHealthDigest.mockResolvedValue(POPULATED_DIGEST);
+  listQuarantinedProposals.mockResolvedValue([
+    {
+      id: "q1",
+      status: "quarantined",
+      integrity_flags: [
+        { category: "secret", rule: "github_token", field: "data.notes", severity: "block" },
+      ],
+    },
+    {
+      id: "q2",
+      status: "quarantined",
+      integrity_flags: [
+        { category: "instruction_injection", rule: "role_override", field: "data.notes", severity: "quarantine" },
+      ],
+    },
+  ]);
+  listStale.mockResolvedValue([{ entity_id: "g1", title: "Old goal" }]);
+  listHistoryBatches.mockResolvedValue([
+    {
+      batch_id: "b1",
+      source: "import:claude",
+      entity_count: 14,
+      sections: ["preferences", "projects"],
+      applied_at: "2026-12-25T09:14:00Z",
+    },
+  ]);
+  listCuratorRuns.mockResolvedValue([POPULATED_DIGEST.last_curator_run]);
+  getInstanceEgress.mockResolvedValue({
+    embeddings: "none",
+    routing_fill: "none",
+    email: "none",
+  });
+  getWatchtower.mockResolvedValue({
+    clients: [{ name: "Claude Code" }, { name: "Cursor" }],
+  });
+  runCurator.mockResolvedValue({ filed_count: 1, found_count: 1 });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("OverviewPage", () => {
+  it("renders stat-free header, 3 Persona Health tiles, ground-inverse Provenance strip, Quarantine row, and Recent changes", async () => {
+    setupPopulatedMocks();
+    const onNavigate = vi.fn();
+    const user = userEvent.setup();
+
+    render(
+      <OverviewPage
+        packs={packsFixture.filter((p) => p.enabled)}
+        proposalCounts={{ entity: 2, note: 1, quarantined: 2, total: 3 }}
+        onNavigate={onNavigate}
+      />,
+    );
+
+    // Stat-free editorial header
+    expect(screen.getByRole("heading", { name: "Overview", level: 1 })).toBeInTheDocument();
+    expect(
+      screen.getByText("Review flagged suggestions and keep your profile current."),
+    ).toBeInTheDocument();
+
+    // 3 Persona-Health tiles
+    expect(await screen.findByText("Persona coverage")).toBeInTheDocument();
+    expect(screen.getByText("Freshness & hygiene")).toBeInTheDocument();
+    expect(screen.getByText("Review & integrity")).toBeInTheDocument();
+
+    // Interactive concentration bar readout
+    const projectsBar = await screen.findByRole("button", { name: "Projects: 9 entries" });
+    fireEvent.mouseEnter(projectsBar);
+    expect(screen.getByText("Projects · 9 entries")).toBeInTheDocument();
+
+    // Ground-inverse Provenance & Trust strip
+    const strip = screen.getByLabelText("Persona provenance and trust summary");
+    expect(strip).toHaveClass("mygist-provenance-strip");
+    expect(strip).toHaveTextContent("You-authored");
+    expect(strip).toHaveTextContent("Human-verified");
+    expect(strip).toHaveTextContent("2 Assistants");
+    expect(strip).toHaveTextContent("Zero egress");
+
+    // Quiet architectural Quarantine attention row
+    const quarantineRow = screen.getByRole("region", { name: "Quarantine attention" });
+    expect(quarantineRow).toHaveClass("mygist-quarantine-row");
+    expect(quarantineRow).toHaveTextContent("2 flagged proposals waiting for review");
+    expect(quarantineRow).toHaveTextContent(
+      "1 secret must be edited before approval. 1 standing instruction requires confirmation.",
+    );
+
+    // Review & integrity breakdown reflects real backend integrity_flags split
+    const secretLabel = screen.getByText("Secret blocked");
+    expect(secretLabel.closest("div")).toHaveTextContent("Secret blocked1");
+    const standingLabel = screen.getByText("Standing instruction");
+    expect(standingLabel.closest("div")).toHaveTextContent("Standing instruction1");
+
+    await user.click(screen.getByRole("button", { name: "Open Quarantine" }));
+    expect(onNavigate).toHaveBeenCalledWith("review", "quarantined");
+
+    // Recent changes strips `import:` prefix
+    expect(screen.getByText("Claude · 14 entries applied")).toBeInTheDocument();
+    expect(screen.getByText("Persona Health check completed")).toBeInTheDocument();
+  });
+
+  it("hides the Quarantine attention row when quarantined count is 0", async () => {
+    setupPopulatedMocks();
+    getHealthDigest.mockResolvedValue({
+      ...POPULATED_DIGEST,
+      queue: { pending_entity: 1, pending_note: 0, quarantined: 0, open_batches: 0 },
+    });
+    listQuarantinedProposals.mockResolvedValue([]);
+
+    render(
+      <OverviewPage
+        packs={packsFixture.filter((p) => p.enabled)}
+        proposalCounts={{ entity: 1, note: 0, quarantined: 0, total: 1 }}
+        onNavigate={vi.fn()}
+      />,
+    );
+
+    await screen.findByText("Persona coverage");
+    expect(screen.queryByRole("region", { name: "Quarantine attention" })).not.toBeInTheDocument();
+  });
+
+  it("runs Curator via width-locked 4-state SwapActionButton initialized to idle", async () => {
+    setupPopulatedMocks();
+    const user = userEvent.setup();
+
+    render(
+      <OverviewPage
+        packs={packsFixture.filter((p) => p.enabled)}
+        proposalCounts={{ entity: 2, note: 1, quarantined: 2, total: 3 }}
+        onNavigate={vi.fn()}
+      />,
+    );
+
+    const curatorBtn = screen.getByRole("button", { name: /Run Curator/i });
+    expect(curatorBtn).toHaveAttribute("data-state", "idle");
+    expect(curatorBtn.className).toContain("max-md:min-h-[44px]");
+
+    await user.click(curatorBtn);
+    await waitFor(() => expect(runCurator).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(curatorBtn).toHaveAttribute("data-state", "done"));
+  });
+
+  it("switches honestly between Active and Waiting states and defaults to Waiting on empty accounts", async () => {
+    getHealthDigest.mockResolvedValue({
+      tokens: {
+        minimal: 0,
+        professional: 0,
+        full: 0,
+        by_section: [{ section: "profile", entities: 0, chars: 0, tokens: 0, disabled: false }],
+      },
+      hygiene: { stale_count: 0, duplicate_candidates: 0, passed_goals: 0, dangling_links: 0 },
+      queue: { pending_entity: 0, pending_note: 0, quarantined: 0, open_batches: 0 },
+      recent_changes_7d: 0,
+      last_curator_run: null,
+    });
+    listQuarantinedProposals.mockResolvedValue([]);
+    listStale.mockResolvedValue([]);
+    listHistoryBatches.mockResolvedValue([]);
+    listCuratorRuns.mockResolvedValue([]);
+    getInstanceEgress.mockResolvedValue({ embeddings: "none", routing_fill: "none" });
+    getWatchtower.mockResolvedValue({ clients: [] });
+
+    const user = userEvent.setup();
+    render(
+      <OverviewPage
+        packs={packsFixture.filter((p) => p.enabled)}
+        proposalCounts={{ entity: 0, note: 0, quarantined: 0, total: 0 }}
+        onNavigate={vi.fn()}
+      />,
+    );
+
+    expect(
+      await screen.findByText("Import memories or connect an assistant to get started."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Import memory or card" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Connect an assistant" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Build profile" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Active" }));
+    expect(screen.getByText("Persona coverage")).toBeInTheDocument();
+  });
+
+  it("classifies multiple backend integrity_flags secrets with plural copy and exact Secret blocked count", async () => {
+    setupPopulatedMocks();
+    getHealthDigest.mockResolvedValue({
+      ...POPULATED_DIGEST,
+      queue: { pending_entity: 1, pending_note: 0, quarantined: 3, open_batches: 1 },
+    });
+    listQuarantinedProposals.mockResolvedValue([
+      {
+        id: "q1",
+        status: "quarantined",
+        integrity_flags: [
+          { category: "secret", rule: "openai_key", field: "data.notes", severity: "block" },
+        ],
+      },
+      {
+        id: "q2",
+        status: "quarantined",
+        integrity_flags: [
+          { category: "secret", rule: "aws_access_key", field: "data.summary", severity: "block" },
+        ],
+      },
+      {
+        id: "q3",
+        status: "quarantined",
+        integrity_flags: [
+          { category: "instruction_injection", rule: "system_prompt", field: "data.notes", severity: "quarantine" },
+        ],
+      },
+    ]);
+
+    render(
+      <OverviewPage
+        packs={packsFixture.filter((p) => p.enabled)}
+        proposalCounts={{ entity: 1, note: 0, quarantined: 3, total: 1 }}
+        onNavigate={vi.fn()}
+      />,
+    );
+
+    const quarantineRow = await screen.findByRole("region", { name: "Quarantine attention" });
+    expect(quarantineRow).toHaveTextContent("3 flagged proposals waiting for review");
+    expect(quarantineRow).toHaveTextContent(
+      "2 secrets must be edited before approval. 1 standing instruction requires confirmation.",
+    );
+    expect(screen.getByText("Secret blocked").closest("div")).toHaveTextContent("Secret blocked2");
+    expect(screen.getByText("Standing instruction").closest("div")).toHaveTextContent(
+      "Standing instruction1",
+    );
+  });
+});
+
+describe("splitQuarantineFlags", () => {
+  it("detects secrets authoritatively from backend integrity_flags category and falls back for legacy flags", () => {
+    expect(
+      splitQuarantineFlags(
+        [
+          {
+            id: "a",
+            integrity_flags: [
+              { category: "secret", rule: "generic_env", field: "data.notes", severity: "block" },
+            ],
+          },
+          {
+            id: "b",
+            integrity_flags: [
+              {
+                category: "instruction_injection",
+                rule: "ignore_secret_prompt",
+                field: "data.notes",
+                severity: "quarantine",
+              },
+            ],
+          },
+          {
+            id: "c",
+            flags: ["secret_pattern"],
+          },
+        ],
+        3,
+      ),
+    ).toEqual({ secretBlocked: 2, standingInstruction: 1 });
+  });
+});

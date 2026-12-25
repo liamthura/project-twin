@@ -11,7 +11,7 @@
  * adding the error's words to whatever is already in the box.
  */
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, MessageSquare, X } from "lucide-react";
+import { ChatCircleIcon, ImageSquareIcon, XIcon } from "@phosphor-icons/react";
 
 import { FOCUS_RING } from "@/components/controls";
 import { Button } from "@/components/ui/button";
@@ -164,11 +164,11 @@ export function FeedbackIsland({ onAddEmail }) {
           type="button"
           data-guide="feedback"
           className={cn(
-            `feedback-island fixed z-30 flex items-center gap-2 rounded-md border border-border bg-card px-3.5 py-2 text-[13px] font-medium shadow-[var(--shadow-deck)] transition-[background-color,bottom] duration-200 ease-standard hover:bg-muted motion-reduce:transition-none print:hidden coarse:min-h-11 ${FOCUS_RING}`,
+            `feedback-island mygist-btn mygist-btn-secondary fixed z-30 flex h-[34px] items-center gap-2 rounded-md px-3 text-[13px] font-medium shadow-[var(--shadow-deck)] transition-[background-color,bottom] duration-200 ease-standard motion-reduce:transition-none print:hidden max-md:h-11 max-md:min-h-[44px] max-md:px-3.5 max-md:text-sm coarse:min-h-11 ${FOCUS_RING}`,
             open && "invisible",
           )}
         >
-          <MessageSquare className="h-4 w-4" aria-hidden="true" />
+          <ChatCircleIcon size={16} weight="regular" aria-hidden="true" />
           Feedback
         </button>
       </PopoverTrigger>
@@ -192,10 +192,10 @@ export function FeedbackIsland({ onAddEmail }) {
             <Button
               variant="ghost"
               size="icon"
-              className="-mr-2 h-7 w-7 text-muted-foreground"
+              className="-mr-2 h-8 w-8 max-md:h-11 max-md:w-11 text-muted-foreground"
               aria-label="Close feedback"
             >
-              <X className="h-4 w-4" />
+              <XIcon size={16} weight="regular" aria-hidden="true" />
             </Button>
           </PopoverClose>
         </div>
@@ -277,7 +277,7 @@ export function FeedbackIsland({ onAddEmail }) {
                   disabled={sending}
                   onClick={() => picker.current?.click()}
                 >
-                  <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ImageSquareIcon size={14} weight="regular" aria-hidden="true" />
                   Add a screenshot
                 </Button>
                 or paste one into the box
