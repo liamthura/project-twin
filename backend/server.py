@@ -39,12 +39,14 @@ from dotenv import load_dotenv
 
 import context_receipts
 import db
+import embeddings
 import integrity_guard
 import persona_export
 import persona_prime
 import persona_store
 import proposal_resolution
 import proposals_store
+import routing
 import search_index
 import mcp_activity
 import mcp_prompts
@@ -3031,8 +3033,10 @@ def get_schema(
 @mcp.tool(title="Connection details", annotations=_READ_ONLY,
           output_schema=_object_schema(username=["string", "null"],
                                        credential="string", scopes="array",
-                                       tools="array"))
-def whoami() -> dict:
+                                       tools="array", pending="object",
+                                       egress="object", skills_count="integer",
+                                       protocol_version=["string", "null"]))
+def whoami(ctx: Optional[Context] = None) -> dict:
     """Which MyGist account this connection is authenticated as, and what it
     may do.
 
@@ -3042,12 +3046,18 @@ def whoami() -> dict:
     `tools` below says which is which.
 
     RETURNS:
-        username    the account this connection reads and writes
-        credential  "oauth" (a connected app), "token" (a personal access
-                    token), or "unknown" outside HTTP
-        scopes      the granted scopes, hierarchy already expanded
-        tools       the tools those scopes allow -- anything missing here needs
-                    a wider grant, made by reconnecting from MyGist's settings
+        username          the account this connection reads and writes
+        credential        "oauth" (a connected app), "token" (a personal access
+                          token), or "unknown" outside HTTP
+        scopes            the granted scopes, hierarchy already expanded
+        tools             the tools those scopes allow -- anything missing here
+                          needs a wider grant, made by reconnecting from MyGist's
+                          settings
+        pending           non-sensitive counts of waiting proposals
+                          ({entity, note, quarantined, total})
+        egress            active external providers ({embeddings, routing_fill})
+        skills_count      number of published MCP skill resources
+        protocol_version  negotiated MCP protocol version when over a session
     """
     user = db.resolve_user_by_id(db.current_user_id.get())
     try:
@@ -3061,11 +3071,22 @@ def whoami() -> dict:
     except Exception:
         # stdio, or a request that never passed main.py's middleware.
         credential = "unknown"
+    try:
+        rc = ctx.request_context if ctx is not None else None
+    except Exception:
+        rc = None
     return {
         "username": user["username"] if user else None,
         "credential": credential,
         "scopes": sorted(granted),
         "tools": sorted(mcp_scopes.tools_for_scopes(granted)),
+        "pending": proposals_store.pending_counts(),
+        "egress": {
+            "embeddings": embeddings.configured_provider(),
+            "routing_fill": "typesafe" if routing.enabled() else "none",
+        },
+        "skills_count": len(skill_resources.discover()),
+        "protocol_version": getattr(rc, "protocol_version", None),
     }
 
 
