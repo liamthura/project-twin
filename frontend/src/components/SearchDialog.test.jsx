@@ -90,6 +90,60 @@ describe("SearchDialog", () => {
     await waitFor(() => expect(searchEntries).toHaveBeenCalledWith("climb"));
     expect(screen.queryByText("Related by meaning")).not.toBeInTheDocument();
   });
+
+  it("is never empty on open, shows recents + quick actions with shortcut badges, and preserves query", async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    const onOpenChange = vi.fn();
+    const { rerender } = render(
+      <SearchDialog
+        open
+        onOpenChange={onOpenChange}
+        packs={enabled}
+        packData={data}
+        quarantinedCount={2}
+        onOpen={vi.fn()}
+        onAction={onAction}
+      />,
+    );
+
+    expect(screen.getByRole("group", { name: "Recent" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Quick actions" })).toBeInTheDocument();
+    expect(screen.getByText("Run Curator now")).toBeInTheDocument();
+    expect(screen.getByText("Open Quarantine (2 flagged)")).toBeInTheDocument();
+
+    // Filter locally at 0ms to an action and invoke with Enter
+    const input = screen.getByRole("combobox");
+    await user.type(input, "curator");
+    expect(screen.getByRole("option", { name: /Run Curator now/ })).toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(onAction).toHaveBeenCalledWith("run_curator");
+
+    // Closing and reopening preserves the query string within the session
+    rerender(
+      <SearchDialog
+        open={false}
+        onOpenChange={onOpenChange}
+        packs={enabled}
+        packData={data}
+        quarantinedCount={2}
+        onOpen={vi.fn()}
+        onAction={onAction}
+      />,
+    );
+    rerender(
+      <SearchDialog
+        open
+        onOpenChange={onOpenChange}
+        packs={enabled}
+        packData={data}
+        quarantinedCount={2}
+        onOpen={vi.fn()}
+        onAction={onAction}
+      />,
+    );
+    expect(screen.getByRole("combobox")).toHaveValue("curator");
+  });
 });
 
 describe("opening an entry from outside the list", () => {

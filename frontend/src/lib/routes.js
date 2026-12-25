@@ -24,6 +24,49 @@ export const AUTH_ROUTES = ["signin", "signup", "forgot"];
 
 export const DEFAULT_AUTH_ROUTE = "signin";
 
+/** MCP Control Room sub-routes (#/mcp/<tab>). */
+export const MCP_TABS = ["assistants", "portability", "trust"];
+
+export function resolveMcpTab(tab) {
+  return MCP_TABS.includes(tab) ? tab : "assistants";
+}
+
+/** Review sub-routes (#/review/<tab>) for deep-linking to Quarantine or Stale. */
+export const REVIEW_TABS = ["entity", "note", "quarantined", "stale"];
+
+const REVIEW_TAB_ALIASES = {
+  inbox: "entity",
+  observations: "note",
+  quarantine: "quarantined",
+};
+
+export function resolveReviewTab(tab) {
+  if (!tab) return null;
+  const mapped = REVIEW_TAB_ALIASES[tab] || tab;
+  return REVIEW_TABS.includes(mapped) ? mapped : null;
+}
+
+/**
+ * Retired Settings tabs redirected to MCP Control Room in Workbench v2.
+ * Returns `{ section, band }` when a redirect applies, or null to stay in Settings.
+ */
+const LEGACY_SETTINGS_REDIRECTS = {
+  data: { section: "mcp", band: "portability" },
+  connections: { section: "mcp", band: "assistants" },
+  tokens: { section: "mcp", band: "assistants" },
+  apps: { section: "mcp", band: "assistants" },
+};
+
+export function resolveLegacySettingsRedirect(tab) {
+  return LEGACY_SETTINGS_REDIRECTS[tab] ?? null;
+}
+
+/** Optional rollback toggle (`?workbench=legacy`) to keep the prior single-rail shell reachable. */
+export function isLegacyWorkbench() {
+  if (typeof window === "undefined") return false;
+  return new URLSearchParams(window.location.search).get("workbench") === "legacy";
+}
+
 /** The current route, without its `#/`. Empty string when there is none. */
 export function readRoute() {
   if (typeof window === "undefined") return "";

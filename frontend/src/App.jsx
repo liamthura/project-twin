@@ -1,5 +1,10 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { Settings, RefreshCw, Loader2, History } from "lucide-react";
+import {
+  ArrowsClockwiseIcon,
+  CircleNotchIcon,
+  ClockCounterClockwiseIcon,
+  GearIcon,
+} from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +16,10 @@ import {
 } from "@/components/ui/card";
 import { Toaster } from "@/components/ui/toaster";
 import ProposalsPanel from "@/components/ProposalsPanel";
+import { OverviewPage } from "@/components/OverviewPage";
+import { McpWorkspaceView } from "@/components/McpWorkspaceView";
+import { TimeMachineView } from "@/components/TimeMachineView";
+import { AssistantPreviewSheet } from "@/components/AssistantPreviewSheet";
 import { SearchDialog } from "@/components/SearchDialog";
 import { FocusEntryContext } from "@/renderers/focusEntry";
 import { useToast } from "@/components/ui/use-toast";
@@ -26,7 +35,14 @@ import { SettingsPage } from "@/components/settings/SettingsPage";
 import { ServerPanel } from "@/components/settings/ServerPanel";
 import { resolveTab } from "@/components/settings/settingsTabs.js";
 import { HistoryPanel } from "@/components/settings/HistoryPanel";
-import { api, getAuthToken, clearConfig } from "@/lib/api.js";
+import {
+  api,
+  clearConfig,
+  exportPrime,
+  getAuthToken,
+  getInstanceEgress,
+  runCurator,
+} from "@/lib/api.js";
 import { hasSession, signOut } from "@/lib/session.js";
 import { WelcomeAuth } from "@/components/WelcomeAuth";
 import { ResetPassword } from "@/components/ResetPassword";
@@ -37,10 +53,14 @@ import {
   DEFAULT_ONBOARDING_STEP,
   goToRoute,
   isAuthRoute,
+  isLegacyWorkbench,
   isOnboardingRoute,
   normaliseStep,
   parseRoute,
   readRoute,
+  resolveLegacySettingsRedirect,
+  resolveMcpTab,
+  resolveReviewTab,
 } from "@/lib/routes.js";
 import OnboardingFlow from "@/components/onboarding/OnboardingFlow";
 import { GettingStartedCard } from "@/components/GettingStartedCard";
@@ -49,6 +69,7 @@ import SectionRenderer from "@/renderers/SectionRenderer";
 import { outline } from "@/renderers/paths";
 import { Header } from "@/shell/Header";
 import { Rail } from "@/shell/Rail";
+import { MobileTabBar } from "@/shell/MobileTabBar";
 import { SectionMenu } from "@/shell/SectionMenu";
 import { useScrollSpy } from "@/shell/useScrollSpy";
 import { useKeyedDebounce } from "@/lib/useKeyedDebounce";
@@ -139,23 +160,34 @@ export default function App() {
   const [packs, setPacks] = useState([]);
   const [exportFilename, setExportFilename] = useState("");
   const [routingEnabled, setRoutingEnabled] = useState(false);
-  const [pendingCount, setPendingCount] = useState(0);
+  const [proposalCounts, setProposalCounts] = useState({
+    entity: 0,
+    note: 0,
+    quarantined: 0,
+    total: 0,
+  });
+  const pendingCount = proposalCounts.total;
+  const quarantinedCount = proposalCounts.quarantined;
+  const [egress, setEgress] = useState(null);
+  const [sectionCounts, setSectionCounts] = useState({});
+  const [assistantCount, setAssistantCount] = useState(0);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [recentDestinations, setRecentDestinations] = useState([]);
+  const legacyWorkbench = isLegacyWorkbench();
+  const defaultHomeSection = legacyWorkbench ? "profile" : "overview";
   // The editor tour waiting to run: "first" once after onboarding, "force"
   // from Show me around, which replays it.
   const [tourPending, setTourPending] = useState(null);
   // Whether the Getting started card is on screen; it carries the email nudge.
   const [cardShown, setCardShown] = useState(false);
   // Where you are lives in the URL, in two segments -- `#/preferences/code-style`
-  // -- so a refresh keeps your place down to the subsection. Without it a reload
-  // drops you on Profile, which is worst exactly when a "View in ..." link just
-  // sent you somewhere.
+  // -- so a refresh keeps your place down to the subsection.
   const [{ section: activeSection, band: activeBand }, setPlace] = useState(() =>
-    parseRoute(readRoute() || "profile")
+    parseRoute(readRoute() || defaultHomeSection)
   );
   // Opened at /app/ with no route: the one case where the app picks where to
-  // land. With proposals waiting that is Review, since approving them is the
-  // loop the product runs on. A deep link or a refresh names its own place and
-  // is never redirected, and neither is anyone who has already moved.
+  // land. In legacy mode with proposals waiting that is Review; in Workbench v2
+  // Overview is the answer-first home screen.
   const coldOpenRef = useRef(!readRoute());
   const [historyFor, setHistoryFor] = useState(null);
   // Bumped by the banner's Add email, which opens the form itself. Cleared on
@@ -300,7 +332,40 @@ export default function App() {
     // A section click means "start at the top", which is where a section change
     // already puts you -- only a band click owes a scroll.
     pendingBandRef.current = band ?? null;
-  }, []);
+
+    if (!isOnboardingRoute(section) && !isAuthRoute(section)) {
+      const labelMap = {
+        overview: { title: "Overview", subtitle: "Persona health and recent changes" },
+        review: {
+          title: band === "quarantined" ? "Quarantine" : band === "stale" ? "Stale entries" : "Review",
+          subtitle: "Pending proposals and Quarantine queue",
+        },
+        history: { title: "Time Machine", subtitle: "Snapshots and recent imports" },
+        mcp: {
+          title:
+            band === "portability"
+              ? "Skills & Cards"
+              : band === "trust"
+                ? "Trust & Privacy"
+                : "Assistants",
+          subtitle: "MCP Control Room",
+        },
+        settings: { title: "Settings", subtitle: "Account, sections, and server" },
+      };
+      const foundPack = packs.find((p) => p.key === section);
+      const meta = labelMap[section] || {
+        title: foundPack?.title || section,
+        subtitle: "Persona section",
+      };
+      setRecentDestinations((prev) => {
+        const entry = { section, band: band ?? null, ...meta };
+        const filtered = prev.filter(
+          (item) => !(item.section === entry.section && item.band === entry.band),
+        );
+        return [entry, ...filtered].slice(0, 5);
+      });
+    }
+  }, [packs]);
 
   // Search, from the header button or ⌘K / Ctrl+K anywhere in the shell. A
   // modifier chord, so unlike a bare letter it cannot fire mid-sentence.
@@ -328,6 +393,12 @@ export default function App() {
     navigate(section, null);
   }, [navigate]);
   const openResult = (r) => (r.entityId ? openEntry(r.section, r.entityId) : navigate(r.section, r.band));
+
+  const handleOverviewDataLoaded = useCallback(({ sectionCounts: nextSections, assistantCount: nextAssistants, egress: nextEgress }) => {
+    if (nextSections) setSectionCounts(nextSections);
+    if (typeof nextAssistants === "number") setAssistantCount(nextAssistants);
+    if (nextEgress) setEgress(nextEgress);
+  }, []);
 
   // Landed here from a federated sign-up. The provider redirect has no
   // onSuccess to carry `isNew` in, so WelcomeAuth asks to come back with this
@@ -361,6 +432,14 @@ export default function App() {
     if (isOnboardingRoute(activeSection)) return;
     // Settings' second segment is a tab, not a band.
     if (activeSection === "settings") {
+      if (!legacyWorkbench) {
+        const redirect = resolveLegacySettingsRedirect(activeBand);
+        if (redirect) {
+          setPlace(redirect);
+          goToRoute(`${redirect.section}/${redirect.band}`, { replace: true });
+          return;
+        }
+      }
       const tab = resolveTab(activeBand);
       if (tab !== activeBand) {
         setPlace({ section: "settings", band: tab });
@@ -368,17 +447,45 @@ export default function App() {
       }
       return;
     }
-    const valid = new Set([...enabledKeys.split(","), "review"]);
+    if (activeSection === "mcp") {
+      const tab = resolveMcpTab(activeBand);
+      if (tab !== activeBand) {
+        setPlace({ section: "mcp", band: tab });
+        goToRoute(`mcp/${tab}`, { replace: true });
+      }
+      return;
+    }
+    if (activeSection === "review") {
+      if (activeBand) {
+        const tab = resolveReviewTab(activeBand);
+        if (!tab) {
+          setPlace({ section: "review", band: null });
+          goToRoute("review", { replace: true });
+        } else if (tab !== activeBand) {
+          setPlace({ section: "review", band: tab });
+          goToRoute(`review/${tab}`, { replace: true });
+        }
+      }
+      return;
+    }
+    if (activeSection === "overview" || activeSection === "history") {
+      if (activeBand) {
+        setPlace({ section: activeSection, band: null });
+        goToRoute(activeSection, { replace: true });
+      }
+      return;
+    }
+    const valid = new Set([...enabledKeys.split(","), "overview", "review", "history", "mcp"]);
     if (!valid.has(activeSection)) {
-      setPlace({ section: "profile", band: null });
-      goToRoute("profile", { replace: true });
+      setPlace({ section: defaultHomeSection, band: null });
+      goToRoute(defaultHomeSection, { replace: true });
       return;
     }
     if (activeBand && !bandKeys.split(",").includes(activeBand)) {
       setPlace({ section: activeSection, band: null });
       goToRoute(activeSection, { replace: true });
     }
-  }, [enabledKeys, activeSection, activeBand, bandKeys]);
+  }, [enabledKeys, activeSection, activeBand, bandKeys, legacyWorkbench, defaultHomeSection]);
 
   // The welcome screen owns the URL while it is up -- it writes #/signin,
   // #/signup or #/forgot. Without this guard the tab sync ran anyway and
@@ -458,7 +565,7 @@ export default function App() {
   useEffect(() => {
     const sync = () => {
       if (isAuthRoute(readRoute())) return;
-      setPlace(parseRoute(readRoute() || "profile"));
+      setPlace(parseRoute(readRoute() || defaultHomeSection));
     };
     window.addEventListener("hashchange", sync);
     window.addEventListener("popstate", sync);
@@ -466,7 +573,7 @@ export default function App() {
       window.removeEventListener("hashchange", sync);
       window.removeEventListener("popstate", sync);
     };
-  }, []);
+  }, [defaultHomeSection]);
 
   // The dot on the Review tab. Counted rather than listed: listing marks rows
   // seen, which is what protects them from eviction, and this polls from every
@@ -475,13 +582,18 @@ export default function App() {
   const refreshPendingCount = useCallback(async () => {
     try {
       const data = await api("/proposals/count");
-      const total = data?.total ?? 0;
-      setPendingCount(total);
-      // Decided once, on the first count: proposals arriving later never
-      // pull the reader away from what they are doing.
+      const next = {
+        entity: data?.entity ?? 0,
+        note: data?.note ?? 0,
+        quarantined: data?.quarantined ?? 0,
+        total: data?.total ?? 0,
+      };
+      setProposalCounts(next);
+      // Decided once, on the first count: in legacy mode redirect to Review when
+      // proposals wait; in Workbench v2 stay on the Answer-First Overview.
       if (coldOpenRef.current) {
         coldOpenRef.current = false;
-        if (total > 0) {
+        if (legacyWorkbench && next.total > 0) {
           setPlace({ section: "review", band: null });
           goToRoute("review", { replace: true });
         }
@@ -489,7 +601,16 @@ export default function App() {
     } catch (_) {
       // Non-fatal: a missing dot is better than a broken page.
     }
-  }, []);
+  }, [legacyWorkbench]);
+
+  useEffect(() => {
+    if (!isConnected) return;
+    getInstanceEgress()
+      .then((res) => {
+        if (res && typeof res === "object") setEgress(res);
+      })
+      .catch(() => {});
+  }, [isConnected]);
 
   useEffect(() => {
     if (!isConnected) return;
@@ -762,7 +883,7 @@ export default function App() {
     return (
       <div className="min-h-dvh flex items-center justify-center">
         <div className="text-center space-y-4">
-          <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
+          <CircleNotchIcon size={32} weight="regular" className="mx-auto animate-spin text-primary" aria-hidden="true" />
           <p className="text-muted-foreground">Loading your persona…</p>
         </div>
       </div>
@@ -808,7 +929,7 @@ export default function App() {
           </CardHeader>
           <CardContent className="space-y-4">
             <Button onClick={loadPersona} className="w-full">
-              <RefreshCw className="h-4 w-4 mr-2" />
+              <ArrowsClockwiseIcon size={16} weight="regular" className="mr-1" aria-hidden="true" />
               Try again
             </Button>
             <Button
@@ -817,7 +938,7 @@ export default function App() {
               className="w-full"
               aria-expanded={showServerPanel}
             >
-              <Settings className="h-4 w-4 mr-2" />
+              <GearIcon size={16} weight="regular" className="mr-1" aria-hidden="true" />
               Change server
             </Button>
             {showServerPanel && (
@@ -891,7 +1012,67 @@ export default function App() {
     activeSection,
     activeBand,
     pendingCount,
+    quarantinedCount,
+    assistantCount,
+    sectionCounts,
     onNavigate: navigate,
+  };
+
+  const handlePaletteAction = async (actionId) => {
+    if (actionId === "run_curator") {
+      try {
+        const res = await runCurator();
+        const filed = Number(res?.filed_count ?? res?.filed ?? 0);
+        toast({
+          title: filed > 0 ? `Curator filed ${filed} ${filed === 1 ? "item" : "items"}` : "Curator scan complete — all clean",
+          variant: "success",
+        });
+        refreshPendingCount();
+      } catch (err) {
+        toast({
+          title: "Curator scan failed",
+          description: err?.message,
+          variant: "destructive",
+        });
+      }
+      return;
+    }
+    if (actionId === "copy_prime") {
+      try {
+        const res = await exportPrime(600);
+        const text = res?.markdown || res?.content || "";
+        if (text && navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+        }
+        toast({ title: "Prime card copied (600t)", variant: "success" });
+      } catch (err) {
+        toast({
+          title: "Could not copy Prime card",
+          description: err?.message,
+          variant: "destructive",
+        });
+      }
+      return;
+    }
+    if (actionId === "preview_assistant") {
+      setPreviewOpen(true);
+      return;
+    }
+    if (actionId === "import_memory") {
+      navigate("mcp", "portability");
+      return;
+    }
+    if (actionId === "open_quarantine") {
+      navigate("review", "quarantined");
+      return;
+    }
+    if (actionId === "open_history") {
+      navigate("history", null);
+      return;
+    }
+    if (actionId === "connect_assistant") {
+      navigate("mcp", "assistants");
+    }
   };
 
   const handleSignOut = async () => {
@@ -933,6 +1114,10 @@ export default function App() {
         onOpenSettings={() => openSettings()}
         onSaveNow={saveAll}
         onSearch={() => setSearchOpen(true)}
+        onNavigateHome={() => navigate(defaultHomeSection, null)}
+        onOpenTrust={() => navigate("mcp", "trust")}
+        onPreviewAssistant={() => setPreviewOpen(true)}
+        egress={egress}
         onShowMeAround={() => {
           // The tour points at a section's fields and History, so it runs on
           // a section; from Review or Settings it opens Profile first.
@@ -945,16 +1130,16 @@ export default function App() {
         onOpenChange={setSearchOpen}
         packs={dynamicPacks}
         packData={packData}
+        recentDestinations={recentDestinations}
+        quarantinedCount={quarantinedCount}
         onOpen={openResult}
+        onAction={handlePaletteAction}
       />
 
-      {/* pb-24: the end of every page scrolls clear of the feedback island. */}
-      <div className="mx-auto max-w-6xl px-4 pb-24 pt-8">
+      {/* pb-28 on mobile clears the 56px 4-tab bar + feedback island cleanly. */}
+      <div className="mx-auto max-w-6xl px-4 pb-28 pt-6 md:pb-24 md:pt-8">
         {/* Above the navigation rather than in a corner: an account that cannot
             be recovered is worth one line of the page until it can be. */}
-        {/* On every screen, deliberately: it is a nudge. An account with no
-            email cannot be recovered, which is worth a line of the page until
-            it is fixed or dismissed. */}
         {/* Not on Profile while the Getting started card shows: the card
             carries the same nudge, and two banners pushed the persona below
             the first screen on a phone. */}
@@ -964,7 +1149,7 @@ export default function App() {
           </div>
         )}
 
-        <SectionMenu {...shellProps} />
+        {legacyWorkbench && <SectionMenu {...shellProps} />}
 
         <div className="flex flex-col gap-6 md:flex-row">
           <Rail {...shellProps} />
@@ -973,6 +1158,43 @@ export default function App() {
               section's content and hid all but one, so ten SectionRenderers
               were live at once; only the section being read is now built. */}
           <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
+            {activeSection === "overview" && (
+              <OverviewPage
+                packs={dynamicPacks}
+                packData={packData}
+                proposalCounts={proposalCounts}
+                egress={egress}
+                onNavigate={navigate}
+                onRefreshCounts={refreshPendingCount}
+                onDataLoaded={handleOverviewDataLoaded}
+              />
+            )}
+
+            {activeSection === "history" && (
+              <TimeMachineView
+                packs={dynamicPacks}
+                onRestored={refreshSection}
+              />
+            )}
+
+            {activeSection === "mcp" && (
+              <McpWorkspaceView
+                tab={activeBand}
+                onTabChange={(nextTab) => navigate("mcp", nextTab)}
+                exportFilename={exportFilename}
+                onExportFilenameSaved={setExportFilename}
+                routingEnabled={routingEnabled}
+                onImported={refreshPendingCount}
+                onOpenReview={() => navigate("review", null)}
+                onConnect={() => navigate("onboarding", "assistant")}
+                onConnectionChange={() => {
+                  loadPersona();
+                  loadSettings();
+                }}
+                onPreviewAssistant={() => setPreviewOpen(true)}
+              />
+            )}
+
             {/* Profile only. It is the screen someone lands on, and a card that
                 followed them to every section would be an interruption rather
                 than a starting point. */}
@@ -1011,7 +1233,7 @@ export default function App() {
                 savedAt={lastSaved}
                 headerActions={
                   <Button variant="outline" size="sm" data-guide="history" onClick={() => setHistoryFor(activePack.key)}>
-                    <History className="h-3.5 w-3.5" aria-hidden="true" />
+                    <ClockCounterClockwiseIcon size={14} weight="regular" aria-hidden="true" />
                     History
                   </Button>
                 }
@@ -1044,15 +1266,25 @@ export default function App() {
 
             {activeSection === "review" && (
               <ProposalsPanel
+                initialTab={resolveReviewTab(activeBand)}
+                onTabChange={(nextTab) =>
+                  navigate("review", nextTab === "entity" ? null : nextTab)
+                }
                 onViewSection={(section, entityId) =>
                   entityId ? openEntry(section, entityId) : navigate(section, null)
                 }
                 onSectionChanged={refreshSection}
-                // The panel already fetches the count for its own tab badges,
-                // so it hands the total over rather than making us fetch the
-                // same number again. The polling exception below still stands:
-                // it is what stops the two of us polling at once.
-                onCounts={setPendingCount}
+                onCounts={(total) =>
+                  setProposalCounts((prev) => ({ ...prev, total }))
+                }
+                onCountsDetail={(detail) =>
+                  setProposalCounts({
+                    entity: detail?.entity ?? 0,
+                    note: detail?.note ?? 0,
+                    quarantined: detail?.quarantined ?? 0,
+                    total: detail?.total ?? 0,
+                  })
+                }
                 onOpenSettings={openSettings}
                 onConnect={() => navigate("onboarding", "connect")}
                 sectionTitles={sectionTitles}
@@ -1065,6 +1297,10 @@ export default function App() {
           </main>
         </div>
       </div>
+
+      {!legacyWorkbench && <MobileTabBar {...shellProps} />}
+
+      <AssistantPreviewSheet open={previewOpen} onOpenChange={setPreviewOpen} />
 
       {/* History, scoped to the section it was opened from. */}
       <Dialog open={historyFor !== null} onOpenChange={(open) => !open && setHistoryFor(null)}>
@@ -1120,7 +1356,7 @@ function SectionLoading({ error, onRetry }) {
       <div role="alert" className="space-y-3 py-16 text-center">
         <p className="text-sm text-muted-foreground">Couldn&apos;t load this section: {error}</p>
         <Button variant="outline" size="sm" onClick={onRetry}>
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          <ArrowsClockwiseIcon size={14} weight="regular" aria-hidden="true" />
           Try again
         </Button>
       </div>
@@ -1128,7 +1364,7 @@ function SectionLoading({ error, onRetry }) {
   }
   return (
     <div role="status" className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+      <CircleNotchIcon size={16} weight="regular" className="animate-spin" aria-hidden="true" />
       Loading…
     </div>
   );

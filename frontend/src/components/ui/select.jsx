@@ -21,7 +21,7 @@ function SelectTrigger({ className, children, ref, ...props }) {
       ref={ref}
       data-slot="select-trigger"
       className={cn(
-        "mygist-select-trigger flex h-[34px] w-full items-center justify-between gap-2 rounded-md px-3 text-[13px] font-medium leading-[1.3] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 coarse:min-h-11 [&>span]:line-clamp-1",
+        "mygist-select-trigger flex h-[34px] w-full items-center justify-between gap-2 rounded-md px-3 text-[13px] font-medium leading-[1.3] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-100 max-md:h-11 max-md:min-h-[44px] max-md:text-sm coarse:min-h-11 [&>span]:line-clamp-1",
         className,
       )}
       {...props}
@@ -320,7 +320,7 @@ function AlignedSelect({
         onClick={() => (open ? closeMenu(false) : openMenu())}
         onKeyDown={handleTriggerKeyDown}
         className={cn(
-          "mygist-select-trigger inline-flex h-[34px] min-w-[184px] items-center justify-between gap-2.5 rounded-md px-3 text-[12.5px] font-medium leading-[1.3] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-100 disabled:bg-[var(--btn-disabled-bg)] disabled:text-[var(--btn-disabled-fg)] disabled:shadow-none coarse:min-h-11",
+          "mygist-select-trigger inline-flex h-[34px] min-w-[184px] items-center justify-between gap-2.5 rounded-md px-3 text-[12.5px] font-medium leading-[1.3] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-100 disabled:bg-[var(--btn-disabled-bg)] disabled:text-[var(--btn-disabled-fg)] disabled:shadow-none max-md:h-11 max-md:min-h-[44px] max-md:text-sm coarse:min-h-11",
         )}
       >
         <span className={cn("truncate", !selectedOption && "text-muted-foreground")}>

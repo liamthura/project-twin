@@ -147,27 +147,21 @@ describe("App: where it opens", () => {
   // jsdom does not always fire hashchange for it.
   beforeEach(() => window.history.replaceState(null, "", "/app/"));
 
-  it("opens on Review when something is waiting and no route was asked for", async () => {
+  it("opens on Overview by default on cold open in Workbench v2, even when proposals wait", async () => {
     mockApi({ packs: packsFixture, pendingCount: 2 });
     render(<App />);
-    await waitFor(() => expect(window.location.hash).toBe("#/review"));
-    expect(railItem(/Review/)).toHaveAttribute("aria-current", "page");
-  });
-
-  it("opens on Profile when nothing is waiting", async () => {
-    mockApi({ packs: packsFixture, pendingCount: 0 });
-    render(<App />);
     await waitFor(() => expect(api).toHaveBeenCalledWith("/proposals/count"));
-    expect(railItem(/Profile/)).toHaveAttribute("aria-current", "page");
+    expect(railItem(/^Overview$/)).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByRole("heading", { name: "Overview", level: 1 })).toBeInTheDocument();
   });
 
-  it("serves Settings as a page, correcting an old tab id in the address", async () => {
+  it("redirects legacy Settings connection tabs (#/settings/tokens) to MCP Control Room", async () => {
     window.history.replaceState(null, "", "/app/#/settings/tokens");
     mockApi({ packs: packsFixture });
     render(<App />);
-    expect(await screen.findByRole("heading", { name: "Settings", level: 1 })).toBeInTheDocument();
-    await waitFor(() => expect(window.location.hash).toBe("#/settings/connections"));
-    expect(screen.getByRole("tab", { name: "Connections" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("heading", { name: "MCP Control Room", level: 1 })).toBeInTheDocument();
+    await waitFor(() => expect(window.location.hash).toBe("#/mcp/assistants"));
+    expect(screen.getByRole("tab", { name: "Assistants" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("never redirects a deep link, even with something waiting", async () => {
@@ -294,10 +288,8 @@ describe("App: circle and learning_log render through the renderer kit", () => {
 // from the running app, where scroll-spy worked and clicking did not.
 describe("App: clicking a sub-item goes there", () => {
   beforeEach(() => {
-    // jsdom keeps location.hash across tests in a file, and an earlier test in
-    // this one asserts on it -- so without this the app starts on whatever
-    // section ran last.
-    window.location.hash = "";
+    // Start on Profile so Profile's bands are expanded in the rail.
+    window.location.hash = "#/profile";
   });
 
   it("scrolls to the band a rail click asked for", async () => {
@@ -390,7 +382,7 @@ describe("App: clicking a sub-item goes there", () => {
 // reports what is actually unsaved rather than which preference is set.
 describe("App: save feedback", () => {
   beforeEach(() => {
-    window.location.hash = "";
+    window.location.hash = "#/profile";
   });
 
   const chip = () => document.querySelector("[data-save-state]");

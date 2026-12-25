@@ -33,11 +33,13 @@ describe("Wave 0 UI craft & scaffold guards", () => {
     expect(container.querySelector('[data-slot="badge-mark"]')).toBeInTheDocument();
   });
 
-  it("Button applies uniform 34px / 6px whisper classes and renders hover sheen span", () => {
+  it("Button applies uniform 34px desktop / 44px mobile proportional classes and renders hover sheen span", () => {
     render(<Button variant="secondary">Preview</Button>);
     const btn = screen.getByRole("button", { name: "Preview" });
     expect(btn).toHaveAttribute("data-slot", "button");
     expect(btn.className).toContain("h-[34px]");
+    expect(btn.className).toContain("max-md:min-h-[44px]");
+    expect(btn.className).toContain("max-md:h-11");
     expect(btn.className).toContain("mygist-btn-secondary");
     expect(btn.className).not.toContain("rounded-full");
     expect(btn.querySelector(".mygist-btn__bg")).toBeInTheDocument();
@@ -66,20 +68,38 @@ describe("Wave 0 UI craft & scaffold guards", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("enforces zero lucide-react imports inside ui/ and shell/", () => {
+  it("enforces zero lucide-react imports inside ui/, shell/, and Wave 1B touched surfaces", () => {
     const dirs = [
       __dirname,
       path.resolve(__dirname, "../../shell"),
+    ];
+    const extraFiles = [
+      path.resolve(__dirname, "../../App.jsx"),
+      path.resolve(__dirname, "../OverviewPage.jsx"),
+      path.resolve(__dirname, "../SearchDialog.jsx"),
+      path.resolve(__dirname, "../McpWorkspaceView.jsx"),
+      path.resolve(__dirname, "../TimeMachineView.jsx"),
+      path.resolve(__dirname, "../AssistantPreviewSheet.jsx"),
+      path.resolve(__dirname, "../FeedbackIsland.jsx"),
+      path.resolve(__dirname, "../ProposalsPanel.jsx"),
     ];
     const offenders = [];
     for (const dir of dirs) {
       for (const file of fs.readdirSync(dir)) {
         if (!file.endsWith(".js") && !file.endsWith(".jsx")) continue;
         if (file.includes(".test.")) continue;
-        const src = fs.readFileSync(path.join(dir, file), "utf8");
+        const full = path.join(dir, file);
+        const src = fs.readFileSync(full, "utf8");
         if (src.includes("lucide-react")) {
-          offenders.push(path.relative(path.resolve(__dirname, "../.."), path.join(dir, file)));
+          offenders.push(path.relative(path.resolve(__dirname, "../.."), full));
         }
+      }
+    }
+    for (const full of extraFiles) {
+      if (!fs.existsSync(full)) continue;
+      const src = fs.readFileSync(full, "utf8");
+      if (src.includes("lucide-react")) {
+        offenders.push(path.relative(path.resolve(__dirname, "../.."), full));
       }
     }
     expect(offenders).toEqual([]);
