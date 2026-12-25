@@ -32,11 +32,21 @@ def after(rows, since):
 
 def summary(rows):
     calls = [r for r in rows if r["method"] == "tools/call"]
+    tokens_returned = sum(int(r.get("tokens_returned_total") or 0) for r in rows)
+    tokens_baseline = sum(int(r.get("tokens_baseline_total") or 0) for r in rows)
+    saved_pct = (
+        round(max(0.0, min(100.0, (1.0 - tokens_returned / tokens_baseline) * 100.0)), 1)
+        if tokens_baseline > 0
+        else 0.0
+    )
     return {
         "called": bool(rows),
         "read": any(r["tool"] in READ_TOOLS for r in calls),
         "suggested": any(r["tool"] == "propose_update" for r in calls),
         "last_seen": max((r["last_seen"] for r in rows), default=None),
+        "tokens_returned": tokens_returned,
+        "tokens_baseline": tokens_baseline,
+        "saved_pct": saved_pct,
     }
 
 

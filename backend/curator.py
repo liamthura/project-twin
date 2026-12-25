@@ -18,6 +18,7 @@ import db
 import feedback_store
 import integrity_guard
 import mailer
+import mcp_activity
 import persona_store
 import proposals_store
 import search_index
@@ -775,6 +776,7 @@ def _compute_digest_with_findings(user_id: str) -> tuple[dict, list[dict]]:
             "full": scope_tokens["full"],
             "by_section": by_section,
         },
+        "receipts": mcp_activity.token_totals(uid),
         "hygiene": hygiene,
         "queue": queue,
         "recent_changes_7d": int(changes_row["n"]) if changes_row else 0,

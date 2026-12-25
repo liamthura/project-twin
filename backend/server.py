@@ -37,6 +37,7 @@ from mcp.types import (
 from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 from dotenv import load_dotenv
 
+import context_receipts
 import db
 import integrity_guard
 import persona_export
@@ -2948,6 +2949,7 @@ class _LinksMiddleware(Middleware):
 
 
 mcp.add_middleware(_LinksMiddleware())
+context_receipts.register(mcp)
 
 
 @mcp.tool(
@@ -2960,7 +2962,6 @@ mcp.add_middleware(_LinksMiddleware())
         truncated="boolean",
         generated_at="string",
         persona_version="string",
-        receipt="object",
     ),
 )
 def prime(budget: int = persona_prime.DEFAULT_BUDGET) -> dict:
