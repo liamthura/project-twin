@@ -1178,6 +1178,12 @@ body:has([data-selection-bar]) .feedback-island {
     bottom: calc(8.75rem + env(safe-area-inset-bottom));
   }
 }
+/* Narrow mobile (<360px): tuck Feedback into the Account menu so it never overlaps card footers */
+@media (max-width: 359px) {
+  .feedback-island {
+    display: none;
+  }
+}
 
 /* ==========================================================================
    WAVE 1B SURFACES (3-Pillar Shell, Persona-Health Overview, 0ms ⌘K, 4-Tab)

@@ -76,7 +76,7 @@ function SheetContent({
         {!hideClose && (
           <DialogPrimitive.Close
             data-slot="sheet-close"
-            className="absolute right-3 top-3 inline-flex h-[34px] w-[34px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none coarse:h-11 coarse:w-11"
+            className="absolute right-3 top-3 inline-flex h-[34px] w-[34px] items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none max-md:h-11 max-md:w-11 coarse:h-11 coarse:w-11"
           >
             <XIcon size={16} weight="regular" aria-hidden="true" />
             <span className="sr-only">Close</span>

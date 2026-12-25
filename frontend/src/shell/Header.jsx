@@ -1,5 +1,6 @@
 import {
   BookOpenIcon,
+  ChatCircleIcon,
   CheckIcon,
   CompassIcon,
   EyeIcon,
@@ -22,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { docsUrl } from "@/lib/api.js";
+import { openFeedback } from "@/lib/feedback.js";
 
 const THEMES = [
   { id: "light", label: "Light", Icon: SunIcon },
@@ -101,7 +103,7 @@ export function Header({
     <>
       <div className="mygist-edge-strip" aria-hidden="true" />
       <header className="sticky top-0 z-20 border-b border-border bg-card pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex h-[60px] max-w-6xl items-center justify-between gap-1.5 px-3 sm:gap-3 sm:px-4">
+        <div className="mx-auto flex h-[60px] max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4">
           {onNavigateHome ? (
             <button
               type="button"
@@ -137,7 +139,7 @@ export function Header({
             </button>
           )}
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             {saveState && (
               <div
                 data-save-state={saveState}
@@ -239,6 +241,10 @@ export function Header({
                     Show me around
                   </DropdownMenuItem>
                 )}
+                <DropdownMenuItem onSelect={() => openFeedback()}>
+                  <ChatCircleIcon size={16} weight="regular" aria-hidden="true" />
+                  Send feedback
+                </DropdownMenuItem>
                 <div className="my-1 h-px bg-border" role="separator" />
                 <p className="px-2 pb-1 pt-1.5 text-xs text-muted-foreground">Theme</p>
                 {THEMES.map(({ id, label, Icon }) => (

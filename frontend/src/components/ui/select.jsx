@@ -343,7 +343,7 @@ function AlignedSelect({
           data-state="open"
           onKeyDown={handleListKeyDown}
           className={cn(
-            "mygist-select-menu absolute top-[calc(100%+5px)] z-50 min-w-[272px] p-1",
+            "mygist-select-menu absolute top-[calc(100%+8px)] z-50 min-w-[min(272px,calc(100vw-2.5rem))] max-w-[calc(100vw-2rem)] p-1",
             align === "start" ? "left-0" : "right-0",
             menuClassName,
           )}

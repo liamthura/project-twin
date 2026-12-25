@@ -833,7 +833,7 @@ async function getMcpCapabilities() {
   return api("/mcp/capabilities");
 }
 
-async function previewMcpContext({ scope = "minimal", detail = "titles", asOf = null } = {}) {
+async function previewMcpContext({ scope = "minimal", detail = null, asOf = null } = {}) {
   const params = new URLSearchParams();
   if (scope) params.set("scope", scope);
   if (detail) params.set("detail", detail);

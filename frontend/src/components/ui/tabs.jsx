@@ -17,7 +17,7 @@ function TabsList({ className, ref, ...props }) {
       ref={ref}
       data-slot="tabs-list"
       className={cn(
-        "inline-flex h-auto flex-wrap items-center justify-start gap-1 bg-transparent p-0 text-muted-foreground",
+        "inline-flex h-auto flex-wrap items-center justify-start gap-2 bg-transparent p-0 text-muted-foreground",
         className,
       )}
       {...props}
@@ -31,7 +31,7 @@ function TabsTrigger({ className, ref, ...props }) {
       ref={ref}
       data-slot="tabs-trigger"
       className={cn(
-        "inline-flex h-[34px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[13px] font-medium leading-[1.3] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-accent data-[state=active]:text-accent-foreground coarse:min-h-11",
+        "inline-flex h-[34px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[13px] font-medium leading-[1.3] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-accent data-[state=active]:text-accent-foreground max-md:min-h-[44px] coarse:min-h-11",
         className,
       )}
       {...props}

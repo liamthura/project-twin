@@ -3,6 +3,7 @@ import {
   ArrowsClockwiseIcon,
   CircleNotchIcon,
   ClockCounterClockwiseIcon,
+  EyeIcon,
   GearIcon,
 } from "@phosphor-icons/react";
 
@@ -19,7 +20,7 @@ import ProposalsPanel from "@/components/ProposalsPanel";
 import { OverviewPage } from "@/components/OverviewPage";
 import { McpWorkspaceView } from "@/components/McpWorkspaceView";
 import { TimeMachineView } from "@/components/TimeMachineView";
-import { AssistantPreviewSheet } from "@/components/AssistantPreviewSheet";
+import { AssistantPreviewDrawer } from "@/components/AssistantPreviewDrawer";
 import { SearchDialog } from "@/components/SearchDialog";
 import { FocusEntryContext } from "@/renderers/focusEntry";
 import { useToast } from "@/components/ui/use-toast";
@@ -160,6 +161,7 @@ export default function App() {
   const [packs, setPacks] = useState([]);
   const [exportFilename, setExportFilename] = useState("");
   const [routingEnabled, setRoutingEnabled] = useState(false);
+  const [healthDigestEmail, setHealthDigestEmail] = useState(false);
   const [proposalCounts, setProposalCounts] = useState({
     entity: 0,
     note: 0,
@@ -172,6 +174,12 @@ export default function App() {
   const [sectionCounts, setSectionCounts] = useState({});
   const [assistantCount, setAssistantCount] = useState(0);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewContext, setPreviewContext] = useState({ section: null, title: null });
+  const openAssistantPreview = useCallback((section = null, title = null) => {
+    closeGuides();
+    setPreviewContext({ section, title });
+    setPreviewOpen(true);
+  }, []);
   const [recentDestinations, setRecentDestinations] = useState([]);
   const legacyWorkbench = isLegacyWorkbench();
   const defaultHomeSection = legacyWorkbench ? "profile" : "overview";
@@ -723,6 +731,7 @@ export default function App() {
       setPacks(s.packs || []);
       setExportFilename(s.export_filename || s.default_export_filename || "");
       setRoutingEnabled(!!s.routing_enabled);
+      setHealthDigestEmail(!!s.health_digest_email);
     } catch (_) {
       // non-fatal: default to all sections enabled
     }
@@ -1040,7 +1049,7 @@ export default function App() {
     if (actionId === "copy_prime") {
       try {
         const res = await exportPrime(600);
-        const text = res?.markdown || res?.content || "";
+        const text = res?.text || res?.markdown || res?.content || "";
         if (text && navigator.clipboard?.writeText) {
           await navigator.clipboard.writeText(text);
         }
@@ -1055,7 +1064,7 @@ export default function App() {
       return;
     }
     if (actionId === "preview_assistant") {
-      setPreviewOpen(true);
+      openAssistantPreview(activePack?.key ?? null, activePack?.title ?? null);
       return;
     }
     if (actionId === "import_memory") {
@@ -1116,7 +1125,7 @@ export default function App() {
         onSearch={() => setSearchOpen(true)}
         onNavigateHome={() => navigate(defaultHomeSection, null)}
         onOpenTrust={() => navigate("mcp", "trust")}
-        onPreviewAssistant={() => setPreviewOpen(true)}
+        onPreviewAssistant={() => openAssistantPreview(activePack?.key ?? null, activePack?.title ?? null)}
         egress={egress}
         onShowMeAround={() => {
           // The tour points at a section's fields and History, so it runs on
@@ -1167,6 +1176,7 @@ export default function App() {
                 onNavigate={navigate}
                 onRefreshCounts={refreshPendingCount}
                 onDataLoaded={handleOverviewDataLoaded}
+                onPreviewAssistant={() => openAssistantPreview(null, null)}
               />
             )}
 
@@ -1184,14 +1194,13 @@ export default function App() {
                 exportFilename={exportFilename}
                 onExportFilenameSaved={setExportFilename}
                 routingEnabled={routingEnabled}
+                healthDigestEmail={healthDigestEmail}
+                egress={egress}
                 onImported={refreshPendingCount}
                 onOpenReview={() => navigate("review", null)}
                 onConnect={() => navigate("onboarding", "assistant")}
-                onConnectionChange={() => {
-                  loadPersona();
-                  loadSettings();
-                }}
-                onPreviewAssistant={() => setPreviewOpen(true)}
+                onPreviewAssistant={() => openAssistantPreview(null, null)}
+                onAssistantsCountChange={setAssistantCount}
               />
             )}
 
@@ -1232,10 +1241,20 @@ export default function App() {
                 // editing ticks once -- autosave flush or an explicit Save now.
                 savedAt={lastSaved}
                 headerActions={
-                  <Button variant="outline" size="sm" data-guide="history" onClick={() => setHistoryFor(activePack.key)}>
-                    <ClockCounterClockwiseIcon size={14} weight="regular" aria-hidden="true" />
-                    History
-                  </Button>
+                  <>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => openAssistantPreview(activePack.key, activePack.title)}
+                    >
+                      <EyeIcon size={14} weight="regular" aria-hidden="true" />
+                      Preview as Assistant
+                    </Button>
+                    <Button variant="secondary" size="sm" data-guide="history" onClick={() => setHistoryFor(activePack.key)}>
+                      <ClockCounterClockwiseIcon size={14} weight="regular" aria-hidden="true" />
+                      History
+                    </Button>
+                  </>
                 }
               />
               </FocusEntryContext.Provider>
@@ -1247,16 +1266,12 @@ export default function App() {
                 onTabChange={(tab) => navigate("settings", tab)}
                 isAutosaveEnabled={isAutosaveEnabled}
                 onAutosaveChange={handleAutosaveChange}
+                healthDigestEmail={healthDigestEmail}
+                onHealthDigestEmailChange={setHealthDigestEmail}
                 disabledSections={disabledSections}
                 packs={packs}
-                exportFilename={exportFilename}
-                onExportFilenameSaved={setExportFilename}
-                routingEnabled={routingEnabled}
-                onImported={refreshPendingCount}
-                onOpenReview={() => navigate("review", null)}
                 onTogglePack={togglePack}
                 addEmailRequest={addEmailRequest}
-                onConnect={() => navigate("onboarding", "assistant")}
                 onConnectionChange={() => {
                   loadPersona();
                   loadSettings();
@@ -1300,7 +1315,12 @@ export default function App() {
 
       {!legacyWorkbench && <MobileTabBar {...shellProps} />}
 
-      <AssistantPreviewSheet open={previewOpen} onOpenChange={setPreviewOpen} />
+      <AssistantPreviewDrawer
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        defaultSection={previewContext.section}
+        sectionTitle={previewContext.title}
+      />
 
       {/* History, scoped to the section it was opened from. */}
       <Dialog open={historyFor !== null} onOpenChange={(open) => !open && setHistoryFor(null)}>

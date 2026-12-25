@@ -1,14 +1,9 @@
 /**
- * Settings, as a page at #/settings/<tab>.
+ * Slim Settings page (#/settings/account | sections | server) — MYGIST-27 Wave 2.
  *
- * It was a dialog, and four tabs of forms, lists and switches had outgrown one:
- * the tab row wrapped, the body scrolled inside the modal, and none of it could
- * be linked to. As a route it has an address ("Review access" can send you to
- * #/settings/connections), survives a refresh, and uses the page's own scroll.
- *
- * Panels render below the tab row rather than through TabsContent, matching
- * ProposalsPanel: Radix mounts every TabsContent it is given, which would fire
- * every panel's fetches at once.
+ * Connections, tokens, cards, and backups now live in MCP Control Room
+ * (#/mcp/assistants, #/mcp/portability, #/mcp/trust). Legacy Settings routes
+ * redirect cleanly in App.jsx via resolveLegacySettingsRedirect.
  */
 import { useEffect, useState } from "react";
 
@@ -16,8 +11,6 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { whoami } from "@/lib/api.js";
 import { SETTINGS_TABS, resolveTab } from "./settingsTabs.js";
 import { AccountPanel } from "./AccountPanel";
-import { ConnectionsPanel } from "./ConnectionsPanel";
-import { DataPanel } from "./DataPanel";
 import { SectionsPanel } from "./SectionsPanel";
 import { ServerPanel } from "./ServerPanel";
 
@@ -27,49 +20,50 @@ const VERSION =
 export function SettingsPage({
   tab,
   onTabChange,
-  // App's, passed in: a page that is not on screen most of the time must not be
-  // the source of truth for how the app saves or which sections are on.
   isAutosaveEnabled = true,
   onAutosaveChange = () => {},
+  healthDigestEmail = false,
+  onHealthDigestEmailChange,
   disabledSections = [],
   packs = [],
-  exportFilename = "",
-  onExportFilenameSaved,
-  routingEnabled = false,
-  onImported,
-  onOpenReview,
   onTogglePack,
   onConnectionChange,
   addEmailRequest = 0,
-  onConnect,
 }) {
   const active = resolveTab(tab);
   const [username, setUsername] = useState(null);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     whoami()
-      .then((me) => { if (!cancelled) setUsername(me.username || "your account"); })
+      .then((me) => {
+        if (!cancelled) setUsername(me.username || "your account");
+      })
       .catch(() => {});
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (
-    <div className="space-y-6">
+    <div data-slot="settings-page" className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Settings</h1>
-        <p className="max-w-prose text-sm text-muted-foreground">
-          Your account, what is connected to it, which sections are on, and your data.
+        <h1 className="text-[22px] font-semibold leading-[1.25] tracking-[-0.025em] text-foreground">
+          Settings
+        </h1>
+        <p className="max-w-prose text-[13.5px] text-muted-foreground">
+          Manage your account, persona sections, and server connection.
         </p>
       </div>
 
       <Tabs value={active} onValueChange={onTabChange}>
-        {/* One row at 390px: four tabs at the default padding overflow by a
-            few pixels and strand Data on a line of its own. */}
         <TabsList className="flex-nowrap">
           {SETTINGS_TABS.map((t) => (
-            <TabsTrigger key={t.id} value={t.id} className="px-3 sm:px-4">
+            <TabsTrigger
+              key={t.id}
+              value={t.id}
+              className="px-3 max-md:min-h-[44px] sm:px-4"
+            >
               {t.label}
             </TabsTrigger>
           ))}
@@ -83,26 +77,22 @@ export function SettingsPage({
             username={username}
             isAutosaveEnabled={isAutosaveEnabled}
             onAutosaveChange={onAutosaveChange}
+            healthDigestEmail={healthDigestEmail}
+            onHealthDigestEmailChange={onHealthDigestEmailChange}
             disabledSections={disabledSections}
             version={VERSION}
             addEmailRequest={addEmailRequest}
             onSignedOut={() => onConnectionChange?.()}
           />
         )}
-        {active === "connections" && <ConnectionsPanel onConnect={onConnect} />}
-        {active === "sections" && <SectionsPanel packs={packs} onTogglePack={onTogglePack} />}
-        {active === "data" && (
-          <DataPanel
-            exportFilename={exportFilename}
-            onExportFilenameSaved={onExportFilenameSaved}
-            routingEnabled={routingEnabled}
-            onImported={onImported}
-            onOpenReview={onOpenReview}
-            advanced={
-              <ServerPanel isSignedIn onConnectionChange={onConnectionChange} onClose={() => {}} />
-            }
-            advancedOpen={advancedOpen}
-            onAdvancedOpenChange={setAdvancedOpen}
+        {active === "sections" && (
+          <SectionsPanel packs={packs} onTogglePack={onTogglePack} />
+        )}
+        {active === "server" && (
+          <ServerPanel
+            isSignedIn
+            onConnectionChange={onConnectionChange}
+            onClose={() => {}}
           />
         )}
       </div>

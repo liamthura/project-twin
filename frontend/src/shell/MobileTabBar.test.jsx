@@ -75,4 +75,21 @@ describe("MobileTabBar", () => {
     await user.click(trustBtn);
     expect(onNavigate).toHaveBeenCalledWith("mcp", "trust");
   });
+
+  it("aligns the active MCP tab accent indicator and icon onto the same Cobalt semantic token", () => {
+    render(
+      <MobileTabBar
+        packs={PACKS}
+        activeSection="mcp"
+        activeBand="assistants"
+        onNavigate={vi.fn()}
+      />,
+    );
+
+    const mcpTab = screen.getByRole("button", { name: "MCP" });
+    expect(mcpTab).toHaveAttribute("aria-current", "page");
+    expect(mcpTab.style.getPropertyValue("--mobile-tab-accent")).toBe("var(--nav-icon-cobalt)");
+    const svg = mcpTab.querySelector("svg");
+    expect(svg.style.color).toBe("var(--nav-icon-cobalt)");
+  });
 });

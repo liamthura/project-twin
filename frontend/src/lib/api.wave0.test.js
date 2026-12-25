@@ -148,5 +148,12 @@ describe("Wave 0 MYGIST-18/19 & MCP parity API wrappers", () => {
       "https://api.example.test/api/mcp/preview?scope=professional&detail=full&as_of=2026-12-20T00%3A00%3A00Z",
       expect.any(Object),
     );
+
+    fetchMock = mockJson({ content: "", receipt: {} });
+    await previewMcpContext({ scope: "minimal" });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.example.test/api/mcp/preview?scope=minimal",
+      expect.any(Object),
+    );
   });
 });
