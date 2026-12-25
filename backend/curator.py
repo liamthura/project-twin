@@ -740,8 +740,8 @@ def _compute_digest_with_findings(user_id: str) -> tuple[dict, list[dict]]:
 
     with db.get_pool().connection() as conn:
         changes_row = conn.execute(
-            "select count(*) as n from persona_history"
-            " where user_id = %s and replaced_at >= now() - interval '7 days'",
+            "select count(*) as n from persona_entity_revisions"
+            " where user_id = %s and created_at >= now() - interval '7 days'",
             (uid,),
         ).fetchone()
         last_run_row = conn.execute(

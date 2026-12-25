@@ -942,10 +942,24 @@ async def list_files():
 
 
 @app.get("/api/files/{file_type}")
-async def get_file(file_type: str):
-    """Get the contents of a specific persona file."""
-    data = read_json_file(file_type)
-    return {"file_type": file_type, "data": data}
+async def get_file(file_type: str, as_of: Optional[str] = None):
+    """Get the contents of a specific persona file, optionally as of an ISO-8601 timestamp."""
+    if as_of is None:
+        data = read_json_file(file_type)
+        return {"file_type": file_type, "data": data}
+    if file_type not in VALID_FILES:
+        raise HTTPException(status_code=404, detail=f"{file_type} not found")
+    try:
+        parsed_as_of = persona_store.parse_as_of(as_of)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    data, meta = persona_store.load_as_of(file_type, parsed_as_of)
+    return {
+        "file_type": file_type,
+        "data": data,
+        "as_of": persona_store.format_as_of(parsed_as_of),
+        "singletons_incomplete": bool(meta.get("singletons_incomplete")),
+    }
 
 
 @app.put("/api/files/{file_type}")
@@ -1884,6 +1898,100 @@ async def search_persona(q: str = "", limit: int = 5):
          "match": "words" if r.get("fts_hit") else "meaning"}
         for r in out["results"]
     ]}
+
+
+class BatchUndoRequest(BaseModel):
+    force: bool = False
+
+
+class EntityRevertRequest(BaseModel):
+    state: str = "after"
+
+
+@app.get("/api/history/batches")
+async def list_history_batches(limit: int = 20):
+    """Newest-first applied proposal batches for the authenticated user (REST-only)."""
+    return {"batches": persona_store.list_batches(limit=limit)}
+
+
+@app.post("/api/history/batches/{batch_id}/undo")
+async def undo_history_batch(
+    batch_id: str,
+    request: Request,
+    body: BatchUndoRequest = Body(default_factory=BatchUndoRequest),
+):
+    """Conflict-safe batch undo for applied import or Curator batches (REST-only)."""
+    if not _can_release_quarantine(request):
+        raise HTTPException(
+            status_code=403,
+            detail="sign in to MyGist in a browser to undo history batches",
+        )
+    bid = _validate_batch_uuid(batch_id)
+    result = persona_store.undo_batch(bid, force=body.force)
+    if result is None:
+        raise HTTPException(status_code=404, detail="batch not found")
+    if result.get("conflict"):
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": "subsequent_edits_conflict",
+                "conflicts": result["conflicts"],
+            },
+        )
+    return result
+
+
+@app.get("/api/history/entity/{entity_id}/as-of")
+async def entity_history_as_of(entity_id: str, at: Optional[str] = None):
+    """Point-in-time entity lookup as of an ISO-8601 timestamp (REST-only)."""
+    if not at:
+        raise HTTPException(status_code=400, detail="at query parameter is required")
+    try:
+        parsed = persona_store.parse_as_of(at)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    normalized_iso = persona_store.format_as_of(parsed)
+    found = persona_store.entity_as_of(entity_id, parsed)
+    if found is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Entity did not exist at {normalized_iso} (or predates revision tracking)",
+        )
+    return {
+        **found,
+        "as_of": normalized_iso,
+    }
+
+
+@app.get("/api/history/entity/{entity_id}")
+async def entity_history_timeline(entity_id: str, limit: int = 50):
+    """Newest-first per-entity revision timeline (REST-only)."""
+    return {
+        "entity_id": entity_id,
+        "revisions": persona_store.entity_history(entity_id, limit=limit),
+    }
+
+
+@app.post("/api/history/entity/{entity_id}/revert/{revision_id}")
+async def revert_entity_history(
+    entity_id: str,
+    revision_id: int,
+    request: Request,
+    body: EntityRevertRequest = Body(default_factory=EntityRevertRequest),
+):
+    """Restore a single entity to its state before or after `revision_id` (REST-only)."""
+    if not _can_release_quarantine(request):
+        raise HTTPException(
+            status_code=403,
+            detail="sign in to MyGist in a browser to revert entity history",
+        )
+    try:
+        result = persona_store.revert_entity(entity_id, revision_id, state=body.state)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if result is None:
+        raise HTTPException(status_code=404, detail="revision not found")
+    return result
 
 
 @app.get("/api/history/{file_type}")

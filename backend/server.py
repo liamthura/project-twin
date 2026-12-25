@@ -366,7 +366,8 @@ def get_scoped_context(
     include_inactive: bool = False,
     days: int = None,
     limit: int = None,
-    detail: str = "full"
+    detail: str = "full",
+    as_of: Optional[str] = None,
 ) -> dict:
     """Get persona context filtered by scope(s) and optional topic. `scope` is a
     global scope name, a section key, or a list mixing them (unioned).
@@ -375,6 +376,15 @@ def get_scoped_context(
     before pulling full detail via get_entity."""
     if detail not in ("full", "titles"):
         return {"error": f"Unknown detail '{detail}'. Valid: full, titles"}
+
+    parsed_as_of: Optional[datetime] = None
+    normalized_as_of: Optional[str] = None
+    if as_of is not None:
+        try:
+            parsed_as_of = persona_store.parse_as_of(as_of)
+            normalized_as_of = persona_store.format_as_of(parsed_as_of)
+        except ValueError as exc:
+            return {"error": str(exc)}
 
     try:
         fields = _resolve_scope_fields_multi(scope)
@@ -394,7 +404,16 @@ def get_scoped_context(
         fields = {fk: fl for fk, fl in fields.items() if fk in enabled}
         needed = _files_for_scope(fields)
 
-    all_data = {ft: load_json(FILE_MAP[ft]) for ft in needed}
+    any_singletons_incomplete = False
+    if parsed_as_of is None:
+        all_data = {ft: load_json(FILE_MAP[ft]) for ft in needed}
+    else:
+        all_data = {}
+        for ft in needed:
+            blob, meta = persona_store.load_as_of(ft, parsed_as_of)
+            all_data[ft] = blob
+            if meta.get("singletons_incomplete"):
+                any_singletons_incomplete = True
     result = {}
 
     if fields == "all":
@@ -414,7 +433,10 @@ def get_scoped_context(
                     result[file_key][field] = data[field]
     
     if topic:
-        result = _filter_by_topic(result, topic.lower())
+        if parsed_as_of is None:
+            result = _filter_by_topic(result, topic.lower())
+        else:
+            result = _filter_by_topic_in_memory(result, topic.lower())
     
     if "learning_log" in result and not topic:
         is_learning = scope == "learning" or (not isinstance(scope, str) and "learning" in scope)
@@ -423,11 +445,24 @@ def get_scoped_context(
         if limit is None and days is None and not is_learning:
             limit = LEARNING_LOG_DEFAULT_LIMIT
         if effective_days and effective_days > 0:
-            result = _filter_learning_log_by_time(result, effective_days, limit)
+            result = _filter_learning_log_by_time(
+                result, effective_days, limit, as_of=parsed_as_of
+            )
         elif limit and limit > 0:
-            result = _filter_learning_log_by_time(result, None, limit)
-    elif "learning_log" in result and topic and limit and limit > 0:
-        result = _filter_learning_log_by_time(result, None, limit)
+            result = _filter_learning_log_by_time(
+                result, None, limit, as_of=parsed_as_of
+            )
+        elif parsed_as_of is not None:
+            result = _filter_learning_log_by_time(
+                result, None, None, as_of=parsed_as_of
+            )
+    elif "learning_log" in result and (
+        (topic and limit and limit > 0) or parsed_as_of is not None
+    ):
+        eff_limit = limit if (limit and limit > 0) else None
+        result = _filter_learning_log_by_time(
+            result, None, eff_limit, as_of=parsed_as_of
+        )
     
     tokens = [scope] if isinstance(scope, str) else list(scope)
     if not include_inactive:
@@ -439,7 +474,8 @@ def get_scoped_context(
     # strip it from every id-list entry regardless of include_inactive/detail.
     # get_entity and get_raw are the surfaces that resolve/return it.
     result = _strip_related(result)
-    result = _mark_stale(result)
+    if parsed_as_of is None:
+        result = _mark_stale(result)
 
     # Goals hook (2/2): when no goal-bearing scope was requested (i.e. goals
     # rode in via minimal only), reduce to ≤5 active-goal {id, title} stubs.
@@ -492,8 +528,8 @@ def get_scoped_context(
     # survived the old order only by accident, because its own stub carries a
     # `title` that flatten_entity happens to read.
     if detail == "titles":
-        result = _stub_titles(result)
-    else:
+        result = _stub_titles(result, stamp_updated_at=(parsed_as_of is None))
+    elif parsed_as_of is None:
         _stamp_updated_at(_id_lists(result))
 
     scope_label = scope if isinstance(scope, str) else ",".join(scope)
@@ -508,18 +544,27 @@ def get_scoped_context(
         "topic_filter": topic,
         "context": result
     }
+    if normalized_as_of is not None:
+        payload["as_of"] = normalized_as_of
+        if any_singletons_incomplete:
+            payload["as_of_note"] = (
+                "Singleton fields older than the 20-snapshot persona_history "
+                "window may reflect the oldest retained snapshot; id-bearing "
+                "entities are reconstructed up to 50 revisions per entity."
+            )
     # Freshness advisory: top-of-mind is the one list that silently rots.
-    tom = result.get("projects", {}).get("top_of_mind") if isinstance(result.get("projects"), dict) else None
-    if isinstance(tom, list) and tom:
-        ids = [t.get("id") for t in tom if isinstance(t, dict)]
-        times = search_index.entity_update_times(db.current_user_id.get(), ids)
-        cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).date().isoformat()
-        stale = sum(1 for i in ids if i in times and times[i] <= cutoff)
-        if stale:
-            payload["advisories"] = [
-                f"{stale} top-of-mind item(s) unchanged for over 30 days — "
-                "consider reviewing or removing them"
-            ]
+    if parsed_as_of is None:
+        tom = result.get("projects", {}).get("top_of_mind") if isinstance(result.get("projects"), dict) else None
+        if isinstance(tom, list) and tom:
+            ids = [t.get("id") for t in tom if isinstance(t, dict)]
+            times = search_index.entity_update_times(db.current_user_id.get(), ids)
+            cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).date().isoformat()
+            stale = sum(1 for i in ids if i in times and times[i] <= cutoff)
+            if stale:
+                payload["advisories"] = [
+                    f"{stale} top-of-mind item(s) unchanged for over 30 days — "
+                    "consider reviewing or removing them"
+                ]
     # What this scope did NOT return, and the two follow-ups that reach it. A
     # tool result is the one place where "was this worth calling" is already
     # settled and attention is high, which makes it the only moment
@@ -537,9 +582,10 @@ def get_scoped_context(
     trimmed = _fit_budget(result, payload, detail)
     if trimmed:
         payload["trimmed"] = trimmed
-    left_behind = _not_in_this_scope(result)
-    if left_behind:
-        payload["not_in_this_scope"] = left_behind
+    if parsed_as_of is None:
+        left_behind = _not_in_this_scope(result)
+        if left_behind:
+            payload["not_in_this_scope"] = left_behind
     payload["note"] = (
         ("Entries are titles: get_entity([ids]) for full detail, up to 25 per "
          "call. " if detail == "titles" else "")
@@ -573,14 +619,22 @@ def _parse_learning_ts(timestamp) -> datetime:
     return dt.astimezone(timezone.utc)
 
 
-def _filter_learning_log_by_time(data: dict, days: Optional[int] = None, limit: Optional[int] = None) -> dict:
+def _filter_learning_log_by_time(
+    data: dict,
+    days: Optional[int] = None,
+    limit: Optional[int] = None,
+    *,
+    as_of: Optional[datetime] = None,
+) -> dict:
     """Filter learning_log entries by time and/or count, newest-first.
 
     Accepts either the wrapped shape ``{"learning_log": {"entries": [...]}}``
     (as passed by ``get_scoped_context``) or a bare blob ``{"entries": [...]}``.
     Entries are sorted newest-first by parsed timestamp; ``days`` applies a
-    UTC recency window and ``limit`` keeps the NEWEST N. Entries with a
-    missing/unparseable timestamp sort last and are dropped by any date window.
+    UTC recency window (anchored at ``as_of`` when provided) and ``limit`` keeps
+    the NEWEST N. Entries with a timestamp after ``as_of`` are excluded when
+    ``as_of`` is set. Entries with a missing/unparseable timestamp sort last and
+    are dropped by any date window.
     """
     if (
         isinstance(data.get("learning_log"), dict)
@@ -600,10 +654,13 @@ def _filter_learning_log_by_time(data: dict, days: Optional[int] = None, limit: 
     # Pair each entry with its parsed timestamp and sort newest-first. Sorting
     # by the key alone (not the tuple) avoids comparing the entry dicts on ties.
     parsed = [(_parse_learning_ts(e.get("timestamp")), e) for e in all_entries]
+    if as_of is not None:
+        parsed = [pair for pair in parsed if pair[0] <= as_of]
     parsed.sort(key=lambda pair: pair[0], reverse=True)
 
+    anchor = as_of if as_of is not None else datetime.now(timezone.utc)
     if days and days > 0:
-        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+        cutoff = anchor - timedelta(days=days)
         parsed = [pair for pair in parsed if pair[0] >= cutoff]
         filter_parts.append(f"last {days} days")
 
@@ -668,6 +725,23 @@ def _filter_by_topic(data: dict, topic: str) -> dict:
                 ]
     return data
 
+
+def _filter_by_topic_in_memory(data: dict, topic: str) -> dict:
+    """Topic filter for historical `as_of` reads without hitting live `persona_search`."""
+    for ft in [k for k in data if k in sections.SECTION_REGISTRY]:
+        spec = sections.SECTION_REGISTRY[ft]
+        section_data = data.get(ft)
+        if not isinstance(section_data, dict):
+            continue
+        for list_key, _prefix in spec.id_lists:
+            if list_key in section_data and isinstance(section_data[list_key], list):
+                section_data[list_key] = [
+                    item for item in section_data[list_key]
+                    if isinstance(item, dict)
+                    and topic in search_index.flatten_entity(item)[1].lower()
+                ]
+    return data
+
 # What survives stubbing, where the entry has it. Polarity (stance, reaction)
 # because a dislike must never read as a like; status because an index that
 # cannot tell active work from finished work sends the model to fetch it all.
@@ -710,14 +784,15 @@ def _stamp_updated_at(pairs: list) -> None:
                 e["updated_at"] = times[e["id"]]
 
 
-def _stub_titles(data: dict) -> dict:
+def _stub_titles(data: dict, *, stamp_updated_at: bool = True) -> dict:
     """Reduce every id-list entity in `data` to a stub (see _stub) carrying
     `updated_at`. Applied after all other filters so stubbing operates on the
     already-filtered result."""
     pairs = _id_lists(data)
     for sd, lk in pairs:
         sd[lk] = [_stub(e) for e in sd[lk]]
-    _stamp_updated_at(pairs)
+    if stamp_updated_at:
+        _stamp_updated_at(pairs)
     return data
 
 def _mark_stale(data: dict) -> dict:
@@ -2366,6 +2441,7 @@ ARGS:
     topic: keep only entries matching this
     days, limit: learning-log window (default newest 10; "learning" 60 days)
     include_inactive: include paused and archived entries
+    as_of: optional ISO-8601 timestamp for point-in-time read
 
 `trimmed` lists anything shortened to fit, and the call that reaches it.
 """
@@ -2393,6 +2469,7 @@ def _object_schema(**props) -> dict:
         scope="string", scope_description="string",
         topic_filter=["string", "null"], context="object", trimmed="object",
         not_in_this_scope="object", advisories="array", note="string",
+        as_of="string", as_of_note="string",
     ),
 )
 def get_context(
@@ -2402,13 +2479,16 @@ def get_context(
     days: Optional[int] = None,
     limit: Optional[int] = None,
     detail: Optional[str] = None,
+    as_of: Optional[str] = None,
 ) -> dict:
     """Internal. Clients see _GET_CONTEXT_DESCRIPTION above, not this."""
     # An index by default. Bare `minimal` stays in full: it is the curated
     # conversation-start read, and already small.
     if detail is None:
         detail = "full" if scope == "minimal" else "titles"
-    result = get_scoped_context(scope, topic, include_inactive, days, limit, detail)
+    result = get_scoped_context(
+        scope, topic, include_inactive, days, limit, detail, as_of=as_of
+    )
     if "error" in result:
         raise ToolError(result["error"])
     return result
@@ -2630,12 +2710,38 @@ def _attach_relations(parsed_payloads: list, include_related: bool) -> None:
             ]
 
 
+def _resolve_entity_as_of(entity_id: str, as_of_dt: datetime, normalized_iso: str):
+    """Resolve a single entity id at `as_of_dt` via persona_entity_revisions."""
+    loc = search_index.entity_location(entity_id)
+    if loc is None:
+        prefixes = sorted({p for p, _ in search_index._PREFIXES})
+        return ("Unknown entity id prefix. Valid prefixes: "
+                + ", ".join(prefixes))
+    file_type, _list_key = loc
+    disabled = settings_store.get_disabled_sections()
+    if file_type in disabled:
+        return f"❌ Section '{file_type}' is disabled. Enable it in settings."
+    found = persona_store.entity_as_of(entity_id, as_of_dt)
+    if found is None:
+        return f"Entity did not exist at {normalized_iso} (or predates revision tracking)"
+    return {
+        "section": found["section"],
+        "entity_id": entity_id,
+        "entity": found["entity"],
+        "as_of": normalized_iso,
+    }
+
+
 @mcp.tool(title="Fetch persona entries", annotations=_READ_ONLY,
           output_schema=_object_schema(
               section="string", entity_id="string", entity="object",
               updated_at="string", related="array", similar="array",
-              entities="array", note="string"))
-def get_entity(entity_id: Union[str, List[str]], include_related: bool = False) -> dict:
+              entities="array", note="string", as_of="string"))
+def get_entity(
+    entity_id: Union[str, List[str]],
+    include_related: bool = False,
+    as_of: Optional[str] = None,
+) -> dict:
     """Fetch one or more persona entities in full by id (as returned by
     search_context results or embedded in get_context output).
 
@@ -2656,11 +2762,52 @@ def get_entity(entity_id: Union[str, List[str]], include_related: bool = False) 
             independent of this flag; an id whose target has since been
             deleted still appears, as `{"id", "title": None, "section":
             None}`, rather than being silently dropped.
+        as_of: Optional ISO-8601 timestamp to fetch the entity as it existed
+            at that point in time (does not increment read counts).
 
     An entity carrying `"stale": true` has not changed in longer than its
     section allows for. It is a prompt to check, not a verdict: if the user
     mentions it, confirm it still holds and propose_update if it does not.
     """
+    if as_of is not None:
+        try:
+            parsed_as_of = persona_store.parse_as_of(as_of)
+        except ValueError as exc:
+            raise ToolError(str(exc))
+        normalized_iso = persona_store.format_as_of(parsed_as_of)
+        if isinstance(entity_id, str):
+            result = _resolve_entity_as_of(entity_id, parsed_as_of, normalized_iso)
+            if isinstance(result, str):
+                raise ToolError(result.removeprefix("❌").strip())
+            return result
+        if not entity_id:
+            raise ToolError("entity_id list must not be empty.")
+        if len(entity_id) > 25:
+            raise ToolError("at most 25 ids per call — split into multiple calls")
+        entities, resolved, used, deferring = [], [], 0, False
+        budget = RESULT_BUDGET_CHARS - _FOOTER_RESERVE
+        for eid in entity_id:
+            result = None if deferring else _resolve_entity_as_of(
+                eid, parsed_as_of, normalized_iso
+            )
+            if isinstance(result, str):
+                entities.append({"entity_id": eid, "error": result})
+                continue
+            if result is not None:
+                size = len(_compact(result))
+                deferring = bool(resolved) and used + size > budget
+            if deferring:
+                entities.append({"entity_id": eid, "deferred": True})
+                continue
+            used += size
+            entities.append(result)
+            resolved.append(result)
+        out = {"entities": entities, "as_of": normalized_iso}
+        if any(e.get("deferred") for e in entities):
+            out["note"] = ("Deferred ids did not fit in one response: "
+                           "get_entity(those ids) in another call.")
+        return out
+
     if isinstance(entity_id, str):
         result = _resolve_entity(entity_id)
         if isinstance(result, str):
