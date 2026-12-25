@@ -542,10 +542,32 @@ def load(file_type: str) -> dict:
 # blob ever gets big enough to notice.
 HISTORY_KEEP = 20
 
+# How many per-entity revisions to retain per (user_id, entity_id).
+ENTITY_REVISIONS_KEEP = 50
+
+# Strict ISO-8601 date or datetime pattern accepted for `as_of` queries.
+_ISO_AS_OF_RE = re.compile(
+    r"^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$",
+    re.IGNORECASE,
+)
+
 # Fields the write path stamps itself, so a change to them says nothing about
 # what the caller actually did. Reporting "last_updated changed" on every single
 # update would bury the one field that matters.
 _BOOKKEEPING = frozenset({"last_updated", "added_date", "updated_at"})
+
+
+def _entities_with_list_key(file_type: str, data: dict) -> dict[str, tuple[str, dict]]:
+    """{entity_id: (list_key, entity)} for every id-bearing entity in a section blob."""
+    spec = sections.SECTION_REGISTRY.get(file_type)
+    if spec is None or not isinstance(data, dict):
+        return {}
+    found: dict[str, tuple[str, dict]] = {}
+    for list_key, _prefix in spec.id_lists:
+        for entity in data.get(list_key) or []:
+            if isinstance(entity, dict) and entity.get("id"):
+                found[entity["id"]] = (list_key, entity)
+    return found
 
 
 def _entities(file_type: str, data: dict) -> dict:
@@ -554,15 +576,20 @@ def _entities(file_type: str, data: dict) -> dict:
     Driven off `spec.id_lists`, the same declaration search_index.flatten_section
     walks, so a new section pack is covered without touching this.
     """
-    spec = sections.SECTION_REGISTRY.get(file_type)
-    if spec is None:
-        return {}
-    found = {}
-    for list_key, _prefix in spec.id_lists:
-        for entity in data.get(list_key) or []:
-            if isinstance(entity, dict) and entity.get("id"):
-                found[entity["id"]] = entity
-    return found
+    return {
+        eid: entity
+        for eid, (_list_key, entity) in _entities_with_list_key(file_type, data).items()
+    }
+
+
+def _changed_fields(before: dict | None, after: dict | None) -> list[str]:
+    """Non-bookkeeping field names whose value differs between before and after."""
+    b = before or {}
+    a = after or {}
+    return sorted(
+        k for k in (set(b) | set(a))
+        if k not in _BOOKKEEPING and b.get(k) != a.get(k)
+    )
 
 
 def _diff(file_type: str, before: dict, after: dict) -> dict:
@@ -583,16 +610,21 @@ def _diff(file_type: str, before: dict, after: dict) -> dict:
                if k not in _BOOKKEEPING and v != entity.get(k)}
         if was:
             changed[entity_id] = was
-    return {"added": [i for i in new if i not in old], "changed": changed}
+    return {
+        "added": [i for i in new if i not in old],
+        "changed": changed,
+        "removed": [i for i in old if i not in new],
+    }
 
 
 def save(file_type: str, data: dict) -> bool:
     """Save (upsert) one persona file for the current user.
 
-    Also snapshots the version being displaced into persona_history and records
-    what changed in db.last_write. Both come off the same read of the previous
-    row: this is the only point in the system holding what the persona said and
-    what it is about to say at the same time.
+    Also snapshots the version being displaced into persona_history, records
+    per-entity revisions in persona_entity_revisions, and records what changed
+    in db.last_write. Both come off the same read of the previous row: this is
+    the only point in the system holding what the persona said and what it is
+    about to say at the same time.
     """
     _trim_names(data)
     _assign_ids(file_type, data)
@@ -602,6 +634,7 @@ def save(file_type: str, data: dict) -> bool:
             "select data from persona_data where user_id = %s and file_type = %s",
             (user_id, file_type),
         ).fetchone()
+        previous_data = previous["data"] if previous is not None else {}
         if previous is not None:
             # Same transaction as the upsert below, so a section is never
             # overwritten without its predecessor being kept.
@@ -627,8 +660,9 @@ def save(file_type: str, data: dict) -> bool:
             """,
             (user_id, file_type, json.dumps(data)),
         )
-        diff = _diff(file_type, previous["data"] if previous else {}, data)
+        diff = _diff(file_type, previous_data, data)
         _record_provenance(conn, user_id, diff)
+        _record_revisions(conn, user_id, file_type, previous_data, data)
     db.last_write.set(diff)
     try:
         import search_index
@@ -641,18 +675,27 @@ def save(file_type: str, data: dict) -> bool:
 
 
 def _writer() -> tuple:
-    """(via, by, proposal_id, origin) for the write in progress."""
+    """(via, by, proposal_id, origin, batch_id) for the write in progress."""
+    write_via = db.current_write_via.get()
+    if write_via:
+        return write_via, "", None, "user_stated", None
     proposal = db.current_proposal.get()
     if proposal:
         origin = proposal.get("origin") or "agent_proposed"
-        return "review", proposal.get("by") or "", proposal.get("id"), origin
+        return (
+            "review",
+            proposal.get("by") or "",
+            proposal.get("id"),
+            origin,
+            proposal.get("batch_id"),
+        )
     client = db.current_client.get()
     if client:
         # "Claude Desktop 0.9.2" -> "Claude Desktop": the version says nothing
         # to the reader, and would make one app look like several.
         name = re.sub(r"\s+v?\d[\w.+-]*$", "", client)
-        return "assistant", "" if name == "unknown" else name, None, "agent_direct"
-    return "editor", "", None, "user_stated"
+        return "assistant", "" if name == "unknown" else name, None, "agent_direct", None
+    return "editor", "", None, "user_stated", None
 
 
 def _record_provenance(conn, user_id: str, diff: dict) -> None:
@@ -661,7 +704,7 @@ def _record_provenance(conn, user_id: str, diff: dict) -> None:
     An add for an id that already has a row -- a restore bringing back a
     removed entry -- is recorded as a change, so the entry keeps its origin.
     """
-    via, by, proposal_id, origin = _writer()
+    via, by, proposal_id, origin, _batch_id = _writer()
     with conn.cursor() as cur:
         if diff["added"]:
             cur.executemany(
@@ -683,6 +726,58 @@ def _record_provenance(conn, user_id: str, diff: dict) -> None:
                 "     changed_at = now(),"
                 "     origin = coalesce(persona_provenance.origin, excluded.origin)",
                 [(user_id, eid, by, via, origin) for eid in diff["changed"]],
+            )
+
+
+def _record_revisions(
+    conn, user_id: str, file_type: str, before: dict, after: dict
+) -> None:
+    """Record per-entity add/update/remove revisions atomically inside save()."""
+    old_map = _entities_with_list_key(file_type, before)
+    new_map = _entities_with_list_key(file_type, after)
+    rows: list[tuple] = []
+    for eid, (list_key, new_ent) in new_map.items():
+        if eid not in old_map:
+            rows.append((eid, list_key, "add", None, json.dumps(new_ent)))
+        else:
+            _old_lk, old_ent = old_map[eid]
+            if _changed_fields(old_ent, new_ent):
+                rows.append(
+                    (eid, list_key, "update", json.dumps(old_ent), json.dumps(new_ent))
+                )
+    for eid, (list_key, old_ent) in old_map.items():
+        if eid not in new_map:
+            rows.append((eid, list_key, "remove", json.dumps(old_ent), None))
+
+    if not rows:
+        return
+
+    via, by, proposal_id, origin, batch_id = _writer()
+    with conn.cursor() as cur:
+        cur.executemany(
+            "insert into persona_entity_revisions"
+            " (user_id, entity_id, file_type, list_key, op, before_data, after_data,"
+            "  written_by, via, origin, proposal_id, batch_id)"
+            " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            [
+                (
+                    user_id, eid, file_type, lk, op, bdata, adata,
+                    by, via, origin, proposal_id, batch_id,
+                )
+                for eid, lk, op, bdata, adata in rows
+            ],
+        )
+        for eid in sorted({r[0] for r in rows}):
+            cur.execute(
+                "delete from persona_entity_revisions"
+                " where user_id = %s and entity_id = %s"
+                "   and id not in ("
+                "     select id from persona_entity_revisions"
+                "      where user_id = %s and entity_id = %s"
+                "      order by created_at desc, id desc"
+                "      limit %s"
+                "   )",
+                (user_id, eid, user_id, eid, ENTITY_REVISIONS_KEEP),
             )
 
 
@@ -843,6 +938,422 @@ def revert(file_type: str, history_id: int) -> bool:
     if row is None:
         return False
     return save(file_type, copy.deepcopy(row["data"]))
+
+
+def parse_as_of(raw: str) -> datetime:
+    """Parse a strict ISO-8601 timestamp into a timezone-aware UTC datetime."""
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError("Invalid as_of timestamp: expected ISO-8601 string")
+    s = raw.strip()
+    if not _ISO_AS_OF_RE.match(s):
+        raise ValueError(f"Invalid as_of timestamp '{raw}': expected ISO-8601 format")
+    if s.endswith(("Z", "z")):
+        s = s[:-1] + "+00:00"
+    dt = datetime.fromisoformat(s)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def format_as_of(dt: datetime) -> str:
+    """Normalize a datetime to UTC ISO-8601 with trailing 'Z'."""
+    utc_dt = dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+    return utc_dt.isoformat().replace("+00:00", "Z")
+
+
+def _apply_entity_target(items: list, entity_id: str, target: dict | None) -> list:
+    """Apply a point-in-time or reverted entity state into `items`."""
+    if target is None:
+        return [
+            it for it in items
+            if not (isinstance(it, dict) and it.get("id") == entity_id)
+        ]
+    updated = []
+    replaced = False
+    for it in items:
+        if isinstance(it, dict) and it.get("id") == entity_id:
+            if not replaced:
+                updated.append(copy.deepcopy(target))
+                replaced = True
+        else:
+            updated.append(it)
+    if not replaced:
+        updated.append(copy.deepcopy(target))
+    return updated
+
+
+def load_as_of(file_type: str, as_of: datetime) -> tuple[dict, dict]:
+    """Reconstruct one persona section as of `as_of` (UTC datetime).
+
+    Combines the whole-section `persona_history` base snapshot (covering
+    singletons and pre-revision entities) with `persona_entity_revisions`
+    point-in-time overlays across `spec.id_lists`. Executes at most 3 indexed
+    queries per section and marks `singletons_incomplete=True` when `as_of`
+    predates a full `HISTORY_KEEP` window.
+    """
+    if file_type not in VALID_FILES:
+        return {"error": f"{file_type} not found"}, {"singletons_incomplete": False}
+
+    as_of_utc = (
+        as_of.replace(tzinfo=timezone.utc)
+        if as_of.tzinfo is None
+        else as_of.astimezone(timezone.utc)
+    )
+    user_id = db.current_user_id.get()
+    spec = sections.SECTION_REGISTRY.get(file_type)
+
+    with db.get_pool().connection() as conn:
+        snap = conn.execute(
+            """
+            select
+                (select data from persona_history
+                  where user_id = %s and file_type = %s and replaced_at > %s
+                  order by replaced_at asc, id asc limit 1) as hist_data,
+                (select data from persona_data
+                  where user_id = %s and file_type = %s limit 1) as curr_data,
+                (select count(*) from persona_history
+                  where user_id = %s and file_type = %s) as hist_count,
+                (select min(replaced_at) from persona_history
+                  where user_id = %s and file_type = %s) as oldest_replaced_at
+            """,
+            (
+                user_id, file_type, as_of_utc,
+                user_id, file_type,
+                user_id, file_type,
+                user_id, file_type,
+            ),
+        ).fetchone()
+
+        if snap and snap["hist_data"] is not None:
+            base = copy.deepcopy(snap["hist_data"])
+        elif snap and snap["curr_data"] is not None:
+            base = copy.deepcopy(snap["curr_data"])
+        else:
+            base = copy.deepcopy(spec.default) if spec else {}
+
+        hist_count = int(snap["hist_count"]) if snap and snap["hist_count"] is not None else 0
+        oldest_replaced_at = snap["oldest_replaced_at"] if snap else None
+        singletons_incomplete = bool(
+            hist_count >= HISTORY_KEEP
+            and oldest_replaced_at is not None
+            and as_of_utc < oldest_replaced_at
+        )
+
+        if spec and spec.id_lists and isinstance(base, dict):
+            latest_revs = conn.execute(
+                """
+                select distinct on (entity_id)
+                       entity_id, list_key, op, after_data
+                  from persona_entity_revisions
+                 where user_id = %s and file_type = %s and created_at <= %s
+                 order by entity_id, created_at desc, id desc
+                """,
+                (user_id, file_type, as_of_utc),
+            ).fetchall()
+
+            future_added = conn.execute(
+                """
+                select distinct entity_id, list_key
+                  from persona_entity_revisions
+                 where user_id = %s and file_type = %s
+                   and op = 'add' and created_at > %s
+                   and entity_id not in (
+                       select entity_id from persona_entity_revisions
+                        where user_id = %s and file_type = %s and created_at <= %s
+                   )
+                """,
+                (
+                    user_id, file_type, as_of_utc,
+                    user_id, file_type, as_of_utc,
+                ),
+            ).fetchall()
+
+            for rev in latest_revs:
+                lk = rev["list_key"]
+                items = base.get(lk)
+                if not isinstance(items, list):
+                    items = []
+                target = (
+                    None
+                    if rev["op"] == "remove" or rev["after_data"] is None
+                    else rev["after_data"]
+                )
+                base[lk] = _apply_entity_target(items, rev["entity_id"], target)
+
+            for fut in future_added:
+                lk = fut["list_key"]
+                items = base.get(lk)
+                if isinstance(items, list):
+                    base[lk] = _apply_entity_target(items, fut["entity_id"], None)
+
+    return _normalize(file_type, base), {"singletons_incomplete": singletons_incomplete}
+
+
+def entity_as_of(entity_id: str, as_of: datetime) -> dict | None:
+    """Single-entity point-in-time lookup against `persona_entity_revisions`.
+
+    Returns None if the entity was removed or did not exist at/before `as_of`.
+    """
+    as_of_utc = (
+        as_of.replace(tzinfo=timezone.utc)
+        if as_of.tzinfo is None
+        else as_of.astimezone(timezone.utc)
+    )
+    user_id = db.current_user_id.get()
+    with db.get_pool().connection() as conn:
+        row = conn.execute(
+            """
+            select id, file_type, list_key, op, after_data, via, origin, created_at
+              from persona_entity_revisions
+             where user_id = %s and entity_id = %s and created_at <= %s
+             order by created_at desc, id desc
+             limit 1
+            """,
+            (user_id, entity_id, as_of_utc),
+        ).fetchone()
+    if row is None or row["op"] == "remove" or row["after_data"] is None:
+        return None
+    return {
+        "entity_id": entity_id,
+        "section": row["file_type"],
+        "list_key": row["list_key"],
+        "entity": copy.deepcopy(row["after_data"]),
+        "revision_id": int(row["id"]),
+        "via": row["via"],
+        "origin": row["origin"],
+        "created_at": row["created_at"].isoformat(),
+    }
+
+
+def list_batches(limit: int = 20) -> list[dict]:
+    """Newest-first applied proposal batches for the current user."""
+    clamped = max(1, min(int(limit), 50))
+    user_id = db.current_user_id.get()
+    with db.get_pool().connection() as conn:
+        rows = conn.execute(
+            """
+            with batch_agg as (
+                select batch_id,
+                       min(origin) filter (where origin is not null) as origin,
+                       max(written_by) as written_by,
+                       max(created_at) as applied_at,
+                       count(distinct entity_id) as entity_count,
+                       array_agg(distinct file_type order by file_type) as sections,
+                       max(id) as max_rev_id
+                  from persona_entity_revisions
+                 where user_id = %s and batch_id is not null
+                 group by batch_id
+                 order by max(created_at) desc, max(id) desc
+                 limit %s
+            ),
+            batch_entities as (
+                select batch_id, entity_id, max(id) as latest_batch_rev_id
+                  from persona_entity_revisions
+                 where user_id = %s and batch_id = any(select batch_id from batch_agg)
+                 group by batch_id, entity_id
+            ),
+            conflicts as (
+                select distinct be.batch_id
+                  from batch_entities be
+                  join persona_entity_revisions r
+                    on r.user_id = %s
+                   and r.entity_id = be.entity_id
+                   and r.id > be.latest_batch_rev_id
+            )
+            select b.batch_id, b.origin, b.written_by, b.applied_at,
+                   b.entity_count, b.sections,
+                   (c.batch_id is not null) as has_conflicts
+              from batch_agg b
+              left join conflicts c on c.batch_id = b.batch_id
+             order by b.applied_at desc, b.max_rev_id desc
+            """,
+            (user_id, clamped, user_id, user_id),
+        ).fetchall()
+    return [
+        {
+            "batch_id": str(r["batch_id"]),
+            "origin": r["origin"],
+            "written_by": r["written_by"] or None,
+            "applied_at": r["applied_at"].isoformat(),
+            "entity_count": int(r["entity_count"]),
+            "sections": list(r["sections"] or []),
+            "has_conflicts": bool(r["has_conflicts"]),
+        }
+        for r in rows
+    ]
+
+
+def undo_batch(batch_id: str, force: bool = False) -> dict | None:
+    """Undo all entity writes from `batch_id` via persona_store.save() (`via='undo'`).
+
+    Returns None if no revisions exist for `batch_id`, `{"conflict": True,
+    "conflicts": [...]}` if subsequent edits exist and `force=False`, or the
+    undo summary dict on success.
+    """
+    bid = str(uuid.UUID(str(batch_id)))
+    user_id = db.current_user_id.get()
+    with db.get_pool().connection() as conn:
+        revs = conn.execute(
+            """
+            select id, entity_id, file_type, list_key, op, before_data, after_data
+              from persona_entity_revisions
+             where user_id = %s and batch_id = %s
+             order by id asc
+            """,
+            (user_id, bid),
+        ).fetchall()
+        if not revs:
+            return None
+
+        earliest_by_entity: dict[str, dict] = {}
+        latest_id_by_entity: dict[str, int] = {}
+        for rev in revs:
+            eid = rev["entity_id"]
+            if eid not in earliest_by_entity:
+                earliest_by_entity[eid] = rev
+            latest_id_by_entity[eid] = int(rev["id"])
+
+        if not force:
+            eids = list(latest_id_by_entity.keys())
+            max_ids = [latest_id_by_entity[eid] for eid in eids]
+            conflict_rows = conn.execute(
+                """
+                select distinct on (r.entity_id)
+                       r.entity_id, r.file_type,
+                       r.id as latest_revision_id,
+                       r.via as latest_via,
+                       r.created_at as latest_at
+                  from persona_entity_revisions r
+                  join unnest(%s::text[], %s::bigint[]) as t(entity_id, max_id)
+                    on r.entity_id = t.entity_id and r.id > t.max_id
+                 where r.user_id = %s
+                 order by r.entity_id, r.id desc
+                """,
+                (eids, max_ids, user_id),
+            ).fetchall()
+            if conflict_rows:
+                return {
+                    "conflict": True,
+                    "conflicts": [
+                        {
+                            "entity_id": c["entity_id"],
+                            "file_type": c["file_type"],
+                            "latest_revision_id": int(c["latest_revision_id"]),
+                            "latest_via": c["latest_via"],
+                            "latest_at": c["latest_at"].isoformat(),
+                        }
+                        for c in conflict_rows
+                    ],
+                }
+
+    by_section: dict[str, list[dict]] = {}
+    for rev in earliest_by_entity.values():
+        by_section.setdefault(rev["file_type"], []).append(rev)
+
+    reverted_entities: list[str] = []
+    touched_sections: list[str] = []
+    token = db.current_write_via.set("undo")
+    try:
+        for file_type in sorted(by_section):
+            data = load(file_type)
+            for rev in by_section[file_type]:
+                lk = rev["list_key"]
+                items = data.get(lk)
+                if not isinstance(items, list):
+                    items = []
+                target = None if rev["op"] == "add" else rev["before_data"]
+                data[lk] = _apply_entity_target(items, rev["entity_id"], target)
+                reverted_entities.append(rev["entity_id"])
+            save(file_type, data)
+            touched_sections.append(file_type)
+    finally:
+        db.current_write_via.reset(token)
+
+    return {
+        "status": "undone",
+        "batch_id": bid,
+        "reverted_entities": reverted_entities,
+        "sections": touched_sections,
+    }
+
+
+def entity_history(entity_id: str, limit: int = 50) -> list[dict]:
+    """Newest-first per-entity revision timeline for the current user."""
+    clamped = max(1, min(int(limit), 100))
+    user_id = db.current_user_id.get()
+    with db.get_pool().connection() as conn:
+        rows = conn.execute(
+            """
+            select id, op, file_type, list_key, before_data, after_data,
+                   written_by, via, origin, proposal_id, batch_id, created_at
+              from persona_entity_revisions
+             where user_id = %s and entity_id = %s
+             order by created_at desc, id desc
+             limit %s
+            """,
+            (user_id, entity_id, clamped),
+        ).fetchall()
+    return [
+        {
+            "id": int(r["id"]),
+            "op": r["op"],
+            "file_type": r["file_type"],
+            "list_key": r["list_key"],
+            "before_data": r["before_data"],
+            "after_data": r["after_data"],
+            "changed_fields": _changed_fields(r["before_data"], r["after_data"]),
+            "written_by": r["written_by"] or None,
+            "via": r["via"],
+            "origin": r["origin"],
+            "proposal_id": str(r["proposal_id"]) if r["proposal_id"] else None,
+            "batch_id": str(r["batch_id"]) if r["batch_id"] else None,
+            "created_at": r["created_at"].isoformat(),
+        }
+        for r in rows
+    ]
+
+
+def revert_entity(
+    entity_id: str, revision_id: int, state: str = "after"
+) -> dict | None:
+    """Restore one entity to `state` ('after' or 'before') of `revision_id`."""
+    if state not in ("after", "before"):
+        raise ValueError("state must be 'after' or 'before'")
+    user_id = db.current_user_id.get()
+    with db.get_pool().connection() as conn:
+        row = conn.execute(
+            """
+            select id, file_type, list_key, op, before_data, after_data
+              from persona_entity_revisions
+             where id = %s and user_id = %s and entity_id = %s
+            """,
+            (revision_id, user_id, entity_id),
+        ).fetchone()
+    if row is None:
+        return None
+
+    file_type = row["file_type"]
+    lk = row["list_key"]
+    target = row["after_data"] if state == "after" else row["before_data"]
+
+    token = db.current_write_via.set("revert")
+    try:
+        data = load(file_type)
+        items = data.get(lk)
+        if not isinstance(items, list):
+            items = []
+        data[lk] = _apply_entity_target(items, entity_id, target)
+        save(file_type, data)
+    finally:
+        db.current_write_via.reset(token)
+
+    return {
+        "status": "reverted",
+        "entity_id": entity_id,
+        "revision_id": int(revision_id),
+        "section": file_type,
+        "state": state,
+    }
 
 
 def get_all() -> dict:

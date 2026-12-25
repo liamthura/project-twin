@@ -39,6 +39,7 @@ def as_review(proposal: dict, write, *args):
         "id": proposal["id"],
         "by": proposal["proposed_by"],
         "origin": proposal.get("origin") or "agent_proposed",
+        "batch_id": proposal.get("batch_id"),
     })
     try:
         return write(*args)

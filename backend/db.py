@@ -55,6 +55,10 @@ current_client: ContextVar[str] = ContextVar("current_client", default="")
 # the request itself is the web UI's, so current_client is empty.
 current_proposal: ContextVar[dict] = ContextVar("current_proposal", default={})
 
+# Set by REST undo/revert routes around persona_store.save() so entity
+# revisions record via='undo' or via='revert' rather than 'editor'.
+current_write_via: ContextVar[str] = ContextVar("current_write_via", default="")
+
 # What the last persona_store.save() did: {"added": [entity_id],
 # "changed": {entity_id: {field: previous_value}}}.
 #
