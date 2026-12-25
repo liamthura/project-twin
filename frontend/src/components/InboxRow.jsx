@@ -101,11 +101,14 @@ export function tidyChanges(data, target, fill) {
 const SENTENCE_WORDS = 5;
 
 const CATEGORY_LABEL = {
-  secret: "secret",
-  injection: "injection",
-  pii: "pii",
-  instruction_field: "standing instruction",
+  secret: "Secret",
+  injection: "Prompt injection",
+  pii: "PII",
+  instruction_field: "Standing instruction",
 };
+
+const WARNING_BADGE_CLASS =
+  "gap-1 border-amber-300 bg-amber-50 text-xs font-medium text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300";
 
 export default function InboxRow({
   row, packs, packData, busy, onApprove, onReject, selected = false, onSelect, onAdvance, focusProps,
@@ -191,7 +194,13 @@ export default function InboxRow({
       aria-label={`${ACTION_VERB[row.action] || row.action} ${lead}`}
       data-selectable={!draft}
       onKeyDown={onKeyDown}
-      className={`rounded-lg border ${FOCUS_RING}`}
+      className={`rounded-lg border ${
+        isQuarantined
+          ? hasSecret
+            ? "border-destructive/50 bg-destructive/[0.04]"
+            : "border-amber-500/50 bg-amber-50/40 dark:border-amber-500/40 dark:bg-amber-950/20"
+          : ""
+      } ${FOCUS_RING}`}
     >
       {/* Wraps on a phone: the summary takes the full width and the buttons
           the line below it. Never from sm up, where a long title wrapped them
@@ -208,7 +217,7 @@ export default function InboxRow({
           />
         )}
         <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="text-xs text-muted-foreground">
+          <p className="break-words text-xs text-muted-foreground">
             <span className="font-medium text-foreground">
               {ACTION_VERB[row.action] || row.action}
             </span>
@@ -216,7 +225,7 @@ export default function InboxRow({
             {entityPlace(row.entity, packs)}
             {row.proposed_by && <> · from {row.proposed_by}</>}
           </p>
-          <p className="break-words font-medium">
+          <p className="break-words [overflow-wrap:anywhere] font-medium">
             {lead}
             {trail && !changes && (
               <>
@@ -232,7 +241,7 @@ export default function InboxRow({
             <p className="text-muted-foreground">Matches what is already there.</p>
           )}
           {changes?.length > 0 && (
-            <p className={`break-words ${open ? "" : "line-clamp-3"}`}>
+            <p className={`break-words [overflow-wrap:anywhere] ${open ? "" : "line-clamp-3"}`}>
               <span className="text-muted-foreground">{fieldName(changes[0].field)}: </span>
               <Change {...changes[0]} />
               {changes.length > 1 && (
@@ -240,11 +249,11 @@ export default function InboxRow({
               )}
             </p>
           )}
-          {row.rationale && <p className="text-muted-foreground">{row.rationale}</p>}
+          {row.rationale && <p className="break-words [overflow-wrap:anywhere] text-muted-foreground">{row.rationale}</p>}
           {/* Three lines while closed, so one long quote cannot push the
               queue off the screen. */}
           {row.evidence && (
-            <p className={`break-words italic text-muted-foreground ${open ? "" : "line-clamp-3"}`}>
+            <p className={`break-words [overflow-wrap:anywhere] italic text-muted-foreground ${open ? "" : "line-clamp-3"}`}>
               “{row.evidence}”
             </p>
           )}
@@ -253,29 +262,53 @@ export default function InboxRow({
               {flags.map((f, idx) => (
                 <Badge
                   key={`${f.category}-${f.rule}-${f.field}-${idx}`}
-                  variant={f.category === "secret" ? "destructive" : "secondary"}
-                  className="gap-1 text-xs font-normal"
+                  variant={f.category === "secret" ? "destructive" : "outline"}
+                  className={
+                    f.category === "secret"
+                      ? "gap-1 text-xs font-medium"
+                      : WARNING_BADGE_CLASS
+                  }
                 >
-                  <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                  {CATEGORY_LABEL[f.category] || f.category}
-                  {f.field ? ` · ${f.field}` : ""}
+                  <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span className="break-all">
+                    {CATEGORY_LABEL[f.category] || f.category}
+                    {f.field ? ` · ${f.field}` : ""}
+                  </span>
                 </Badge>
               ))}
             </div>
           )}
           {isQuarantined && hasSecret && !draft && (
-            <p className="text-xs text-destructive">
-              Secret detected — edit and remove the secret before approving.
-            </p>
+            <div
+              role="alert"
+              className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive"
+            >
+              <span className="font-medium">
+                Secret detected — edit and remove the secret before approving.
+              </span>
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                className="h-auto p-0 text-xs font-semibold text-destructive underline underline-offset-4 coarse:min-h-0 coarse:min-w-0"
+                onClick={() => {
+                  setOpen(true);
+                  startEdit();
+                }}
+              >
+                Edit to remove secret
+              </Button>
+            </div>
           )}
           {isQuarantined && !hasSecret && (
-            <div className="flex items-center gap-2 pt-1">
+            <div className="mt-1.5 flex items-center gap-2 rounded-md border border-amber-300/70 bg-amber-50/70 px-2.5 py-1.5 dark:border-amber-800/70 dark:bg-amber-950/40">
               <Checkbox
                 id={`ack-${row.id}`}
+                className="tap-target"
                 checked={acknowledged}
                 onCheckedChange={(v) => setAcknowledged(v === true)}
               />
-              <Label htmlFor={`ack-${row.id}`} className="text-xs font-normal">
+              <Label htmlFor={`ack-${row.id}`} className="text-xs font-medium text-foreground">
                 I reviewed this warning — approve anyway
               </Label>
             </div>
@@ -300,7 +333,7 @@ export default function InboxRow({
           className="text-emerald-700 hover:bg-success/10 hover:text-emerald-700 dark:text-emerald-300 dark:hover:text-emerald-300"
           aria-label={`Approve ${lead}`}
         >
-          <Check className="h-4 w-4" />
+          <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
           Approve
         </Button>
         {/* Colour alone is not an accessible signal, which is what the
@@ -310,7 +343,7 @@ export default function InboxRow({
           className="text-destructive hover:bg-destructive/10 hover:text-destructive"
           aria-label={`Reject ${lead}`}
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4 shrink-0" aria-hidden="true" />
           Reject
         </Button>
         <Button
@@ -318,7 +351,8 @@ export default function InboxRow({
           aria-expanded={open} aria-label={`Details for ${lead}`}
         >
           <ChevronDown
-            className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
+            className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+            aria-hidden="true"
           />
         </Button>
         </span>
@@ -391,8 +425,8 @@ export default function InboxRow({
                 const change = changes?.find((c) => c.field === field);
                 return (
                   <Fragment key={field}>
-                    <dt className="text-muted-foreground">{fieldName(field)}</dt>
-                    <dd className="min-w-0 break-words">
+                    <dt className="shrink-0 text-muted-foreground">{fieldName(field)}</dt>
+                    <dd className="min-w-0 break-words [overflow-wrap:anywhere]">
                       {change ? <Change {...change} /> : renderValue(value)}
                     </dd>
                   </Fragment>

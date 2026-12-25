@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Loader2, LogOut, User } from "lucide-react";
 
+import { FOCUS_RING } from "@/components/controls";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -199,18 +200,20 @@ export function AccountPanel({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/50 p-3 text-sm">
-        <span className="flex items-center gap-2">
-          <User className="h-4 w-4 text-muted-foreground" />
-          Signed in as <strong>{username || "your account"}</strong>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/50 p-3 text-sm">
+        <span className="flex min-w-0 items-center gap-2">
+          <User className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="truncate">
+            Signed in as <strong>{username || "your account"}</strong>
+          </span>
         </span>
         <Button
           variant="ghost"
           size="sm"
           onClick={handleSignOut}
-          className="text-muted-foreground hover:text-foreground"
+          className="shrink-0 text-muted-foreground hover:text-foreground"
         >
-          <LogOut className="h-3.5 w-3.5" />
+          <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           Sign out
         </Button>
       </div>
@@ -223,15 +226,16 @@ export function AccountPanel({
         <div className="border-t pt-4">
           <button
             type="button"
+            aria-expanded={showPasswordForm}
             onClick={() => setShowPasswordForm((v) => !v)}
             // tap-target: the row draws 20px tall; a phone needs 44 to hit it.
-            className="tap-target flex w-full items-center justify-between text-sm font-medium"
+            className={`tap-target flex w-full items-center justify-between rounded-md text-sm font-medium ${FOCUS_RING}`}
           >
             Change password
             {showPasswordForm ? (
-              <ChevronUp className="h-4 w-4 text-muted-foreground" />
+              <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             ) : (
-              <ChevronDown className="h-4 w-4 text-muted-foreground" />
+              <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             )}
           </button>
           {showPasswordForm && (
@@ -271,11 +275,11 @@ export function AccountPanel({
                 />
               </div>
               {passwordError && (
-                <p className="text-xs text-destructive">{passwordError}</p>
+                <p role="alert" className="text-xs text-destructive">{passwordError}</p>
               )}
               <Button type="submit" size="sm" disabled={passwordSaving}>
                 {passwordSaving ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
                   "Update password"
                 )}

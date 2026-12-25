@@ -138,4 +138,14 @@ describe("HistoryPanel", () => {
     await restoreFrom(0);
     await waitFor(() => expect(onRestored).toHaveBeenCalledWith("preferences"));
   });
+
+  it("clears an open restore preview when switching sections", async () => {
+    const { rerender } = render(<HistoryPanel fixedSection="projects" pack={projects} />);
+    const [first] = await screen.findAllByRole("button", { name: /restore this/i });
+    fireEvent.click(first);
+    expect(await screen.findByText("Restoring this would:")).toBeInTheDocument();
+
+    rerender(<HistoryPanel fixedSection="profile" pack={packs.find((p) => p.key === "profile")} />);
+    expect(screen.queryByText("Restoring this would:")).not.toBeInTheDocument();
+  });
 });

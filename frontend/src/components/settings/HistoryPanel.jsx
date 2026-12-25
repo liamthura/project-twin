@@ -53,6 +53,10 @@ export function HistoryPanel({ fixedSection = null, sectionTitle = null, pack = 
   const [preview, setPreview] = useState(null);
 
   useEffect(() => {
+    if (fixedSection) setSection(fixedSection);
+  }, [fixedSection]);
+
+  useEffect(() => {
     if (fixedSection) return undefined;
     let cancelled = false;
     api("/settings")
@@ -92,6 +96,7 @@ export function HistoryPanel({ fixedSection = null, sectionTitle = null, pack = 
   };
 
   useEffect(() => {
+    setPreview(null);
     load(section);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [section]);
@@ -162,13 +167,13 @@ export function HistoryPanel({ fixedSection = null, sectionTitle = null, pack = 
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Loading history
+        <div role="status" className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          Loading history…
         </div>
       ) : versions.length === 0 ? (
         <EmptyState>
-          <History className="mx-auto mb-2 h-5 w-5 opacity-60" />
+          <History className="mx-auto mb-2 h-5 w-5 opacity-60" aria-hidden="true" />
           Nothing to restore yet. A version appears here the next time something
           changes this section.
         </EmptyState>
@@ -176,12 +181,12 @@ export function HistoryPanel({ fixedSection = null, sectionTitle = null, pack = 
         <div className="divide-y rounded-lg border">
           {versions.map((version) => (
             <div key={version.id}>
-            <div className="flex items-center justify-between gap-3 p-3">
-              <div className="space-y-0.5">
-                <p className="text-sm font-medium">
+            <div className="flex flex-wrap items-center justify-between gap-3 p-3 sm:flex-nowrap">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p className="text-sm font-medium tabular-nums">
                   {whenText(version.replaced_at)}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="break-words text-xs tabular-nums text-muted-foreground">
                   {version.entity_count}{" "}
                   {version.entity_count === 1 ? "entry" : "entries"}
                   {version.written_by
@@ -200,7 +205,7 @@ export function HistoryPanel({ fixedSection = null, sectionTitle = null, pack = 
                   disabled={reverting !== null}
                   onClick={() => openPreview(version)}
                 >
-                  <Undo2 className="h-3.5 w-3.5" />
+                  <Undo2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   Restore this
                 </Button>
               )}
@@ -228,9 +233,9 @@ function RestorePreview({ preview, reverting, onCancel, onRestore }) {
   return (
     <div data-restore-preview className="space-y-3 border-t bg-muted/30 p-3 text-sm">
       {loading ? (
-        <p className="flex items-center gap-2 text-muted-foreground">
+        <p role="status" className="flex items-center gap-2 text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          Working out what would change
+          Working out what would change…
         </p>
       ) : groups === null ? (
         <p className="text-muted-foreground">
@@ -247,18 +252,18 @@ function RestorePreview({ preview, reverting, onCancel, onRestore }) {
               <p className="text-xs font-medium text-muted-foreground">{g.title}</p>
               <ul className="space-y-1">
                 {g.back.map((name) => (
-                  <li key={`b:${name}`}>
+                  <li key={`b:${name}`} className="break-words [overflow-wrap:anywhere]">
                     <span className="font-medium text-emerald-700 dark:text-emerald-300">Bring back</span> {name}
                   </li>
                 ))}
                 {g.removed.map((name) => (
-                  <li key={`r:${name}`}>
+                  <li key={`r:${name}`} className="break-words [overflow-wrap:anywhere]">
                     <span className="font-medium text-destructive">Remove</span> {name}{" "}
                     <span className="text-muted-foreground">(added since)</span>
                   </li>
                 ))}
                 {g.changed.map((c) => (
-                  <li key={`c:${c.name}`}>
+                  <li key={`c:${c.name}`} className="break-words [overflow-wrap:anywhere]">
                     {c.name && (
                       <>
                         <span className="font-medium">Change</span> {c.name}
@@ -266,8 +271,11 @@ function RestorePreview({ preview, reverting, onCancel, onRestore }) {
                     )}
                     <ul className={c.name ? "mt-0.5 pl-4" : ""}>
                       {c.fields.map((f) => (
-                        <li key={f.field} className="break-words text-xs text-muted-foreground">
-                          {f.field}: {f.from} → {f.to}
+                        <li key={f.field} className="break-words [overflow-wrap:anywhere] text-xs text-muted-foreground">
+                          {f.field}: {f.from}
+                          <span aria-hidden="true"> → </span>
+                          <span className="sr-only"> becomes </span>
+                          {f.to}
                         </li>
                       ))}
                     </ul>
@@ -278,21 +286,20 @@ function RestorePreview({ preview, reverting, onCancel, onRestore }) {
           ))}
         </>
       )}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onCancel}>
           Cancel
         </Button>
         <Button
-          variant="outline"
+          variant="destructive"
           size="sm"
-          className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
           disabled={loading || matches || reverting}
           onClick={onRestore}
         >
           {reverting ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
           ) : (
-            <Undo2 className="h-3.5 w-3.5" />
+            <Undo2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           )}
           Restore this
         </Button>

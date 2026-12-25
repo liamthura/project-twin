@@ -1,3 +1,5 @@
+import { AlertTriangle } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,6 +45,13 @@ export function startingValues(target, note, fill) {
 export function missingRequired(target, values) {
   return (target?.fields || []).filter((f) => f.required && !String(values?.[f.key] ?? "").trim());
 }
+
+const CATEGORY_LABEL = {
+  secret: "Secret",
+  injection: "Prompt injection",
+  pii: "PII",
+  instruction_field: "Standing instruction",
+};
 
 /** What a promote sends: the values given, trimmed, and nothing left blank. */
 export function promotedData(values) {
@@ -101,6 +110,8 @@ export default function PromoteDialog({
     const t = sec?.targets.find((x) => x.entity === s.entity);
     return t ? [{ s, sec, t }] : [];
   });
+  const flags = Array.isArray(promoting?.row?.integrity_flags) ? promoting.row.integrity_flags : [];
+  const hasSecret = flags.some((f) => f.category === "secret");
 
   return (
     <Dialog open={Boolean(promoting)} onOpenChange={(o) => !o && onCancel()}>
@@ -114,6 +125,39 @@ export default function PromoteDialog({
         </DialogHeader>
 
         <div className="space-y-4">
+          {flags.length > 0 && (
+            <div
+              role="alert"
+              className={`space-y-2 rounded-md border p-3 text-xs ${
+                hasSecret
+                  ? "border-destructive/40 bg-destructive/10 text-destructive"
+                  : "border-amber-300 bg-amber-50/70 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+              }`}
+            >
+              <div className="flex flex-wrap items-center gap-1.5">
+                {flags.map((f, idx) => (
+                  <Badge
+                    key={`${f.category}-${f.rule}-${f.field}-${idx}`}
+                    variant={f.category === "secret" ? "destructive" : "outline"}
+                    className={
+                      f.category === "secret"
+                        ? "gap-1 text-xs font-medium"
+                        : "gap-1 border-amber-300 bg-amber-50 text-xs font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                    }
+                  >
+                    <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    {CATEGORY_LABEL[f.category] || f.category}
+                    {f.field ? ` · ${f.field}` : ""}
+                  </Badge>
+                ))}
+              </div>
+              <p className="font-medium">
+                {hasSecret
+                  ? "Secret detected — remove the secret from the fields below before promoting."
+                  : "Flagged by Memory Integrity Guard. Review the fields below before promoting."}
+              </p>
+            </div>
+          )}
           {suggested.length > 0 && (
             <div className="space-y-1.5">
               <p id="promote-suggested" className="text-sm font-medium">Suggested</p>

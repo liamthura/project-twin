@@ -89,11 +89,12 @@ export function AppsPanel({ isOpen }) {
         other client that signed in with your account.
       </p>
       {loading ? (
-        <div className="flex items-center justify-center py-6 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" />
+        <div role="status" className="flex items-center justify-center py-6 text-muted-foreground">
+          <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+          <span className="sr-only">Loading connected apps…</span>
         </div>
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <p role="alert" className="text-sm text-destructive">{error}</p>
       ) : (
         <ConnectedApps grants={grants} onRevoke={handleRevoke} />
       )}

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, Fragment } from "react";
-import { Keyboard } from "lucide-react";
+import { AlertTriangle, Keyboard } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -717,25 +717,40 @@ export default function ProposalsPanel({
       <div className="flex items-center justify-between gap-2">
       <Tabs value={kind} onValueChange={setKind}>
         <TabsList>
-          {visibleKinds.map((k) => (
-            <TabsTrigger key={k.key} value={k.key}>
-              {k.label}
-              {/* Both the space and the margin are needed, at different
-                  layers. The whitespace text node is what makes the accessible
-                  name "Inbox 3" rather than "Inbox3" -- but TabsTrigger is
-                  inline-flex, and a whitespace-only text node never becomes a
-                  flex item, so on screen it contributes nothing. The margin is
-                  what you actually see. */}
-              {counts[k.key] > 0 && (
-                <>
-                  {" "}
-                  <span className="ml-1.5 text-xs text-muted-foreground">
-                    {counts[k.key]}
-                  </span>
-                </>
-              )}
-            </TabsTrigger>
-          ))}
+          {visibleKinds.map((k) => {
+            const isQuarantinedTab = k.key === "quarantined";
+            return (
+              <TabsTrigger key={k.key} value={k.key} className="px-3 sm:px-4">
+                {isQuarantinedTab && (
+                  <AlertTriangle
+                    className="mr-1.5 h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400"
+                    aria-hidden="true"
+                  />
+                )}
+                {k.label}
+                {/* Both the space and the margin are needed, at different
+                    layers. The whitespace text node is what makes the accessible
+                    name "Inbox 3" rather than "Inbox3" -- but TabsTrigger is
+                    inline-flex, and a whitespace-only text node never becomes a
+                    flex item, so on screen it contributes nothing. The margin is
+                    what you actually see. */}
+                {counts[k.key] > 0 && (
+                  <>
+                    {" "}
+                    <span
+                      className={`ml-1.5 text-xs tabular-nums ${
+                        isQuarantinedTab
+                          ? "font-semibold text-amber-800 dark:text-amber-300"
+                          : "text-muted-foreground"
+                      }`}
+                    >
+                      {counts[k.key]}
+                    </span>
+                  </>
+                )}
+              </TabsTrigger>
+            );
+          })}
         </TabsList>
       </Tabs>
       {/* Not on a touch screen, where there is no keyboard to use them, nor
@@ -780,7 +795,7 @@ export default function ProposalsPanel({
         </DialogContent>
       </Dialog>
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
       {rows.length > 0 && kind !== "quarantined" && (
         <div className="flex items-center gap-2 px-3 text-sm text-muted-foreground">
@@ -945,16 +960,24 @@ export default function ProposalsPanel({
                 className="space-y-2.5 rounded-lg border bg-muted/20 p-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs">
+                  <div className="min-w-0 break-words text-xs">
                     <span className="font-medium text-foreground">Import batch · {label}</span>
                     {meta && (
-                      <span className="ml-2 text-muted-foreground">
-                        {meta.pending_entity} entities · {meta.pending_note} notes
-                        {meta.quarantined > 0 && ` · ${meta.quarantined} quarantined`}
+                      <span className="ml-2 tabular-nums text-muted-foreground">
+                        {meta.pending_entity} {meta.pending_entity === 1 ? "entity" : "entities"} ·{" "}
+                        {meta.pending_note} {meta.pending_note === 1 ? "note" : "notes"}
+                        {meta.quarantined > 0 && (
+                          <>
+                            {" · "}
+                            <span className="whitespace-nowrap font-medium text-amber-800 dark:text-amber-300">
+                              {meta.quarantined} quarantined
+                            </span>
+                          </>
+                        )}
                       </span>
                     )}
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex shrink-0 flex-wrap gap-1.5">
                     {kind === "entity" && (
                       <Button
                         size="sm"
