@@ -154,7 +154,7 @@ export function MobileTabBar({
             <SheetTitle>Persona sections</SheetTitle>
             <SheetDescription>Jump to any section of your persona.</SheetDescription>
           </SheetHeader>
-          <ul className="space-y-1">
+          <ul className="space-y-2">
             {packs.map((pack) => {
               const Icon = packIcon(pack.key);
               const isActive = activeSection === pack.key;
@@ -178,7 +178,7 @@ export function MobileTabBar({
                     )}
                   </button>
                   {bands.length > 0 && (
-                    <ul className="ml-6 mt-1 space-y-1 border-l border-border pl-3">
+                    <ul className="ml-6 mt-2 space-y-2 border-l border-border pl-3">
                       {bands.map((band) => (
                         <li key={band.id}>
                           <button
@@ -201,8 +201,8 @@ export function MobileTabBar({
               );
             })}
           </ul>
-          <hr className="my-3 border-border" />
-          <div className="space-y-1">
+          <hr className="my-4 border-border" />
+          <div className="space-y-2">
             <button
               type="button"
               onClick={() => choose("history", null)}
@@ -231,7 +231,7 @@ export function MobileTabBar({
             <SheetTitle>MCP Control Room</SheetTitle>
             <SheetDescription>Assistants, skills, cards, and data boundaries.</SheetDescription>
           </SheetHeader>
-          <ul className="space-y-1">
+          <ul className="space-y-2">
             <li>
               <button
                 type="button"
@@ -294,7 +294,7 @@ export function MobileTabBar({
               </button>
             </li>
           </ul>
-          <hr className="my-3 border-border" />
+          <hr className="my-4 border-border" />
           <button
             type="button"
             onClick={() => choose("settings", "account")}

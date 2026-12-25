@@ -76,6 +76,28 @@ describe("AssistantPreviewDrawer", () => {
     );
   });
 
+  it("renders tokens_full_persona and trim_reason from /api/mcp/preview receipts", async () => {
+    previewMcpContext.mockResolvedValueOnce({
+      profile: { name: "Liam" },
+      receipt: {
+        tokens_returned: 300,
+        tokens_full_persona: 4000,
+        saved_pct: 92.0,
+        trim_reason: "budget",
+      },
+    });
+
+    render(<AssistantPreviewDrawer open onOpenChange={vi.fn()} />);
+    await screen.findByText(/Compact summary\./);
+
+    fireEvent.click(screen.getByRole("button", { name: "Minimal" }));
+    expect(await screen.findByText(/300 \/ 4,000t · 0 secrets/i)).toBeInTheDocument();
+    expect(screen.getByText(/92% smaller than full scope/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Trimmed to stay within the requested context scope/i),
+    ).toBeInTheDocument();
+  });
+
   it("hard-blocks 422 credential_like_text without rendering secret content", async () => {
     const err = new Error("credential_like_text");
     err.status = 422;

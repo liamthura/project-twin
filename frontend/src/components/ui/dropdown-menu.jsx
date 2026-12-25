@@ -44,7 +44,7 @@ function DropdownMenuItem({ className, variant = "default", ref, ...props }) {
       data-slot="dropdown-menu-item"
       data-variant={variant}
       className={cn(
-        "relative flex cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-[13px] leading-[1.3] outline-none transition-colors coarse:py-3",
+        "relative flex cursor-default select-none items-center gap-2 rounded-md px-2 py-1.5 text-[13px] leading-[1.3] outline-none transition-colors max-md:min-h-[44px] max-md:px-2.5 max-md:text-sm coarse:py-3",
         "focus:bg-secondary focus:text-foreground",
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         variant === "destructive" &&

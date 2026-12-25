@@ -281,7 +281,7 @@ export function AccountPanel({
             aria-expanded={showPasswordForm}
             onClick={() => setShowPasswordForm((v) => !v)}
             // tap-target: the row draws 20px tall; a phone needs 44 to hit it.
-            className={`tap-target flex w-full items-center justify-between rounded-md text-sm font-medium ${FOCUS_RING}`}
+            className={`tap-target flex max-md:min-h-[44px] w-full items-center justify-between rounded-md text-sm font-medium ${FOCUS_RING}`}
           >
             Change password
             {showPasswordForm ? (

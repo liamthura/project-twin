@@ -13,7 +13,11 @@
  * restoring until one looked right.
  */
 import { useEffect, useState } from "react";
-import { History, Loader2, Undo2 } from "lucide-react";
+import {
+  ArrowCounterClockwiseIcon,
+  CircleNotchIcon,
+  ClockCounterClockwiseIcon,
+} from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -170,12 +174,17 @@ export function HistoryPanel({ fixedSection = null, sectionTitle = null, pack = 
 
       {loading ? (
         <div role="status" className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          <CircleNotchIcon size={16} weight="regular" className="animate-spin" aria-hidden="true" />
           Loading history…
         </div>
       ) : versions.length === 0 ? (
         <EmptyState>
-          <History className="mx-auto mb-2 h-5 w-5 opacity-60" aria-hidden="true" />
+          <ClockCounterClockwiseIcon
+            size={20}
+            weight="regular"
+            className="mx-auto mb-2 opacity-60"
+            aria-hidden="true"
+          />
           Nothing to restore yet. A version appears here the next time something
           changes this section.
         </EmptyState>
@@ -207,7 +216,12 @@ export function HistoryPanel({ fixedSection = null, sectionTitle = null, pack = 
                   disabled={reverting !== null}
                   onClick={() => openPreview(version)}
                 >
-                  <Undo2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <ArrowCounterClockwiseIcon
+                    size={14}
+                    weight="regular"
+                    className="shrink-0"
+                    aria-hidden="true"
+                  />
                   Restore this
                 </Button>
               )}
@@ -236,7 +250,7 @@ function RestorePreview({ preview, reverting, onCancel, onRestore }) {
     <div data-restore-preview className="space-y-3 border-t bg-muted/30 p-3 text-sm">
       {loading ? (
         <p role="status" className="flex items-center gap-2 text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          <CircleNotchIcon size={16} weight="regular" className="animate-spin" aria-hidden="true" />
           Working out what would change…
         </p>
       ) : groups === null ? (
@@ -299,9 +313,9 @@ function RestorePreview({ preview, reverting, onCancel, onRestore }) {
           onClick={onRestore}
         >
           {reverting ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            <CircleNotchIcon size={14} weight="regular" className="animate-spin" aria-hidden="true" />
           ) : (
-            <Undo2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <ArrowCounterClockwiseIcon size={14} weight="regular" className="shrink-0" aria-hidden="true" />
           )}
           Restore this
         </Button>

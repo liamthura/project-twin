@@ -85,7 +85,8 @@ describe("TrustPanel", () => {
     render(<TrustPanel />);
 
     const ledger = await screen.findByRole("region", { name: "Data boundaries" });
-    expect(await within(ledger).findByText("External services active")).toBeInTheDocument();
+    const status = ledger.querySelector('[data-slot="data-boundaries-status"]');
+    expect(status).toHaveTextContent("typesafe · openai_compat");
     expect(within(ledger).getByText("typesafe")).toBeInTheDocument();
     expect(within(ledger).getByText("openai_compat")).toBeInTheDocument();
   });

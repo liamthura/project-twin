@@ -169,7 +169,17 @@ export function TrustPanel({
     externalServers.push(`Email (${egress.email})`);
   }
   const hasExternalEmbeddings = Boolean(egress?.embeddings && egress.embeddings !== "none");
-  const isLocalOnly = externalServers.length === 0 && !hasExternalEmbeddings;
+  const activeProviderNames = [];
+  if (egress?.routing_fill && egress.routing_fill !== "none") {
+    activeProviderNames.push(egress.routing_fill);
+  }
+  if (egress?.email && egress.email !== "none") {
+    activeProviderNames.push(egress.email);
+  }
+  if (hasExternalEmbeddings) {
+    activeProviderNames.push(egress.embeddings);
+  }
+  const isLocalOnly = activeProviderNames.length === 0;
 
   // Determine honest MCP schema sync posture from watchtower activity
   const activityRows = Array.isArray(watchtower?.activity) ? watchtower.activity : [];
@@ -284,7 +294,7 @@ export function TrustPanel({
                 isLocalOnly ? "bg-verdigris" : "bg-clay"
               }`}
             />
-            {isLocalOnly ? "Local only" : "External services active"}
+            {isLocalOnly ? "Local only" : activeProviderNames.join(" · ")}
           </span>
         </div>
 

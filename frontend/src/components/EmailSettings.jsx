@@ -155,7 +155,7 @@ export function EmailSettings({ addEmailRequest = 0 }) {
         </div>
 
         {!editing && (
-          <Button variant="outline" size="sm" onClick={startEditing}>
+          <Button variant="outline" size="sm" className="shrink-0" onClick={startEditing}>
             {placeholder ? "Add email" : "Change"}
           </Button>
         )}

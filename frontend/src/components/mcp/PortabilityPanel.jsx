@@ -525,11 +525,12 @@ export function PortabilityPanel({
               <button
                 key={b}
                 type="button"
+                aria-label={`${b} tokens`}
                 aria-pressed={primeBudget === b}
                 onClick={() => handlePrimeBudgetChange(b)}
                 className={`mygist-seg-thumb inline-flex h-[30px] items-center justify-center whitespace-nowrap px-2.5 text-xs font-medium tabular-nums max-md:h-11 max-md:min-h-[44px] max-md:text-sm sm:px-3 ${FOCUS_RING}`}
               >
-                {b} tokens
+                {b}t
               </button>
             ))}
           </div>
@@ -760,6 +761,14 @@ export function PortabilityPanel({
           </p>
         )}
 
+        <div className="space-y-1 rounded-md border border-border bg-secondary/40 p-3 text-xs leading-relaxed text-muted-foreground">
+          <p className="font-medium text-foreground">Step 3: Review before anything is saved</p>
+          <p>
+            Imports are queued as pending suggestions in Review. Approve or reject them there;
+            flagged items stay quarantined until you decide.
+          </p>
+        </div>
+
         {memoryResult?.counts && (
           <div
             role="status"
@@ -814,11 +823,12 @@ export function PortabilityPanel({
       >
         <div className="space-y-1">
           <h2 id="markdown-export-heading" className="text-[14.5px] font-semibold text-foreground">
-            MyGist Card &amp; Markdown export
+            MyGist Card (<span className="font-mono text-[13.5px]">mygist-card/v1</span>) &amp;
+            Markdown export
           </h2>
           <p className="text-xs leading-[1.45] text-muted-foreground">
-            Export a snapshot of your persona as one Markdown file or a portable MyGist Card
-            (JSON) at the detail level you choose.
+            Export a snapshot of your persona as one Markdown file (NAME.md) or a portable
+            mygist-card/v1 JSON Card at the detail level you choose.
           </p>
         </div>
 

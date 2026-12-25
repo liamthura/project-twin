@@ -87,12 +87,13 @@ export function AssistantPreviewDrawer({
           );
           setReceipt({
             tokens: r?.tokens_returned ?? null,
-            budget: r?.tokens_baseline ?? null,
+            budget: r?.tokens_full_persona ?? r?.tokens_baseline ?? null,
             savedPct: typeof r?.saved_pct === "number" ? r.saved_pct : null,
             trimmed: Boolean(r?.trimmed || r?.trim_reason),
             trimReason:
-              r?.trim_reason ||
-              (r?.trimmed ? "Trimmed to fit the requested context scope." : null),
+              r?.trim_reason === "budget"
+                ? "Trimmed to stay within the requested context scope."
+                : r?.trim_reason || (r?.trimmed ? "Trimmed to fit the requested context scope." : null),
             version: null,
             endpoint: `mygist://mcp/preview/${requestArgs.scope}`,
           });
@@ -289,7 +290,7 @@ export function AssistantPreviewDrawer({
                 size="sm"
                 onClick={handleDownload}
                 disabled={!content || loading}
-                className="w-full sm:w-auto"
+                className="w-full sm:w-[112px]"
               >
                 <DownloadSimpleIcon size={14} weight="regular" aria-hidden="true" />
                 Download

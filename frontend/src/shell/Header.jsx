@@ -103,7 +103,7 @@ export function Header({
     <>
       <div className="mygist-edge-strip" aria-hidden="true" />
       <header className="sticky top-0 z-20 border-b border-border bg-card pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex h-[60px] max-w-6xl items-center justify-between gap-1.5 px-3 sm:gap-3 sm:px-4">
+        <div className="mx-auto flex h-[60px] max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4">
           {onNavigateHome ? (
             <button
               type="button"
@@ -139,7 +139,7 @@ export function Header({
             </button>
           )}
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             {saveState && (
               <div
                 data-save-state={saveState}

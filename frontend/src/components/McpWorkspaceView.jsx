@@ -85,7 +85,7 @@ export function McpWorkspaceView({
             <TabsTrigger
               key={item.id}
               value={item.id}
-              className="px-2 text-[12.5px] max-md:min-h-[44px] min-[360px]:px-3 sm:px-4 sm:text-sm"
+              className="px-1.5 text-[12.5px] max-md:min-h-[44px] min-[360px]:px-2.5 sm:px-4 sm:text-sm"
             >
               {item.label}
             </TabsTrigger>
