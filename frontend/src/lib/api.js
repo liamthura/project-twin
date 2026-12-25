@@ -342,6 +342,11 @@ async function exportCard(level = "standard") {
   return api(`/export/card?level=${encodeURIComponent(level)}`);
 }
 
+// Render a bounded always-on Prime card (`MYGIST-PRIME.md`).
+async function exportPrime(budget = 600) {
+  return api(`/export/prime?budget=${encodeURIComponent(budget)}`);
+}
+
 // Static prompt users copy into ChatGPT/Claude/Gemini to export saved memories.
 async function getImportPrompt() {
   return api("/import/prompt");
@@ -772,6 +777,7 @@ export {
   exportData,
   exportPersona,
   exportCard,
+  exportPrime,
   getImportPrompt,
   importMemory,
   listIntegrityAudit,

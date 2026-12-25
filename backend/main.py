@@ -62,6 +62,7 @@ import mcp_activity
 import memory_import
 import watchtower
 import persona_export
+import persona_prime
 import persona_store
 import filling
 import proposal_resolution
@@ -1175,6 +1176,27 @@ async def export_persona_card(level: str = "standard"):
             status_code=422,
             content={"error": "credential_like_text", "field": exc.field},
         )
+
+
+@app.get("/api/export/prime")
+async def export_persona_prime(budget: int = persona_prime.DEFAULT_BUDGET):
+    """Render the current user's bounded always-on Prime card (`MYGIST-PRIME.md`)."""
+    try:
+        result = persona_prime.build_prime(budget=budget)
+    except persona_export.CredentialLikeTextError as exc:
+        return JSONResponse(
+            status_code=422,
+            content={"error": "credential_like_text", "field": exc.field},
+        )
+    return {
+        "filename": persona_prime.PRIME_FILENAME,
+        "text": result.text,
+        "tokens_estimate": result.tokens_estimate,
+        "budget": result.budget,
+        "truncated": result.truncated,
+        "generated_at": result.generated_at,
+        "persona_version": result.persona_version,
+    }
 
 
 def deep_merge(existing: dict, incoming: dict) -> dict:

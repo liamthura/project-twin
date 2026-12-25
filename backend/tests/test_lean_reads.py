@@ -167,7 +167,7 @@ ANNOTATIONS = {
     # name: (read_only_hint, destructive_hint)
     "get_context": (True, None), "search_context": (True, None),
     "get_entity": (True, None), "get_raw": (True, None),
-    "get_schema": (True, None), "whoami": (True, None),
+    "get_schema": (True, None), "prime": (True, None), "whoami": (True, None),
     "persona_modify": (False, True), "persona_batch": (False, True),
     "propose_update": (False, False), "review_proposals": (False, False),
 }
@@ -194,6 +194,7 @@ def test_read_tools_return_one_encoding_of_their_payload(indexed):
         "get_entity": {"entity_id": project["id"]},
         "get_raw": {"file": "projects"},
         "get_schema": {},
+        "prime": {},
         "whoami": {},
     }
     tools = {t.name: t for t in _tools()}

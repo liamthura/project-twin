@@ -40,6 +40,7 @@ from dotenv import load_dotenv
 import db
 import integrity_guard
 import persona_export
+import persona_prime
 import persona_store
 import proposal_resolution
 import proposals_store
@@ -2800,6 +2801,46 @@ class _LinksMiddleware(Middleware):
 
 
 mcp.add_middleware(_LinksMiddleware())
+
+
+@mcp.tool(
+    title="Prime context card",
+    annotations=_READ_ONLY,
+    output_schema=_object_schema(
+        text="string",
+        tokens_estimate="integer",
+        budget="integer",
+        truncated="boolean",
+        generated_at="string",
+        persona_version="string",
+        receipt="object",
+    ),
+)
+def prime(budget: int = persona_prime.DEFAULT_BUDGET) -> dict:
+    """Render a bounded always-on starting card of the user's persona.
+
+    Returns a compact Markdown card (default 600 tokens, clamped 200..4000, max
+    25 KB) with standing instructions, active titles, version stamp, and MCP
+    pointers to fetch deeper details via get_context, search_context, or
+    get_entity.
+
+    ARGS:
+        budget: Token budget for the card (200..4000, default 600).
+    """
+    try:
+        result = persona_prime.build_prime(budget=budget)
+    except persona_export.CredentialLikeTextError as exc:
+        raise ToolError(
+            f"Prime refused: {exc.field} looks like it contains a password or key."
+        )
+    return {
+        "text": result.text,
+        "tokens_estimate": result.tokens_estimate,
+        "budget": result.budget,
+        "truncated": result.truncated,
+        "generated_at": result.generated_at,
+        "persona_version": result.persona_version,
+    }
 
 
 @mcp.tool(title="Persona schema", annotations=_READ_ONLY,
