@@ -46,6 +46,13 @@ export function missingRequired(target, values) {
   return (target?.fields || []).filter((f) => f.required && !String(values?.[f.key] ?? "").trim());
 }
 
+const CATEGORY_LABEL = {
+  secret: "Secret",
+  injection: "Prompt injection",
+  pii: "PII",
+  instruction_field: "Standing instruction",
+};
+
 /** What a promote sends: the values given, trimmed, and nothing left blank. */
 export function promotedData(values) {
   return Object.fromEntries(
@@ -139,7 +146,7 @@ export default function PromoteDialog({
                     }
                   >
                     <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    {f.category}
+                    {CATEGORY_LABEL[f.category] || f.category}
                     {f.field ? ` · ${f.field}` : ""}
                   </Badge>
                 ))}
