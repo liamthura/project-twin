@@ -792,7 +792,7 @@ async def test_quarantine_invisibility_and_mcp_review_boundary(clean_database, m
             assert sentinel not in json.dumps(ctx_res.structured_content)
 
             search_res = await mcp_client.call_tool("search_context", {"query": sentinel})
-            assert sentinel not in str(search_res.content)
+            assert search_res.structured_content["results"] == []
 
             raw_res = await mcp_client.call_tool("get_raw", {"file": "projects"})
             assert sentinel not in str(raw_res.content)
