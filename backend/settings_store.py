@@ -152,6 +152,17 @@ def set_export_filename(filename: str) -> None:
     set_settings(blob)
 
 
+def get_health_digest_email() -> bool:
+    """Opt-in weekly Persona Health email digest flag (default OFF)."""
+    return bool(get_settings().get("health_digest_email", False))
+
+
+def set_health_digest_email(enabled: bool) -> None:
+    blob = get_settings()
+    blob["health_digest_email"] = bool(enabled)
+    set_settings(blob)
+
+
 def enabled_sections() -> set:
     """Registry sections visible to the current user. Core sections are always
     on; default-on packs are on unless disabled; default-off packs are on only

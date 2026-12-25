@@ -40,7 +40,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
 from urllib.parse import urljoin
-from fastapi import BackgroundTasks, FastAPI, HTTPException, UploadFile, File, Request
+from fastapi import BackgroundTasks, Body, FastAPI, HTTPException, UploadFile, File, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import Response, JSONResponse, FileResponse, RedirectResponse
@@ -54,6 +54,7 @@ load_dotenv()
 # Persona data + auth now live in Postgres (see db.py / persona_store.py).
 import auth_preflight
 import auth_proxy
+import curator
 import db
 import feedback_store
 import integrity_guard
@@ -965,6 +966,7 @@ class SettingsUpdate(BaseModel):
     # progress or export_filename as a side effect of toggling a section.
     onboarding: Optional[dict] = None
     export_filename: Optional[str] = None
+    health_digest_email: Optional[bool] = None
 
 
 @app.get("/api/settings")
@@ -980,6 +982,7 @@ async def get_settings():
         "default_export_filename": persona_export.default_export_filename(
             persona_store.load("profile")
         ),
+        "health_digest_email": settings_store.get_health_digest_email(),
         "routing_enabled": routing.enabled(),
         "packs": [
             {
@@ -1047,12 +1050,15 @@ async def update_settings(update: SettingsUpdate):
                 detail=persona_export.EXPORT_FILENAME_RULE_MSG,
             )
         settings_store.set_export_filename(update.export_filename)
+    if update.health_digest_email is not None:
+        settings_store.set_health_digest_email(update.health_digest_email)
     return {
         "status": "saved",
         "disabled_sections": sorted(settings_store.get_disabled_sections()),
         "enabled_sections": sorted(settings_store.get_enabled_optins()),
         "onboarding": settings_store.get_onboarding(),
         "export_filename": settings_store.get_export_filename(),
+        "health_digest_email": settings_store.get_health_digest_email(),
     }
 
 
@@ -1833,6 +1839,48 @@ async def sweep_status():
     nothing wrong with it. `null` means it has never run here.
     """
     return {"last_sweep": settings_store.get_settings().get("last_sweep")}
+
+
+class CuratorRunRequest(BaseModel):
+    dry_run: bool = False
+    cap: int = curator.PER_RUN_CAP
+
+
+@app.post("/api/curator/run")
+async def run_curator(body: CuratorRunRequest = Body(default_factory=CuratorRunRequest)):
+    """Run deterministic Curator synchronously for the authenticated user (REST-only)."""
+    result = curator.run_for_user(
+        db.current_user_id.get(),
+        trigger="manual",
+        dry_run=body.dry_run,
+        cap=body.cap,
+        client=curator.CURATOR_CLIENT,
+    )
+    out = {
+        "run_id": result["run_id"],
+        "trigger": result["trigger"],
+        "mode": result["mode"],
+        "found": result["found"],
+        "filed": result["filed"],
+        "suppressed": result["suppressed"],
+        "over_cap": result["over_cap"],
+        "checks_summary": result["checks_summary"],
+    }
+    if body.dry_run:
+        out["findings"] = result.get("findings", [])
+    return out
+
+
+@app.get("/api/curator/runs")
+async def list_curator_runs(limit: int = 20):
+    """Newest-first Curator run history for the authenticated user."""
+    return {"runs": curator.list_runs(db.current_user_id.get(), limit=limit)}
+
+
+@app.get("/api/health-digest")
+async def get_health_digest():
+    """Read-only Persona Health digest for the authenticated user."""
+    return curator.health_digest(db.current_user_id.get())
 
 
 @app.get("/api/search")
