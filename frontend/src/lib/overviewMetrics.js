@@ -51,7 +51,7 @@ function countPackEntries(blob) {
   return total;
 }
 
-function splitQuarantineFlags(quarantinedRows = [], quarantinedCount = 0) {
+export function splitQuarantineFlags(quarantinedRows = [], quarantinedCount = 0) {
   if (!Array.isArray(quarantinedRows) || quarantinedRows.length === 0) {
     return {
       secretBlocked: 0,
@@ -61,8 +61,12 @@ function splitQuarantineFlags(quarantinedRows = [], quarantinedCount = 0) {
   let secretBlocked = 0;
   let standingInstruction = 0;
   for (const row of quarantinedRows) {
-    const flags = Array.isArray(row?.flags) ? row.flags : [];
+    const rawFlags = row?.integrity_flags ?? row?.flags;
+    const flags = Array.isArray(rawFlags) ? rawFlags : [];
     const hasSecret = flags.some((f) => {
+      if (f && typeof f === "object" && typeof f.category === "string") {
+        return f.category === "secret";
+      }
       const code = typeof f === "string" ? f : f?.kind || f?.code || f?.rule || "";
       return /secret|credential|token|key|password/i.test(String(code));
     });

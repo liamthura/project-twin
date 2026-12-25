@@ -28,6 +28,7 @@ import {
   runCurator,
 } from "@/lib/api.js";
 import { getWatchtower } from "@/lib/watchtower.js";
+import { splitQuarantineFlags } from "@/lib/overviewMetrics.js";
 import { OverviewPage } from "./OverviewPage";
 
 const POPULATED_DIGEST = {
@@ -73,8 +74,20 @@ const POPULATED_DIGEST = {
 function setupPopulatedMocks() {
   getHealthDigest.mockResolvedValue(POPULATED_DIGEST);
   listQuarantinedProposals.mockResolvedValue([
-    { id: "q1", flags: ["secret_pattern"] },
-    { id: "q2", flags: ["instruction_field"] },
+    {
+      id: "q1",
+      status: "quarantined",
+      integrity_flags: [
+        { category: "secret", rule: "github_token", field: "data.notes", severity: "block" },
+      ],
+    },
+    {
+      id: "q2",
+      status: "quarantined",
+      integrity_flags: [
+        { category: "instruction_injection", rule: "role_override", field: "data.notes", severity: "quarantine" },
+      ],
+    },
   ]);
   listStale.mockResolvedValue([{ entity_id: "g1", title: "Old goal" }]);
   listHistoryBatches.mockResolvedValue([
@@ -147,6 +160,12 @@ describe("OverviewPage", () => {
     expect(quarantineRow).toHaveTextContent(
       "1 secret must be edited before approval. 1 standing instruction requires confirmation.",
     );
+
+    // Review & integrity breakdown reflects real backend integrity_flags split
+    const secretLabel = screen.getByText("Secret blocked");
+    expect(secretLabel.closest("div")).toHaveTextContent("Secret blocked1");
+    const standingLabel = screen.getByText("Standing instruction");
+    expect(standingLabel.closest("div")).toHaveTextContent("Standing instruction1");
 
     await user.click(screen.getByRole("button", { name: "Open Quarantine" }));
     expect(onNavigate).toHaveBeenCalledWith("review", "quarantined");
@@ -235,5 +254,87 @@ describe("OverviewPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Active" }));
     expect(screen.getByText("Persona coverage")).toBeInTheDocument();
+  });
+
+  it("classifies multiple backend integrity_flags secrets with plural copy and exact Secret blocked count", async () => {
+    setupPopulatedMocks();
+    getHealthDigest.mockResolvedValue({
+      ...POPULATED_DIGEST,
+      queue: { pending_entity: 1, pending_note: 0, quarantined: 3, open_batches: 1 },
+    });
+    listQuarantinedProposals.mockResolvedValue([
+      {
+        id: "q1",
+        status: "quarantined",
+        integrity_flags: [
+          { category: "secret", rule: "openai_key", field: "data.notes", severity: "block" },
+        ],
+      },
+      {
+        id: "q2",
+        status: "quarantined",
+        integrity_flags: [
+          { category: "secret", rule: "aws_access_key", field: "data.summary", severity: "block" },
+        ],
+      },
+      {
+        id: "q3",
+        status: "quarantined",
+        integrity_flags: [
+          { category: "instruction_injection", rule: "system_prompt", field: "data.notes", severity: "quarantine" },
+        ],
+      },
+    ]);
+
+    render(
+      <OverviewPage
+        packs={packsFixture.filter((p) => p.enabled)}
+        proposalCounts={{ entity: 1, note: 0, quarantined: 3, total: 1 }}
+        onNavigate={vi.fn()}
+      />,
+    );
+
+    const quarantineRow = await screen.findByRole("region", { name: "Quarantine attention" });
+    expect(quarantineRow).toHaveTextContent("3 flagged proposals waiting for review");
+    expect(quarantineRow).toHaveTextContent(
+      "2 secrets must be edited before approval. 1 standing instruction requires confirmation.",
+    );
+    expect(screen.getByText("Secret blocked").closest("div")).toHaveTextContent("Secret blocked2");
+    expect(screen.getByText("Standing instruction").closest("div")).toHaveTextContent(
+      "Standing instruction1",
+    );
+  });
+});
+
+describe("splitQuarantineFlags", () => {
+  it("detects secrets authoritatively from backend integrity_flags category and falls back for legacy flags", () => {
+    expect(
+      splitQuarantineFlags(
+        [
+          {
+            id: "a",
+            integrity_flags: [
+              { category: "secret", rule: "generic_env", field: "data.notes", severity: "block" },
+            ],
+          },
+          {
+            id: "b",
+            integrity_flags: [
+              {
+                category: "instruction_injection",
+                rule: "ignore_secret_prompt",
+                field: "data.notes",
+                severity: "quarantine",
+              },
+            ],
+          },
+          {
+            id: "c",
+            flags: ["secret_pattern"],
+          },
+        ],
+        3,
+      ),
+    ).toEqual({ secretBlocked: 2, standingInstruction: 1 });
   });
 });
