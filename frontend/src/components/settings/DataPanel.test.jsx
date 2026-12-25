@@ -22,6 +22,15 @@ vi.mock("@/lib/api.js", async (importOriginal) => {
       level,
       sections: { profile: { name: "Liam" } },
     })),
+    exportPrime: vi.fn(async (budget = 600) => ({
+      filename: "MYGIST-PRIME.md",
+      text: `# Liam — MyGist Prime\nGenerated: 2026-12-25T00:00:00Z | Version: abcdef123456\n\nBudget ${budget}`,
+      tokens_estimate: 25,
+      budget,
+      truncated: false,
+      generated_at: "2026-12-25T00:00:00Z",
+      persona_version: "abcdef123456",
+    })),
     getImportPrompt: vi.fn(async () => ({
       prompt: "List every durable fact you have saved about me.",
       instructions: "Paste into ChatGPT, Claude, or Gemini.",
@@ -62,6 +71,7 @@ vi.mock("@/components/ui/use-toast", () => ({
 import {
   exportCard,
   exportData,
+  exportPrime,
   getImportPrompt,
   importData,
   importMemory,
@@ -320,6 +330,54 @@ describe("DataPanel", () => {
       await waitFor(() => expect(listIntegrityAudit).toHaveBeenCalledWith(50));
       expect(await screen.findByText(/import_completed/i)).toBeInTheDocument();
       expect(screen.getByText(/injection:role_override \(note\)/i)).toBeInTheDocument();
+    });
+  });
+
+  describe("Prime card (MYGIST-PRIME.md)", () => {
+    it("copies and downloads MYGIST-PRIME.md at the selected budget", async () => {
+      const writeText = vi.fn(async () => {});
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText },
+        configurable: true,
+      });
+      window.URL.createObjectURL = vi.fn(() => "blob:prime");
+      window.URL.revokeObjectURL = vi.fn();
+
+      render(<DataPanel />);
+      expect(screen.getByRole("button", { name: /^600 tokens$/i }))
+        .toHaveAttribute("aria-pressed", "true");
+
+      fireEvent.click(screen.getByRole("button", { name: /^1200 tokens$/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Copy MYGIST-PRIME\.md/i }));
+
+      await waitFor(() => expect(exportPrime).toHaveBeenCalledWith(1200));
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining("Budget 1200")));
+      expect(toastMock).toHaveBeenCalledWith(
+        expect.objectContaining({ description: expect.stringContaining("MYGIST-PRIME.md") }),
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: /^2000 tokens$/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Download MYGIST-PRIME\.md/i }));
+      await waitFor(() => expect(exportPrime).toHaveBeenCalledWith(2000));
+      expect(toastMock).toHaveBeenCalledWith(
+        expect.objectContaining({ description: expect.stringContaining("Downloaded MYGIST-PRIME.md") }),
+      );
+    });
+
+    it("shows the credential message on 422 without leaking", async () => {
+      const credErr = new Error("credential_like_text");
+      credErr.status = 422;
+      credErr.code = "credential_like_text";
+      credErr.field = "profile.bio";
+      exportPrime.mockRejectedValueOnce(credErr);
+
+      render(<DataPanel />);
+      fireEvent.click(screen.getByRole("button", { name: /Copy MYGIST-PRIME\.md/i }));
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(
+        /This looks like it contains a password or a key, so MyGist will not export it\. Remove it from About in the editor\./i,
+      );
     });
   });
 });

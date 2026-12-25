@@ -15,7 +15,7 @@ import mcp_activity
 import proposals_store
 
 PROPOSE = frozenset({"persona:propose", "persona:write"})  # write implies propose (scopes.py)
-READ_TOOLS = frozenset({"get_context", "search_context", "get_entity", "get_raw"})
+READ_TOOLS = frozenset({"get_context", "search_context", "get_entity", "get_raw", "prime"})
 
 
 def _bare(label):

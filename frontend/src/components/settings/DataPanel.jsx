@@ -20,6 +20,7 @@ import {
   exportCard,
   exportData,
   exportPersona,
+  exportPrime,
   getImportPrompt,
   importData,
   importMemory,
@@ -44,6 +45,20 @@ const EXPORT_LEVELS = [
   ["professional", "Professional"],
   ["full", "Full"],
 ];
+
+const PRIME_BUDGETS = [600, 1200, 2000];
+
+function downloadTextBlob(content, filename, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  window.URL.revokeObjectURL(url);
+  document.body.removeChild(a);
+}
 
 const FIELD_LABELS = {
   "profile.bio": "About",
@@ -105,6 +120,11 @@ export function DataPanel({
 
   const [exporting, setExporting] = useState(false);
   const [downloadingCard, setDownloadingCard] = useState(false);
+  const [primeBudget, setPrimeBudget] = useState(600);
+  const [primeCopying, setPrimeCopying] = useState(false);
+  const [primeDownloading, setPrimeDownloading] = useState(false);
+  const [primeCopied, setPrimeCopied] = useState(false);
+  const [primeError, setPrimeError] = useState(null);
   const [importing, setImporting] = useState(false);
   // Bring-Your-Memory state
   const [memorySource, setMemorySource] = useState("claude");
@@ -248,15 +268,7 @@ export function DataPanel({
       current = refreshed;
     }
     const activeName = current.filename || filename.trim() || "MYGIST.md";
-    const blob = new Blob([current.text], { type: "text/markdown;charset=utf-8" });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = activeName;
-    document.body.appendChild(a);
-    a.click();
-    window.URL.revokeObjectURL(url);
-    document.body.removeChild(a);
+    downloadTextBlob(current.text, activeName, "text/markdown;charset=utf-8");
     toast({
       title: "Download started",
       description: `Downloaded ${activeName}`,
@@ -322,17 +334,11 @@ export function DataPanel({
     try {
       const card = await exportCard(level);
       const cardName = `mygist-card-${level}.json`;
-      const blob = new Blob([JSON.stringify(card, null, 2)], {
-        type: "application/json;charset=utf-8",
-      });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = cardName;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
+      downloadTextBlob(
+        JSON.stringify(card, null, 2),
+        cardName,
+        "application/json;charset=utf-8",
+      );
       toast({
         title: "Download started",
         description: `Downloaded ${cardName}`,
@@ -353,6 +359,62 @@ export function DataPanel({
       }
     } finally {
       setDownloadingCard(false);
+    }
+  };
+
+  const fetchPrimeCard = async () => {
+    setPrimeError(null);
+    try {
+      return await exportPrime(primeBudget);
+    } catch (error) {
+      if (error.status === 422 && error.code === "credential_like_text") {
+        setPrimeError(
+          `This looks like it contains a password or a key, so MyGist will not export it. Remove it from ${labelForField(error.field)} in the editor.`,
+        );
+      } else {
+        setPrimeError(error.detail || error.message || "Could not render Prime card.");
+      }
+      return null;
+    }
+  };
+
+  const handleCopyPrime = async () => {
+    setPrimeCopying(true);
+    try {
+      const res = await fetchPrimeCard();
+      if (!res?.text) return;
+      await navigator.clipboard.writeText(res.text);
+      setPrimeCopied(true);
+      toast({
+        title: "Copied to clipboard",
+        description: `Copied ${res.filename || "MYGIST-PRIME.md"}`,
+        variant: "success",
+      });
+    } catch (error) {
+      toast({
+        title: "Copy failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setPrimeCopying(false);
+    }
+  };
+
+  const handleDownloadPrime = async () => {
+    setPrimeDownloading(true);
+    try {
+      const res = await fetchPrimeCard();
+      if (!res?.text) return;
+      const targetName = res.filename || "MYGIST-PRIME.md";
+      downloadTextBlob(res.text, targetName, "text/markdown;charset=utf-8");
+      toast({
+        title: "Download started",
+        description: `Downloaded ${targetName}`,
+        variant: "success",
+      });
+    } finally {
+      setPrimeDownloading(false);
     }
   };
 
@@ -625,6 +687,79 @@ export function DataPanel({
                 </>
               )}
             </div>
+          )}
+        </div>
+        <div className="space-y-3 p-3">
+          <div className="space-y-0.5">
+            <p className="text-sm font-medium">Prime card (MYGIST-PRIME.md)</p>
+            <p className="text-xs text-muted-foreground">
+              A compact, bounded starting card with a version stamp and MCP pointers.
+              Personal and portable — never written into repo AGENTS.md or CLAUDE.md.
+            </p>
+          </div>
+
+          <div
+            role="group"
+            aria-labelledby="prime-budget-label"
+            className="space-y-2"
+          >
+            <p id="prime-budget-label" className="text-xs font-medium">
+              Token budget
+            </p>
+            <div className="flex rounded-lg bg-muted p-0.5">
+              {PRIME_BUDGETS.map((b) => (
+                <button
+                  key={b}
+                  type="button"
+                  aria-pressed={primeBudget === b}
+                  onClick={() => {
+                    setPrimeBudget(b);
+                    setPrimeCopied(false);
+                    if (primeError) setPrimeError(null);
+                  }}
+                  className={segmentClass(primeBudget === b, false)}
+                >
+                  {b} tokens
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleCopyPrime}
+              disabled={primeCopying || primeDownloading}
+            >
+              {primeCopying ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : primeCopied ? (
+                <Check className="h-4 w-4" />
+              ) : (
+                <Copy className="h-4 w-4" />
+              )}
+              Copy MYGIST-PRIME.md
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleDownloadPrime}
+              disabled={primeCopying || primeDownloading}
+            >
+              {primeDownloading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
+              Download MYGIST-PRIME.md
+            </Button>
+          </div>
+
+          {primeError && (
+            <p role="alert" className="text-xs text-destructive">
+              {primeError}
+            </p>
           )}
         </div>
         <div className="space-y-3 p-3">
