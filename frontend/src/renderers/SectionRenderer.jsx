@@ -28,22 +28,44 @@
 // header ACTION slot -- an empty container in the card header that a list node's
 // own `+ Add` trigger is portalled into. headerActionSlot.jsx explains at length
 // why the trigger cannot simply be built here.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { InfoButton } from "@/components/ui/info-button";
+import { ProvenanceDrawer } from "@/components/ProvenanceDrawer";
 import { getAt, setAt, normalizeUi, outline } from "./paths";
 import { renderNode } from "./renderNode";
 import { HeaderActionSlotContext } from "./headerActionSlot";
 import { EyebrowBand } from "./EyebrowBand";
 import { SubsectionCard } from "./SubsectionCard";
 import { fillSummary } from "./fillSummary";
-import { ProvenanceContext, useSectionProvenance } from "./provenance";
+import { ProvenanceContext, forgetProvenance, useSectionProvenance } from "./provenance";
 
 export default function SectionRenderer({
-  pack, data, onChange, onShowConfirmation, savedAt, headerActions = null,
+  pack, data, onChange, onShowConfirmation, savedAt, headerActions = null, onRestored,
 }) {
   const { sections } = normalizeUi(pack);
   const provenance = useSectionProvenance(pack.key, savedAt);
+  const [highlightProvenance, setHighlightProvenance] = useState(() => {
+    try {
+      return localStorage.getItem("mygist_highlight_provenance") === "1";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("mygist_highlight_provenance", highlightProvenance ? "1" : "0");
+    } catch {
+      // Storage can be unavailable in private contexts; the toggle still works.
+    }
+  }, [highlightProvenance]);
+  const [historyEntry, setHistoryEntry] = useState(null);
+  const openEntryHistory = useCallback((id, title) => setHistoryEntry({ id, title }), []);
+  const provenanceValue = useMemo(
+    () => ({ ...provenance, highlight: highlightProvenance, openEntryHistory }),
+    [provenance, highlightProvenance, openEntryHistory],
+  );
 
   // The rail's scroll-spy anchors, keyed by the node's index among the section's
   // top-level children.
@@ -332,7 +354,7 @@ export default function SectionRenderer({
     // space-y-8 = 32 between runs, and between the title block and the first
     // one. An empty run returns null and contributes no element, so it cannot
     // leave a gap behind.
-    <ProvenanceContext.Provider value={provenance}>
+    <ProvenanceContext.Provider value={provenanceValue}>
     <div className="space-y-10">
       {/* The section's own actions (History, Hide) sit beside its title:
           they act on this section, so they belong next to its name rather
@@ -344,18 +366,56 @@ export default function SectionRenderer({
             <p className="text-sm text-muted-foreground">{pack.description}</p>
           )}
         </div>
-        {(headerActions || loneList) && (
-          <div className="flex shrink-0 items-center gap-2">
-            {headerActions}
-            {loneList && actionSlot("0")}
-          </div>
-        )}
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-pressed={highlightProvenance}
+            aria-label="Highlight AI & imported entries"
+            data-slot="provenance-toggle"
+            className={
+              highlightProvenance
+                ? "border-clay-border bg-clay-tint text-clay-ink hover:bg-clay-tint"
+                : ""
+            }
+            onClick={() => setHighlightProvenance((v) => !v)}
+          >
+            <span
+              aria-hidden="true"
+              className={`relative inline-flex h-[14px] w-[26px] shrink-0 items-center rounded-sm border transition-colors ${
+                highlightProvenance
+                  ? "border-clay-border bg-clay"
+                  : "border-border-strong bg-border-strong"
+              }`}
+            >
+              <span
+                className={`block h-[10px] w-[10px] rounded-[var(--r-kbd-xs)] bg-card transition-transform duration-medium ${
+                  highlightProvenance ? "translate-x-[12px]" : "translate-x-[2px]"
+                }`}
+              />
+            </span>
+            <span>Highlight AI &amp; imported</span>
+          </Button>
+          {headerActions}
+          {loneList && actionSlot("0")}
+        </div>
       </div>
       {runs.map((run) =>
         run.kind === "group"
           ? renderGroupRun(run.items[0].node, run.items[0].index)
           : renderLeafRun(run.items)
       )}
+      <ProvenanceDrawer
+        open={historyEntry !== null}
+        onOpenChange={(open) => !open && setHistoryEntry(null)}
+        entityId={historyEntry?.id || null}
+        title={historyEntry?.title || null}
+        section={pack.key}
+        onReverted={(section) => {
+          forgetProvenance(pack.key);
+          onRestored?.(section || pack.key);
+        }}
+      />
     </div>
     </ProvenanceContext.Provider>
   );

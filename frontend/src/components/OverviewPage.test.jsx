@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import packsFixture from "@/__fixtures__/packs.json";
@@ -12,6 +12,8 @@ vi.mock("@/lib/api.js", () => ({
   listQuarantinedProposals: vi.fn(),
   listStale: vi.fn(),
   runCurator: vi.fn(),
+  getImportPrompt: vi.fn(),
+  importMemory: vi.fn(),
 }));
 
 vi.mock("@/lib/watchtower.js", () => ({
@@ -336,5 +338,36 @@ describe("splitQuarantineFlags", () => {
         3,
       ),
     ).toEqual({ secretBlocked: 2, standingInstruction: 1 });
+  });
+
+  it("integrates Bring-Your-Memory import and a Watchtower connection check in the waiting state without auto-approval", async () => {
+    getHealthDigest.mockResolvedValue({
+      tokens: { minimal: 0, professional: 0, full: 0, by_section: [] },
+      hygiene: { stale_count: 0, duplicate_candidates: 0, passed_goals: 0, dangling_links: 0 },
+      queue: { pending_entity: 0, pending_note: 0, quarantined: 0, open_batches: 0 },
+      recent_changes_7d: 0,
+      last_curator_run: null,
+    });
+    listQuarantinedProposals.mockResolvedValue([]);
+    listStale.mockResolvedValue([]);
+    listHistoryBatches.mockResolvedValue([]);
+    listCuratorRuns.mockResolvedValue([]);
+    getInstanceEgress.mockResolvedValue({ embeddings: "none", routing_fill: "none" });
+    getWatchtower.mockResolvedValue({ clients: [], connection: { state: "none", total: 0 } });
+    const onNavigate = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <OverviewPage
+        packs={packsFixture.filter((p) => p.enabled)}
+        proposalCounts={{ entity: 0, note: 0, quarantined: 0, total: 0 }}
+        onNavigate={onNavigate}
+      />,
+    );
+    expect(await screen.findByText(/Watchtower sees no assistant calls yet/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Import memory or card" }));
+    const dialog = await screen.findByRole("dialog", { name: /import memory or mygist card/i });
+    expect(within(dialog).getByLabelText(/paste memory text/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Nothing is approved or saved to your persona automatically/i)).toBeInTheDocument();
+    expect(onNavigate).not.toHaveBeenCalled();
   });
 });

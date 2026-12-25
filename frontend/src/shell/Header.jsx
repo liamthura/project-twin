@@ -109,7 +109,7 @@ export function Header({
               type="button"
               onClick={onNavigateHome}
               aria-label="MyGist Overview"
-              className={`flex shrink-0 items-center rounded-md py-1 pr-1 text-left ${FOCUS_RING}`}
+              className={`flex shrink-0 items-center rounded-md py-1 pr-1 text-left max-md:min-h-11 ${FOCUS_RING}`}
             >
               {brand}
             </button>
@@ -217,7 +217,7 @@ export function Header({
                   <span className="mygist-btn__bg" aria-hidden="true" />
                   <span
                     aria-hidden="true"
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ground-inverse text-[12px] font-semibold leading-none text-on-inverse"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ground-inverse text-[12px] font-semibold leading-[1.3] text-on-inverse"
                   >
                     {initialFor(accountLabel)}
                   </span>

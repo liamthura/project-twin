@@ -21,7 +21,7 @@
  * every caller.
  */
 import { useState } from "react";
-import { CalendarDays, X } from "lucide-react";
+import { CalendarBlankIcon, XIcon } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -55,7 +55,7 @@ export function DatePicker({ id, value, onChange, placeholder = "Pick a date" })
               !value && "text-muted-foreground",
             )}
           >
-            <CalendarDays className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
+            <CalendarBlankIcon className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
             <span className="truncate">{value ? formatDateLabel(value) : placeholder}</span>
           </Button>
         </PopoverTrigger>
@@ -86,7 +86,7 @@ export function DatePicker({ id, value, onChange, placeholder = "Pick a date" })
           aria-label="Clear date"
           title="Clear date"
         >
-          <X className="h-4 w-4" aria-hidden="true" />
+          <XIcon className="h-4 w-4" aria-hidden="true" />
         </Button>
       )}
     </div>

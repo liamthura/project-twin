@@ -135,6 +135,48 @@ export function updateChanges(row, packs, packData) {
   return null;
 }
 
+export function liveEntry(row, packs, packData) {
+  if (row?.kind !== "entity") return null;
+  for (const pack of packs || []) {
+    const spec = pack?.entities?.[row.entity];
+    if (!spec) continue;
+    const [node, other] = bindingNodes(pack.sections, row.entity);
+    if (!node?.path || other || spec.parent) return null;
+    const value = getAt(packData?.[pack.key], node.path);
+    const data = row.data || {};
+    const current = spec.identifier
+      ? (Array.isArray(value) ? value : []).find(
+          (item) => norm(item?.[spec.identifier]) === norm(data[spec.identifier]),
+        )
+      : value;
+    if (!current || typeof current !== "object") return null;
+    return { pack, item: current };
+  }
+  return null;
+}
+
+/**
+ * Whether the live target entry changed after this proposal was created.
+ * Returns `{ changedAt, item }` when a live timestamp is newer than
+ * `row.created_at`, otherwise null.
+ */
+export function entryDrift(row, packs, packData) {
+  if (!row?.created_at) return null;
+  const live = liveEntry(row, packs, packData);
+  if (!live) return null;
+  const raw =
+    live.item.last_updated ??
+    live.item.updated_at ??
+    live.item.modified_at ??
+    live.item.updatedAt;
+  if (!raw) return null;
+  const changed = new Date(raw);
+  const created = new Date(row.created_at);
+  if (Number.isNaN(changed.getTime()) || Number.isNaN(created.getTime())) return null;
+  if (changed.getTime() <= created.getTime()) return null;
+  return { changedAt: raw, item: live.item };
+}
+
 function bindingNodes(nodes, entity, found = []) {
   for (const node of nodes || []) {
     if (node?.element?.entity === entity) found.push(node);

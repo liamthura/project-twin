@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Globe, Loader2, Server } from "lucide-react";
+import { GlobeIcon, CircleNotchIcon, HardDrivesIcon } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -552,7 +552,7 @@ export function WelcomeAuth({ intent = "app", onSuccess }) {
 
               <Button type="submit" className="w-full" disabled={pending}>
                 {pending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <CircleNotchIcon className="h-4 w-4 animate-spin" />
                 ) : (
                   "Send reset link"
                 )}
@@ -671,7 +671,7 @@ export function WelcomeAuth({ intent = "app", onSuccess }) {
                   onClick={() => setConnectionType("cloud")}
                   className={segmentClass(connectionType === "cloud")}
                 >
-                  <Globe className="h-4 w-4" />
+                  <GlobeIcon className="h-4 w-4" />
                   Cloud
                 </button>
                 <button
@@ -679,7 +679,7 @@ export function WelcomeAuth({ intent = "app", onSuccess }) {
                   onClick={() => setConnectionType("self-hosted")}
                   className={segmentClass(connectionType === "self-hosted")}
                 >
-                  <Server className="h-4 w-4" />
+                  <HardDrivesIcon className="h-4 w-4" />
                   Self-hosted
                 </button>
               </div>
@@ -707,7 +707,7 @@ export function WelcomeAuth({ intent = "app", onSuccess }) {
 
           <Button type="submit" className="w-full" disabled={pending}>
             {pending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <CircleNotchIcon className="h-4 w-4 animate-spin" />
             ) : mode === "signup" ? (
               "Create account"
             ) : (
@@ -734,7 +734,7 @@ export function WelcomeAuth({ intent = "app", onSuccess }) {
               disabled={ssoPending}
             >
               {ssoPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <CircleNotchIcon className="h-4 w-4 animate-spin" />
               ) : (
                 `Continue with ${SSO_LABEL}`
               )}

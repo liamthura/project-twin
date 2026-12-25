@@ -1,18 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import {
-  Check,
-  ChevronDown,
-  ChevronRight,
-  FolderKanban,
-  Inbox,
-  Plus,
-  RotateCcw,
-  Search,
-  Settings,
-  Target,
-  User,
-  X,
-} from "lucide-react";
+import { CheckIcon, CaretDownIcon, CaretRightIcon, FolderSimpleIcon, TrayIcon, PlusIcon, ArrowCounterClockwiseIcon, MagnifyingGlassIcon, GearIcon, TargetIcon, UserIcon, XIcon } from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import { Mark } from "./Brand";
@@ -108,25 +95,25 @@ const NAV_SECTIONS = [
   {
     key: "preferences",
     title: "Preferences",
-    Icon: Settings,
+    Icon: GearIcon,
     bands: ["Communication", "Code style", "Likes & dislikes"],
   },
   {
     key: "profile",
     title: "Profile",
-    Icon: User,
+    Icon: UserIcon,
     bands: ["Basic details"],
   },
   {
     key: "projects",
     title: "Projects",
-    Icon: FolderKanban,
+    Icon: FolderSimpleIcon,
     bands: ["Active projects"],
   },
   {
     key: "goals",
     title: "Goals",
-    Icon: Target,
+    Icon: TargetIcon,
     bands: [],
   },
 ];
@@ -364,7 +351,7 @@ export function EditorShowcase() {
               }}
               className="landing-press inline-flex h-8 items-center gap-2 rounded-md border border-input bg-background px-2.5 text-xs font-medium leading-normal text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              <MagnifyingGlassIcon className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Search</span>
             </button>
 
@@ -376,7 +363,7 @@ export function EditorShowcase() {
                 <span>Saving…</span>
               ) : (
                 <>
-                  <Check
+                  <CheckIcon
                     className="h-3.5 w-3.5 text-primary"
                     aria-hidden="true"
                   />
@@ -394,13 +381,13 @@ export function EditorShowcase() {
                 onClick={handleReset}
                 className="landing-press inline-flex h-8 items-center gap-1 rounded-md border border-input bg-background px-2.5 text-xs font-medium leading-normal text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                <ArrowCounterClockwiseIcon className="h-3 w-3" aria-hidden="true" />
                 <span>Reset</span>
               </button>
             ) : null}
 
             <span className="inline-flex h-8 items-center gap-1.5 rounded-md bg-secondary px-2.5 text-xs font-medium leading-normal text-foreground">
-              <User className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+              <UserIcon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
               <span>{data.profile.preferredName.trim() || "Maya"}</span>
             </span>
           </div>
@@ -410,7 +397,7 @@ export function EditorShowcase() {
         {searchOpen ? (
           <div className="border-b border-border bg-secondary/45 px-4 py-3 sm:px-6">
             <div className="flex items-center gap-2">
-              <Search
+              <MagnifyingGlassIcon
                 className="h-4 w-4 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
@@ -434,7 +421,7 @@ export function EditorShowcase() {
                 aria-label="Close app search"
                 className="rounded p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X className="h-4 w-4" aria-hidden="true" />
+                <XIcon className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
@@ -490,7 +477,7 @@ export function EditorShowcase() {
                 : "bg-card text-foreground",
             )}
           >
-            <Inbox className="h-3.5 w-3.5" aria-hidden="true" />
+            <TrayIcon className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Review</span>
             {suggestions.length > 0 ? (
               <span className="tabular-nums">({suggestions.length})</span>
@@ -537,7 +524,7 @@ export function EditorShowcase() {
                   )}
                 >
                   <span className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <Inbox className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <TrayIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span className="truncate">Review</span>
                   {suggestions.length > 0 ? (
                     <span
@@ -576,9 +563,9 @@ export function EditorShowcase() {
                       >
                         {hasBands ? (
                           isActive ? (
-                            <ChevronDown className="h-3.5 w-3.5" />
+                            <CaretDownIcon className="h-3.5 w-3.5" />
                           ) : (
-                            <ChevronRight className="h-3.5 w-3.5" />
+                            <CaretRightIcon className="h-3.5 w-3.5" />
                           )
                         ) : null}
                       </span>
@@ -634,7 +621,7 @@ export function EditorShowcase() {
                         aria-hidden="true"
                         className="animate-save-tick-in inline-flex items-center gap-1 text-xs font-medium text-link"
                       >
-                        <Check className="h-4 w-4" />
+                        <CheckIcon className="h-4 w-4" />
                         <span>Saved</span>
                       </span>
                     ) : null}
@@ -721,7 +708,7 @@ export function EditorShowcase() {
                         aria-hidden="true"
                         className="animate-save-tick-in inline-flex items-center gap-1 text-xs font-medium text-link"
                       >
-                        <Check className="h-4 w-4" />
+                        <CheckIcon className="h-4 w-4" />
                         <span>Saved</span>
                       </span>
                     ) : null}
@@ -743,7 +730,7 @@ export function EditorShowcase() {
                           aria-label={`Remove ${tool}`}
                           className="rounded-full p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          <X className="h-3 w-3" aria-hidden="true" />
+                          <XIcon className="h-3 w-3" aria-hidden="true" />
                         </button>
                       </span>
                     ))}
@@ -768,7 +755,7 @@ export function EditorShowcase() {
                       type="submit"
                       className="landing-press inline-flex h-9 shrink-0 items-center gap-1 rounded-md border border-input bg-card px-3 text-xs font-medium leading-normal text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      <PlusIcon className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Add</span>
                     </button>
                   </form>
@@ -815,7 +802,7 @@ export function EditorShowcase() {
                     </p>
                     <div className="flex items-center gap-2">
                       {savedGroup === "basic" ? (
-                        <Check
+                        <CheckIcon
                           className="animate-save-tick-in h-4 w-4 text-primary"
                           aria-hidden="true"
                         />
@@ -919,7 +906,7 @@ export function EditorShowcase() {
                     </p>
                     <div className="flex items-center gap-2">
                       {savedGroup === "projects" ? (
-                        <Check
+                        <CheckIcon
                           className="animate-save-tick-in h-4 w-4 text-primary"
                           aria-hidden="true"
                         />
@@ -929,7 +916,7 @@ export function EditorShowcase() {
                         onClick={() => setAddingProject((v) => !v)}
                         className="landing-press inline-flex items-center gap-1 rounded-md border border-input bg-card px-2.5 py-1 text-xs font-medium leading-normal text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <PlusIcon className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{addingProject ? "Cancel" : "Add project"}</span>
                       </button>
                     </div>
@@ -1059,7 +1046,7 @@ export function EditorShowcase() {
                                 : "border-input bg-card",
                             )}
                           >
-                            {goal.done ? <Check className="h-3 w-3" /> : null}
+                            {goal.done ? <CheckIcon className="h-3 w-3" /> : null}
                           </span>
                           <span
                             className={cn(

@@ -178,6 +178,7 @@ async function api(endpoint, options = {}, { allowRetry = true } = {}) {
           if (parsed.detail) error.detail = parsed.detail;
           if (parsed.error) error.code = parsed.error;
           if (parsed.field) error.field = parsed.field;
+          if (Array.isArray(parsed.conflicts)) error.conflicts = parsed.conflicts;
         }
       } catch {
         // non-JSON error body

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowRight, Check } from "lucide-react";
+import { ArrowDownIcon, ArrowRightIcon, CheckIcon } from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 
@@ -100,7 +100,7 @@ export function Hero({ onSignIn, onOpenApp, signedIn = false, onJoined }) {
                       )}
                     >
                       {selected ? (
-                        <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <CheckIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
                       ) : null}
                       <span>{preset.label}</span>
                     </button>
@@ -186,8 +186,8 @@ function Connector() {
       <span className="h-3 w-px bg-foreground/20 lg:h-px lg:w-3" />
       <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1.5 text-xs font-medium leading-normal text-foreground shadow-sm">
         <Mark className="h-3.5 w-3.5 text-primary" />
-        <ArrowDown className="h-3.5 w-3.5 text-muted-foreground lg:hidden" />
-        <ArrowRight className="hidden h-3.5 w-3.5 text-muted-foreground lg:block" />
+        <ArrowDownIcon className="h-3.5 w-3.5 text-muted-foreground lg:hidden" />
+        <ArrowRightIcon className="hidden h-3.5 w-3.5 text-muted-foreground lg:block" />
       </span>
       <span className="h-3 w-px bg-foreground/20 lg:h-px lg:w-3" />
     </div>

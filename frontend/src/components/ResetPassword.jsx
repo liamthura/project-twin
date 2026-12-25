@@ -12,7 +12,7 @@
  * one back in would quietly re-open the thing that was just closed.
  */
 import { useState } from "react";
-import { Loader2, CheckCircle2 } from "lucide-react";
+import { CircleNotchIcon, CheckCircleIcon } from "@phosphor-icons/react";
 
 import { AuthShell } from "@/components/AuthShell";
 import { Button } from "@/components/ui/button";
@@ -91,7 +91,7 @@ export function ResetPassword({ token, onDone }) {
         description="Every device that was signed in has been signed out. Sign in again with your new password."
       >
         <div className="space-y-4">
-          <CheckCircle2 className="mx-auto h-8 w-8 text-success" aria-hidden="true" />
+          <CheckCircleIcon className="mx-auto h-8 w-8 text-success" aria-hidden="true" />
           <Button className="w-full" onClick={onDone}>
             Sign in
           </Button>
@@ -142,7 +142,7 @@ export function ResetPassword({ token, onDone }) {
         {formError && <p className="text-xs text-destructive">{formError}</p>}
 
         <Button type="submit" className="w-full" disabled={pending}>
-          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Set new password"}
+          {pending ? <CircleNotchIcon className="h-4 w-4 animate-spin" /> : "Set new password"}
         </Button>
       </form>
 

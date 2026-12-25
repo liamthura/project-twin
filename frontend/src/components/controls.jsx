@@ -1,8 +1,4 @@
-import {
-  Heart, ThumbsUp, ThumbsDown, Ban, Bookmark, Play, Check, X, Pause, CircleDot,
-  BookOpen, Newspaper, Mic, Tv, Clapperboard, Gamepad2, Video, Music,
-  Archive, Lightbulb, ArrowDown, Minus, ArrowUp, Compass,
-} from "lucide-react";
+import { HeartIcon, ThumbsUpIcon, ThumbsDownIcon, ProhibitIcon, BookmarkSimpleIcon, PlayIcon, CheckIcon, XIcon, PauseIcon, CircleIcon, BookOpenIcon, NewspaperIcon, MicrophoneIcon, TelevisionIcon, FilmSlateIcon, GameControllerIcon, VideoIcon, MusicNoteIcon, ArchiveIcon, LightbulbIcon, ArrowDownIcon, MinusIcon, ArrowUpIcon, CompassIcon } from "@phosphor-icons/react";
 import {
   Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger,
 } from "@/components/ui/select";
@@ -31,53 +27,53 @@ export const SEGMENTED_MAX = 5;
 // it: colour here says where something stands, not how you feel about it.
 export const VALUE_META = {
   // aesthetics stance
-  love: { icon: Heart },
-  like: { icon: ThumbsUp },
-  avoid: { icon: Ban },
+  love: { icon: HeartIcon },
+  like: { icon: ThumbsUpIcon },
+  avoid: { icon: ProhibitIcon },
   // media reaction (taste signal, mirrors stance semantics)
-  loved: { icon: Heart },
-  liked: { icon: ThumbsUp },
-  disliked: { icon: ThumbsDown },
+  loved: { icon: HeartIcon },
+  liked: { icon: ThumbsUpIcon },
+  disliked: { icon: ThumbsDownIcon },
   // likes/dislikes stance (preferences) — "like" reuses the aesthetics
   // stance entry above (same neutral thumbs-up semantics)
-  dislike: { icon: ThumbsDown },
+  dislike: { icon: ThumbsDownIcon },
   // interest kind (lifestyle)
-  passion: { icon: Heart },
-  curiosity: { icon: Compass },
+  passion: { icon: HeartIcon },
+  curiosity: { icon: CompassIcon },
   // media + goal status
-  want: { icon: Bookmark },
-  in_progress: { icon: Play },
-  finished: { icon: Check, tone: "text-emerald-700 dark:text-emerald-400",
+  want: { icon: BookmarkSimpleIcon },
+  in_progress: { icon: PlayIcon },
+  finished: { icon: CheckIcon, tone: "text-emerald-700 dark:text-emerald-400",
               chip: "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" },
-  achieved: { icon: Check, tone: "text-emerald-700 dark:text-emerald-400",
+  achieved: { icon: CheckIcon, tone: "text-emerald-700 dark:text-emerald-400",
               chip: "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" },
-  active: { icon: CircleDot, tone: "text-emerald-700 dark:text-emerald-400",
+  active: { icon: CircleIcon, tone: "text-emerald-700 dark:text-emerald-400",
             chip: "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" },
-  paused: { icon: Pause, tone: "text-amber-700 dark:text-amber-400",
+  paused: { icon: PauseIcon, tone: "text-amber-700 dark:text-amber-400",
             chip: "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300" },
-  dropped: { icon: X },
+  dropped: { icon: XIcon },
   // media kinds (icon only — categorical, no status semantics)
-  book: { icon: BookOpen },
-  article: { icon: Newspaper },
-  podcast: { icon: Mic },
-  show: { icon: Tv },
-  film: { icon: Clapperboard },
-  game: { icon: Gamepad2 },
-  video: { icon: Video },
-  music: { icon: Music },
+  book: { icon: BookOpenIcon },
+  article: { icon: NewspaperIcon },
+  podcast: { icon: MicrophoneIcon },
+  show: { icon: TelevisionIcon },
+  film: { icon: FilmSlateIcon },
+  game: { icon: GameControllerIcon },
+  video: { icon: VideoIcon },
+  music: { icon: MusicNoteIcon },
   // lifecycle statuses (hobbies, mental tabs, projects)
-  inactive: { icon: X },
-  completed: { icon: Check, tone: "text-emerald-700 dark:text-emerald-400",
+  inactive: { icon: XIcon },
+  completed: { icon: CheckIcon, tone: "text-emerald-700 dark:text-emerald-400",
                chip: "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" },
-  archived: { icon: Archive },
-  open: { icon: CircleDot, tone: "text-emerald-700 dark:text-emerald-400",
+  archived: { icon: ArchiveIcon },
+  open: { icon: CircleIcon, tone: "text-emerald-700 dark:text-emerald-400",
           chip: "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" },
-  closed: { icon: Check },
-  idea: { icon: Lightbulb },
+  closed: { icon: CheckIcon },
+  idea: { icon: LightbulbIcon },
   // priority
-  low: { icon: ArrowDown },
-  medium: { icon: Minus },
-  high: { icon: ArrowUp, tone: "text-amber-700 dark:text-amber-400",
+  low: { icon: ArrowDownIcon },
+  medium: { icon: MinusIcon },
+  high: { icon: ArrowUpIcon, tone: "text-amber-700 dark:text-amber-400",
           chip: "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300" },
 };
 

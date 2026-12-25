@@ -12,7 +12,7 @@
 // not by this component -- `fields` gets a count because the manifest fixes its
 // key set, `list`/`strings` get `+ Add` because they are unbounded, `scalar`
 // gets nothing because the control shows its own state.
-import { Check } from "lucide-react";
+import { CheckIcon } from "@phosphor-icons/react";
 
 import { InfoButton } from "@/components/ui/info-button";
 import { cn } from "@/lib/utils";
@@ -103,7 +103,7 @@ function SaveTick({ phase }) {
         phase === "out" ? "opacity-0" : "animate-save-tick-in opacity-100"
       }`}
     >
-      <Check className="h-4 w-4" />
+      <CheckIcon className="h-4 w-4" />
     </span>
   );
 }

@@ -14,7 +14,7 @@
  * `lib/clients.js` explains `kind`: of the clients MyGist names, exactly one has
  * a real deeplink, so the effort label is a fact about each, not decoration.
  */
-import { AppWindow, ChevronRight, MoreHorizontal, Terminal } from "lucide-react";
+import { AppWindowIcon, CaretRightIcon, DotsThreeIcon, TerminalIcon } from "@phosphor-icons/react";
 
 import { MagicCard } from "@/components/ui/magic-card";
 
@@ -27,7 +27,7 @@ const EFFORT = {
 
 // A client with no logo file gets an icon for how it installs, not a letter in
 // a box, which read as a placeholder.
-const KIND_ICON = { command: Terminal, steps: AppWindow, deeplink: AppWindow, other: MoreHorizontal };
+const KIND_ICON = { command: TerminalIcon, steps: AppWindowIcon, deeplink: AppWindowIcon, other: DotsThreeIcon };
 
 function Mark({ client }) {
   if (client.mark) {
@@ -56,7 +56,7 @@ export function ClientPicker({ clients, onChoose }) {
               <Mark client={client} />
               <span className="flex-1 text-sm font-medium">{client.name}</span>
               <span className="text-xs text-muted-foreground">{EFFORT[client.kind]}</span>
-              <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <CaretRightIcon aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
             </button>
           </MagicCard>
         </li>

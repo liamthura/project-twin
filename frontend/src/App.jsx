@@ -1177,6 +1177,8 @@ export default function App() {
                 onRefreshCounts={refreshPendingCount}
                 onDataLoaded={handleOverviewDataLoaded}
                 onPreviewAssistant={() => openAssistantPreview(null, null)}
+                routingEnabled={routingEnabled}
+                onImported={refreshPendingCount}
               />
             )}
 
@@ -1240,6 +1242,7 @@ export default function App() {
                 // Every successful write moves this, so the card the reader was
                 // editing ticks once -- autosave flush or an explicit Save now.
                 savedAt={lastSaved}
+                onRestored={refreshSection}
                 headerActions={
                   <>
                     <Button

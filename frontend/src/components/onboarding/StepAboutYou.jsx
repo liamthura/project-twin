@@ -6,6 +6,9 @@
  * node it renders is the same one Profile renders, read out of the same
  * manifest.
  */
+import { useState } from "react";
+
+import { BringYourMemory } from "@/components/BringYourMemory";
 import { Button } from "@/components/ui/button";
 import { FieldsRenderer } from "@/renderers/FieldsRenderer";
 
@@ -57,8 +60,46 @@ function SaveMark({ state, onRetry }) {
 // Profile still has the field.
 const LEFT_FOR_PROFILE = new Set(["nationality"]);
 
+function ImportMemoryOption({ routingEnabled, onOpenReview, initialOpen = false }) {
+  const [open, setOpen] = useState(Boolean(initialOpen));
+  return (
+    <div
+      data-slot="onboarding-import-memory"
+      className="space-y-3 rounded-lg border border-border bg-card p-4"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <p className="text-sm font-medium text-foreground">Bring your memory</p>
+          <p className="max-w-prose text-xs leading-[1.4] text-muted-foreground">
+            Already have memories in ChatGPT or Claude? Paste them or upload a MyGist Card.
+            Everything waits in Review — nothing is approved automatically.
+          </p>
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          {open ? "Hide import" : "Import memory or card"}
+        </Button>
+      </div>
+      {open && (
+        <BringYourMemory
+          routingEnabled={routingEnabled}
+          onOpenReview={onOpenReview}
+          headingId="onboarding-bring-memory-heading"
+          hideHeading
+          embedded
+        />
+      )}
+    </div>
+  );
+}
+
 export function StepAboutYou({
   packs, data, onChange, saveState, onRetry, onOfferAssistant, onBack, onLater, onContinue, children,
+  routingEnabled = false, onOpenReview, initialImportOpen = false,
 }) {
   const found = nodeAt(packs, "profile", PROFILE_ROOT);
   const node = found && {
@@ -74,6 +115,11 @@ export function StepAboutYou({
           This step is not available on this server. Carry on. You can fill this
           in from Profile whenever it is.
         </p>
+        <ImportMemoryOption
+          routingEnabled={routingEnabled}
+          onOpenReview={onOpenReview}
+          initialOpen={initialImportOpen}
+        />
         {children}
         {/* Someone who starts typing and would rather not should not have
             to walk back to find the other way. A quiet link, not a button:
@@ -101,6 +147,11 @@ export function StepAboutYou({
         </p>
         <SaveMark state={saveState} onRetry={onRetry} />
       </div>
+      <ImportMemoryOption
+        routingEnabled={routingEnabled}
+        onOpenReview={onOpenReview}
+        initialOpen={initialImportOpen}
+      />
       {/* `value` is the whole section object and `onValue` gets the whole
           replacement: FieldsRenderer spreads what is stored on every write, so
           the lists this step never shows -- work experience, education --

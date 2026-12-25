@@ -35,7 +35,7 @@
  *      a client that asks only for `persona:read` must see only that row.
  */
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 
 import { AuthShell } from "@/components/AuthShell";
 import { Button } from "@/components/ui/button";
@@ -206,7 +206,7 @@ export default function Consent({ client: clientProp, username: usernameProp } =
     return (
       <AuthShell title="Connecting…" description="Loading the connection request.">
         <div role="status" aria-label="Loading">
-          <Loader2 className="mx-auto h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
+          <CircleNotchIcon className="mx-auto h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
         </div>
       </AuthShell>
     );
@@ -297,7 +297,7 @@ export default function Consent({ client: clientProp, username: usernameProp } =
             disabled={pending !== null}
             onClick={() => decide(false)}
           >
-            {pending === "deny" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Deny"}
+            {pending === "deny" ? <CircleNotchIcon className="h-4 w-4 animate-spin" /> : "Deny"}
           </Button>
           <Button
             type="button"
@@ -305,7 +305,7 @@ export default function Consent({ client: clientProp, username: usernameProp } =
             disabled={pending !== null}
             onClick={() => decide(true)}
           >
-            {pending === "approve" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Allow"}
+            {pending === "approve" ? <CircleNotchIcon className="h-4 w-4 animate-spin" /> : "Allow"}
           </Button>
         </div>
       </div>

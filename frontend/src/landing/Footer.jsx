@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Moon, Sun } from "lucide-react";
+import { MoonIcon, SunIcon } from "@phosphor-icons/react";
 
 import { FOOTER } from "./content";
 import { Lockup } from "./Brand";
@@ -85,12 +85,12 @@ export function Footer() {
           >
             {dark ? (
               <>
-                <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                <SunIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Light theme</span>
               </>
             ) : (
               <>
-                <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+                <MoonIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Dark theme</span>
               </>
             )}

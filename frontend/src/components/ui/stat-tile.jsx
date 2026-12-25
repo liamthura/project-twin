@@ -162,7 +162,7 @@ function FreshnessChart({ segments = [], buckets = [], defaultReadout }) {
                   style={{ height: `${Math.max(8, Math.min(100, bucket.pct || 0))}%` }}
                 />
               </span>
-              <span className="font-mono text-[11px] leading-[1.2] text-muted-foreground whitespace-nowrap">
+              <span className="font-mono text-[11px] leading-[1.3] text-muted-foreground whitespace-nowrap">
                 {bucket.label}
               </span>
             </button>

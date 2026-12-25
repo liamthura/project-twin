@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Terminal } from "lucide-react";
+import { CheckIcon, CopyIcon, TerminalIcon } from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import { COMPAT_CLIENTS, HERO } from "./content";
@@ -151,7 +151,7 @@ export function QuickConnectBar({ tone = "default", className }) {
     >
       <div className="flex items-center justify-between gap-3 border-b border-on-inverse/15 px-3.5 py-2">
         <span className="inline-flex min-w-0 items-center gap-2 font-mono text-[11px] font-medium text-on-inverse/80">
-          <Terminal className="h-3.5 w-3.5 shrink-0 text-clay" aria-hidden="true" />
+          <TerminalIcon className="h-3.5 w-3.5 shrink-0 text-clay" aria-hidden="true" />
           <span className="truncate">{HERO.quickConnect.label}</span>
         </span>
         <button
@@ -162,12 +162,12 @@ export function QuickConnectBar({ tone = "default", className }) {
         >
           {copied ? (
             <>
-              <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <CheckIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>Copied</span>
             </>
           ) : (
             <>
-              <Copy className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <CopyIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>Copy</span>
             </>
           )}

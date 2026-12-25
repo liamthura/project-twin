@@ -955,7 +955,8 @@ describe("ProposalsPanel", () => {
       const onSectionChanged = vi.fn();
       render(<ProposalsPanel onSectionChanged={onSectionChanged} />);
 
-      expect(await screen.findByText(/Import batch · import:claude/i)).toBeInTheDocument();
+      expect(await screen.findByText(/Claude · 2 items imported/i)).toBeInTheDocument();
+      expect(screen.queryByText(/import:claude/i)).not.toBeInTheDocument();
       expect(screen.getByText(/1 entity · 0 notes/i)).toBeInTheDocument();
       expect(screen.getByText(/1 quarantined/i)).toBeInTheDocument();
 
@@ -964,6 +965,10 @@ describe("ProposalsPanel", () => {
       expect(onSectionChanged).toHaveBeenCalledWith("knowledge");
 
       fireEvent.click(screen.getByRole("button", { name: /reject batch/i }));
+      // Deferred behind the 8-second Undo toast: nothing is sent until it closes.
+      expect(api.rejectProposalBatch).not.toHaveBeenCalled();
+      expect(screen.queryByText(/Datadog/)).not.toBeInTheDocument();
+      await closeToast();
       await waitFor(() =>
         expect(api.rejectProposalBatch).toHaveBeenCalledWith(batchId, { includeQuarantined: false }),
       );
@@ -1076,5 +1081,50 @@ describe("ProposalsPanel", () => {
         within(dialog).getByText(/Secret detected — remove the secret from the fields below before promoting\./i),
       ).toBeInTheDocument();
     });
+  });
+});
+
+describe("Wave 3 Review Focus Deck, drift and batch undo", () => {
+  it("renders the active inbox card in a FocusDeckCard with a 6px evidence well and a 3px meter", async () => {
+    const { container } = render(<ProposalsPanel packs={PACKS} />);
+    await screen.findByRole("button", { name: /^approve /i });
+    const deck = container.querySelector('[data-slot="focus-deck-card"]');
+    expect(deck).toBeInTheDocument();
+    expect(deck.className).toContain("mygist-deck-stack");
+    expect(container.querySelector('[data-slot="deck-evidence"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="review-tabs"] [data-slot="tab-indicator"]')).toBeInTheDocument();
+  });
+
+  it("shows a stale-row drift warning when the live entry changed while pending", async () => {
+    const packs = [{ key: "goals", title: "Goals", enabled: true, entities: { goal: { identifier: "title", actions: ["add", "update"] } }, sections: [{ kind: "list", path: ["goals"], element: { entity: "goal", fields: [{ name: "title", role: "title" }] } }] }];
+    api.listProposals.mockImplementation((kind) =>
+      Promise.resolve(kind === "entity"
+        ? [{ ...ENTITY, id: "drift-1", action: "update", entity: "goal", data: { title: "Speak French", notes: "Weekly tutor." }, created_at: "2026-12-24T12:00:00Z" }]
+        : []),
+    );
+    const packData = { goals: { goals: [{ id: "g1", title: "Speak French", notes: "Paused", last_updated: "2026-12-24T14:00:00Z" }] } };
+    render(<ProposalsPanel packs={packs} packData={packData} />);
+    const warning = await screen.findByText(/Live entry was edited .* after this suggestion was created/i);
+    expect(warning.closest('[data-slot="drift-warning"]')).toBeInTheDocument();
+  });
+
+  it("offers Undo on Reject batch and never sends the rejection when undone", async () => {
+    const batchId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+    api.listProposals.mockImplementation((kind) =>
+      Promise.resolve(kind === "entity" ? [{ ...ENTITY, id: "b1", batch_id: batchId, proposed_by: "import:claude" }] : []),
+    );
+    api.listProposalBatches.mockResolvedValue([{ batch_id: batchId, proposed_by: "import:claude", pending_entity: 1, pending_note: 0, quarantined: 0 }]);
+    const user = userEvent.setup();
+    render(<ProposalsPanel />);
+    await screen.findByText(/Claude · 1 item imported/i);
+    await user.click(screen.getByRole("button", { name: /reject batch/i }));
+    expect(screen.queryByText(/Datadog/)).not.toBeInTheDocument();
+    expect(toast.mock.calls.at(-1)[0].duration).toBe(8000);
+    const { action } = toast.mock.calls.at(-1)[0];
+    expect(action.props.altText).toBe("Undo");
+    act(() => action.props.onClick());
+    expect(await screen.findByText(/Datadog/)).toBeInTheDocument();
+    await closeToast();
+    expect(api.rejectProposalBatch).not.toHaveBeenCalled();
   });
 });

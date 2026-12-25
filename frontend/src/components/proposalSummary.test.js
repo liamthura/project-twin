@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { entityPlace, proposalSummary, sectionsToCompare, updateChanges } from "./proposalSummary";
+import { entityPlace, entryDrift, proposalSummary, sectionsToCompare, updateChanges } from "./proposalSummary";
 import packs from "@/__fixtures__/packs.json";
 
 const PACKS = [
@@ -170,5 +170,23 @@ describe("sectionsToCompare", () => {
     ];
     expect(sectionsToCompare(rows, packs)).toEqual(["goals", "knowledge"]);
     expect(sectionsToCompare([], packs)).toEqual([]);
+  });
+});
+
+describe("entryDrift", () => {
+  it("warns when the live target entry was updated after the proposal was created", () => {
+    const live = { goals: { goals: [{ id: "g1", title: "Speak French", notes: "Changed", last_updated: "2026-12-24T14:00:00Z" }] } };
+    const row = { kind: "entity", action: "update", entity: "goal", data: { title: "Speak French", notes: "Weekly tutor." }, created_at: "2026-12-24T12:00:00Z" };
+    expect(entryDrift(row, packs, live)).toEqual({
+      changedAt: "2026-12-24T14:00:00Z",
+      item: expect.objectContaining({ title: "Speak French" }),
+    });
+  });
+
+  it("stays quiet when the live entry is older than the proposal or has no timestamp", () => {
+    const row = { kind: "entity", action: "update", entity: "goal", data: { title: "Speak French", notes: "Weekly tutor." }, created_at: "2026-12-24T12:00:00Z" };
+    expect(entryDrift(row, packs, { goals: { goals: [{ id: "g1", title: "Speak French", last_updated: "2026-12-24T11:00:00Z" }] } })).toBeNull();
+    expect(entryDrift(row, packs, { goals: { goals: [{ id: "g1", title: "Speak French" }] } })).toBeNull();
+    expect(entryDrift(row, packs, {})).toBeNull();
   });
 });
