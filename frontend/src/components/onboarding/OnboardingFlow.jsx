@@ -242,7 +242,7 @@ export default function OnboardingFlow({ step, onNavigate, onLeave }) {
           </span>
           <div className="flex gap-1.5" aria-hidden="true">
             {Array.from({ length: PHASE_COUNT }, (_, i) => (
-              <span key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
+              <span key={i} className="h-[3px] flex-1 overflow-hidden rounded-[var(--r-meter)] bg-muted">
                 <span
                   className={`block h-full origin-left bg-primary transition-transform duration-300 ease-standard motion-reduce:transition-none ${
                     i <= phase && !(skippedConnect && i === 0) ? "scale-x-100" : "scale-x-0"

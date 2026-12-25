@@ -150,8 +150,8 @@ describe("Rail", () => {
 describe("the disclosure caret", () => {
   it("appears on a section that actually has sub-items", () => {
     renderRail();
-    expect(item("Preferences").querySelector(".lucide-chevron-down")).not.toBeNull();
-    expect(item("Profile").querySelector(".lucide-chevron-right")).not.toBeNull();
+    expect(item("Preferences").querySelector('[data-caret="down"]')).not.toBeNull();
+    expect(item("Profile").querySelector('[data-caret="right"]')).not.toBeNull();
   });
 
   it("does not appear on Review, which has none", () => {
@@ -159,8 +159,8 @@ describe("the disclosure caret", () => {
     // and has no bands, so the promise is false.
     renderRail();
     for (const name of ["Review"]) {
-      expect(item(name).querySelector(".lucide-chevron-down")).toBeNull();
-      expect(item(name).querySelector(".lucide-chevron-right")).toBeNull();
+      expect(item(name).querySelector('[data-caret="down"]')).toBeNull();
+      expect(item(name).querySelector('[data-caret="right"]')).toBeNull();
     }
   });
 
@@ -172,8 +172,8 @@ describe("the disclosure caret", () => {
     renderRail();
     expect(outline(learningLog)).toEqual([]);
     const learning = item("Learning log");
-    expect(learning.querySelector(".lucide-chevron-down")).toBeNull();
-    expect(learning.querySelector(".lucide-chevron-right")).toBeNull();
+    expect(learning.querySelector('[data-caret="down"]')).toBeNull();
+    expect(learning.querySelector('[data-caret="right"]')).toBeNull();
   });
 
   it("keeps the icons aligned whether or not a caret is drawn", () => {

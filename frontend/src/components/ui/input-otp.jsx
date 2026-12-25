@@ -1,52 +1,43 @@
-/**
- * Segmented code entry, over the headless `input-otp` package.
- *
- * Adapted from shadcn's component rather than installed through it: this
- * project has no `components.json`, and `shadcn init` would rewrite
- * tailwind.config.js and the global stylesheet to add one control. The classes
- * below are therefore MyGist's tokens -- `border`, `card`, `ring`, `--radius`
- * -- not shadcn's defaults, which is the standing rule for anything adopted
- * from a registry.
- *
- * The dependency is deliberate and worth naming: it is headless, brings no
- * styling and no transitive packages, and owns the parts that are tedious and
- * easy to get subtly wrong -- caret movement between slots, paste across them,
- * backspace at a boundary, and mobile keyboards.
- */
-import * as React from "react";
+import { useContext } from "react";
 import { OTPInput, OTPInputContext } from "input-otp";
-import { Minus } from "lucide-react";
-
+import { MinusIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
-const InputOTP = React.forwardRef(({ className, containerClassName, ...props }, ref) => (
-  <OTPInput
-    ref={ref}
-    containerClassName={cn(
-      "flex items-center gap-2 has-[:disabled]:opacity-50",
-      containerClassName,
-    )}
-    className={cn("disabled:cursor-not-allowed", className)}
-    {...props}
-  />
-));
-InputOTP.displayName = "InputOTP";
+function InputOTP({ className, containerClassName, ref, ...props }) {
+  return (
+    <OTPInput
+      ref={ref}
+      data-slot="input-otp"
+      containerClassName={cn(
+        "flex items-center gap-2 has-[:disabled]:opacity-50",
+        containerClassName,
+      )}
+      className={cn("disabled:cursor-not-allowed", className)}
+      {...props}
+    />
+  );
+}
 
-const InputOTPGroup = React.forwardRef(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn("flex items-center gap-1.5", className)} {...props} />
-));
-InputOTPGroup.displayName = "InputOTPGroup";
+function InputOTPGroup({ className, ref, ...props }) {
+  return (
+    <div
+      ref={ref}
+      data-slot="input-otp-group"
+      className={cn("flex items-center gap-1.5", className)}
+      {...props}
+    />
+  );
+}
 
-const InputOTPSlot = React.forwardRef(({ index, className, ...props }, ref) => {
-  const inputOTPContext = React.useContext(OTPInputContext);
+function InputOTPSlot({ index, className, ref, ...props }) {
+  const inputOTPContext = useContext(OTPInputContext);
   const { char, hasFakeCaret, isActive } = inputOTPContext.slots[index];
 
   return (
     <div
       ref={ref}
-      // Mono so the characters sit on a common width -- a code is read back
-      // character by character, and a proportional font makes that harder than
-      // it needs to be.
+      data-slot="input-otp-slot"
+      data-active={isActive || undefined}
       className={cn(
         "relative flex h-11 w-9 items-center justify-center rounded-md border border-input",
         "bg-muted/30 font-mono text-base uppercase transition-colors",
@@ -63,14 +54,14 @@ const InputOTPSlot = React.forwardRef(({ index, className, ...props }, ref) => {
       )}
     </div>
   );
-});
-InputOTPSlot.displayName = "InputOTPSlot";
+}
 
-const InputOTPSeparator = React.forwardRef(({ ...props }, ref) => (
-  <div ref={ref} role="separator" {...props}>
-    <Minus className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-  </div>
-));
-InputOTPSeparator.displayName = "InputOTPSeparator";
+function InputOTPSeparator({ ref, ...props }) {
+  return (
+    <div ref={ref} data-slot="input-otp-separator" role="separator" {...props}>
+      <MinusIcon size={16} weight="regular" className="text-muted-foreground" aria-hidden="true" />
+    </div>
+  );
+}
 
 export { InputOTP, InputOTPGroup, InputOTPSlot, InputOTPSeparator };

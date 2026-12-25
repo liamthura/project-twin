@@ -196,12 +196,12 @@ describe("App: circle and learning_log render through the renderer kit", () => {
     expect(learningIdx).toBeGreaterThan(circleIdx);
 
     // packIcon falling back to the generic Package icon for either key would
-    // still pass every other assertion here -- only the rendered icon class
+    // still pass every other assertion here -- only the rendered icon identity
     // distinguishes "kept its icon" from "fell back".
-    expect(railItems()[circleIdx].querySelector(".lucide-users")).toBeInTheDocument();
-    expect(railItems()[circleIdx].querySelector(".lucide-package")).not.toBeInTheDocument();
-    expect(railItems()[learningIdx].querySelector(".lucide-book-open")).toBeInTheDocument();
-    expect(railItems()[learningIdx].querySelector(".lucide-package")).not.toBeInTheDocument();
+    expect(railItems()[circleIdx].querySelector('[data-pack-icon="users"]')).toBeInTheDocument();
+    expect(railItems()[circleIdx].querySelector('[data-pack-icon="package"]')).not.toBeInTheDocument();
+    expect(railItems()[learningIdx].querySelector('[data-pack-icon="book-open"]')).toBeInTheDocument();
+    expect(railItems()[learningIdx].querySelector('[data-pack-icon="package"]')).not.toBeInTheDocument();
   });
 
   it("opens the Learning log content, and puts it in the address bar", async () => {

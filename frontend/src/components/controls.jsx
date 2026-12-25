@@ -212,7 +212,7 @@ export function EnumControl({ options, value, onChange, clearable = true, max = 
           aria-pressed={true}
           title="stored value not in the current option set"
           onClick={() => onChange(undefined)}
-          className={`inline-flex items-center gap-1 rounded-full border border-dashed border-muted-foreground/50 bg-muted px-3 py-1 text-xs capitalize font-medium text-foreground transition-colors ${FOCUS_RING}`}
+          className={`inline-flex items-center gap-1 rounded-sm border border-dashed border-muted-foreground/50 bg-muted px-3 py-1 text-xs capitalize font-medium text-foreground transition-colors ${FOCUS_RING}`}
         >
           {String(value).replace(/_/g, " ")}
         </button>

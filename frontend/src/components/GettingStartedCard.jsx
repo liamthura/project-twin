@@ -206,7 +206,7 @@ export function GettingStartedCard({
               <span
                 key={i}
                 className={cn(
-                  "h-1 w-5 rounded-full transition-colors duration-300 ease-standard motion-reduce:transition-none",
+                  "h-[3px] w-5 rounded-[var(--r-meter)] transition-colors duration-300 ease-standard motion-reduce:transition-none",
                   // bg-border, not bg-muted: on the card's white, muted vanished.
                   s.done ? "bg-primary" : "bg-border",
                 )}

@@ -1,38 +1,40 @@
 import {
-  BookOpen,
-  Brain,
-  Film,
-  FolderKanban,
-  Heart,
-  Inbox,
-  Package,
-  Palette,
-  Settings,
-  Target,
-  User,
-  Users,
-} from "lucide-react";
+  BookOpenIcon,
+  BrainIcon,
+  FilmStripIcon,
+  GearIcon,
+  HeartIcon,
+  KanbanIcon,
+  PackageIcon,
+  PaletteIcon,
+  TargetIcon,
+  TrayIcon,
+  UserIcon,
+  UsersIcon,
+} from "@phosphor-icons/react";
 
-// One icon per pack, and one for each of the two destinations that are not
-// packs. Lifted out of App.jsx so the desktop rail and the mobile sheet read the
-// same map rather than each keeping its own copy -- two copies is how one of
-// them ends up missing a pack.
 const PACK_ICONS = {
-  goals: Target,
-  media: Film,
-  aesthetics: Palette,
-  circle: Users,
-  learning_log: BookOpen,
-  knowledge: Brain,
-  projects: FolderKanban,
-  lifestyle: Heart,
-  preferences: Settings,
-  profile: User,
+  goals: { Icon: TargetIcon, name: "target" },
+  media: { Icon: FilmStripIcon, name: "film-strip" },
+  aesthetics: { Icon: PaletteIcon, name: "palette" },
+  circle: { Icon: UsersIcon, name: "users" },
+  learning_log: { Icon: BookOpenIcon, name: "book-open" },
+  knowledge: { Icon: BrainIcon, name: "brain" },
+  projects: { Icon: KanbanIcon, name: "kanban" },
+  lifestyle: { Icon: HeartIcon, name: "heart" },
+  preferences: { Icon: GearIcon, name: "gear" },
+  profile: { Icon: UserIcon, name: "user" },
 };
 
-export const REVIEW_ICON = Inbox;
+export const REVIEW_ICON = TrayIcon;
 
 /** A pack's icon, falling back to a generic one so a new pack still renders. */
 export function packIcon(key) {
-  return PACK_ICONS[key] || Package;
+  return PACK_ICONS[key]?.Icon || PackageIcon;
+}
+
+/** Semantic icon identifier for a pack (or "package" when falling back). */
+export function packIconName(key) {
+  if (key === "review") return "tray";
+  return PACK_ICONS[key]?.name || "package";
 }

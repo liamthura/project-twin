@@ -47,7 +47,7 @@ export function HistoryPanel({ fixedSection = null, sectionTitle = null, pack = 
   const [packs, setPacks] = useState([]);
   const [section, setSection] = useState(fixedSection || "");
   const [versions, setVersions] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [reverting, setReverting] = useState(null);
   // { id, groups } once loaded; groups null when it could not be worked out.
   const [preview, setPreview] = useState(null);
@@ -69,9 +69,11 @@ export function HistoryPanel({ fixedSection = null, sectionTitle = null, pack = 
         // most and the one most worth being able to undo.
         const preferred = enabled.find((p) => p.key === "projects") || enabled[0];
         if (preferred) setSection(preferred.key);
+        else setLoading(false);
       })
       .catch(() => {
         /* non-fatal: the picker stays empty and says so */
+        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;

@@ -1,132 +1,512 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
 
-/* Stack Sans Notch, the marketing page's display face, is loaded from Google
- * Fonts alongside Geist -- see the <link> in index.html. It is requested as
- * `wght@200..700`, its full variable range.
- *
- * That range matters. A subrange such as `wght@400..700` is rejected by the
- * css2 API with a 400, which is easy to misread as the family not existing at
- * all. It does exist: fonts.google.com/specimen/Stack+Sans+Notch.
+@custom-variant dark (&:is(.dark *));
+@custom-variant coarse (@media (pointer: coarse));
+
+/* Stack Sans Notch, the display face (brand lockup and marketing hero), is
+ * loaded from Google Fonts alongside Geist, IBM Plex Sans, and IBM Plex Mono --
+ * see the <link> in index.html. Requested as `wght@200..700`, its full variable
+ * range.
  */
+
+@theme inline {
+  /* Semantic colors */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-link: var(--link);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-sso: var(--sso);
+  --color-sso-foreground: var(--sso-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Brand & Editorial Band layer */
+  --color-ground-inverse: var(--ground-inverse);
+  --color-on-inverse: var(--on-inverse);
+  --color-clay: var(--clay);
+  --color-clay-tint: var(--tint-clay);
+  --color-clay-border: var(--clay-border);
+  --color-clay-ink: var(--clay-ink);
+  --color-verdigris: var(--verdigris);
+  --color-verdigris-tint: var(--tint-verdigris);
+  --color-verdigris-border: var(--verdigris-border);
+  --color-verdigris-ink: var(--verdigris-ink);
+  --color-destructive-tint: var(--destructive-tint);
+  --color-destructive-border: var(--destructive-border);
+  --color-destructive-ink: var(--destructive-ink);
+  --color-warning-tint: var(--warning-tint);
+  --color-warning-border: var(--warning-border);
+  --color-warning-ink: var(--warning-ink);
+  --color-success-tint: var(--success-tint);
+  --color-success-border: var(--success-border);
+  --color-success-ink: var(--success-ink);
+
+  /* Concentric Qount Soft 12/6 Radius Scale (derived from single --radius) */
+  --radius-xl: var(--r-card);
+  --radius-lg: var(--r-card);
+  --radius-md: var(--r-btn);
+  --radius-sm: var(--r-tag);
+  --radius-menu: var(--r-menu);
+  --radius-mat: var(--r-mat);
+  --radius-mat-inner: var(--r-mat-inner);
+
+  /* Font-neutral slots */
+  --font-sans: var(--font-app-sans);
+  --font-mono: var(--font-app-mono);
+  --font-display: var(--font-app-display);
+  --font-heading: var(--font-app-heading);
+
+  /* Motion utilities */
+  --transition-duration-fast: var(--duration-fast);
+  --transition-duration-medium: var(--duration-medium);
+  --transition-duration-slow: var(--duration-slow);
+  --transition-duration-scroll: var(--duration-scroll);
+  --ease-decelerate: var(--ease-decelerate);
+  --ease-accelerate: var(--ease-accelerate);
+  --ease-standard: var(--ease-standard);
+  --ease-emphasized: var(--ease-emphasized);
+  --ease-out-quint: var(--ease-out-quint);
+  --ease-qount: var(--ease-qount);
+  --ease-drawer: var(--ease-drawer);
+
+  /* Keyframe animations */
+  --animate-accordion-down: accordion-down 0.2s ease-out;
+  --animate-accordion-up: accordion-up 0.2s ease-out;
+  --animate-caret-blink: caret-blink 1.25s ease-out infinite;
+  --animate-dash-flow: dash-flow 1.4s linear infinite;
+  --animate-hub-pulse: hub-pulse 2.8s ease-in-out infinite;
+  --animate-toast-time: toast-time linear forwards;
+}
+
+@keyframes accordion-down {
+  from { height: 0; }
+  to { height: var(--radix-accordion-content-height); }
+}
+
+@keyframes accordion-up {
+  from { height: var(--radix-accordion-content-height); }
+  to { height: 0; }
+}
+
+@keyframes caret-blink {
+  0%, 70%, 100% { opacity: 1; }
+  20%, 50% { opacity: 0; }
+}
+
+@keyframes dash-flow {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes hub-pulse {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.6; }
+}
+
+@keyframes toast-time {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+@keyframes spin-smooth {
+  to { transform: rotate(360deg); }
+}
 
 @layer base {
   :root {
-    --background: 60 9% 98%;
-    --foreground: 24 10% 10%;
-    --card: 0 0% 100%;
-    --card-foreground: 24 10% 10%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 24 10% 10%;
-    --primary: 228 69% 55%;
-    --primary-foreground: 0 0% 100%;
-    --link: 228 69% 55%;
-    --secondary: 60 5% 96%;
-    --secondary-foreground: 24 10% 10%;
-    --muted: 60 5% 96%;
-    --muted-foreground: 25 5% 42%;
-    --accent: 223 100% 96%;
-    --accent-foreground: 228 69% 55%;
-    --destructive: 0 65% 48%;
-    --destructive-foreground: 0 0% 98%;
-    /* The identity provider's brand colour, for the federated sign-in button.
-       Its own token rather than --primary, because it identifies a THIRD PARTY
-       -- the button is a promise about where you are being sent, and reusing
-       MyGist's own primary would make it look like a MyGist action.
-
-       The logo's exact colour is #f85a40 (hsl 8 93% 61%). This is that hue,
-       darkened until white text on it clears WCAG AA for normal text: the
-       brand value measures 3.22:1 against white and this measures 4.60:1,
-       where 4.5 is the floor for 14px text. Same value in both themes -- the
-       contrast that matters is text against the button, not against the page,
-       so brightening it for dark mode would only push it back under. */
-    --sso: 9 59% 50%;
-    --sso-foreground: 0 0% 100%;
-    --success: 142 71% 35%;
-    --warning: 43 96% 40%;
-    --border: 20 6% 90%;
-    /* Deliberately darker than --border, and no longer the same value.
-       A decorative divider is exempt from WCAG 1.4.11; the edge of a text field
-       is not -- it is "visual information required to identify a user interface
-       component", which wants 3:1. At the old shared 90% it measured 1.26 and
-       failed. 57% is the minimum lightness that clears 3:1 against both card
-       and paper (3.16 / 3.03). --border stays put on purpose: darkening it too
-       would repaint every hairline in the app to fix a control boundary.
+    /* Core Paper & Ink (MyGist Landing exact, WCAG 2.2 AA verified) */
+    --background: #FAFAF9;
+    --foreground: #1C1917;
+    --card: #FFFFFF;
+    --card-foreground: #1C1917;
+    --popover: #FFFFFF;
+    --popover-foreground: #1C1917;
+    --secondary: #F5F5F4;
+    --secondary-hover: #ECEAE7;
+    --secondary-foreground: #1C1917;
+    --muted: #F5F5F4;
+    --muted-foreground: #706A66;
+    --border: #E7E5E4;
+    --border-strong: #D6D3D1;
+    /* Deliberately darker than --border: WCAG 1.4.11 >=3:1 control boundary.
        Verify with: node design/app-contrast.mjs */
-    --input: 20 6% 57%;
-    --ring: 228 69% 55%;
-    --radius: 0.5rem;
+    --input: #988F8B;
 
-    /* Brand layer, beneath the semantic tokens above. Ground-inverse and
-       On-inverse do NOT invert -- the dark break section has to stay dark in
-       both modes, or the page's tonal arc runs backwards in dark mode.
-       clay and verdigris are sanctioned for in-app use as well as marketing,
-       ruled 2026-08-10, each with ONE meaning: clay is the delegate-to-client
-       offer, verdigris is live/streaming state. Anything else in the app reads
-       the semantic names above. */
-    --ground-inverse: 24 10% 10%;
-    --on-inverse: 60 5% 96%;
-    --clay: 18 74% 60%;
-    --verdigris: 188 38% 36%;
-    --tint-clay: 18 74% 94%;
-    --tint-verdigris: 188 26% 93%;
+    /* MyGist Brand Primary (Cobalt) */
+    --primary: #3D5DDB;
+    --primary-hover: #314EC7;
+    --primary-foreground: #FFFFFF;
+    --link: #3D5DDB;
+    --ring: #3D5DDB;
+    --accent: #EBF0FF;
+    --accent-foreground: #2D48B8;
+    --accent-tint: #EBF0FF;
+    --accent-fg: #2D48B8;
+    --accent-border: rgba(61, 93, 219, 0.24);
 
-    /* Motion. Four durations and four easings -- the whole scale, defined once
-       so no component invents a fifth value. Not in `.dark`: motion does not
-       change with the colour mode.
+    /* Non-inverting dark surface (MyGist ground-inverse) */
+    --ground-inverse: #1C1917;
+    --ground-inverse-card: #24211F;
+    --ground-inverse-border: rgba(255, 255, 255, 0.11);
+    --on-inverse: #F5F5F4;
+    --on-inverse-muted: rgba(245, 245, 244, 0.74);
 
-       The design's named motions asked for 160ms and 240ms too, neither on the
-       scale and both exactly 40ms from two tokens, so "nearest" had no answer.
-       The rule that resolves it: an off-scale duration snaps to the SHORTER
-       token if it is an exit, the LONGER if it is an entrance. Stating the rule
-       rather than only its results is what stops the next component
-       hardcoding 160 again. */
+    /* Terracotta Clay (delegation / AI provenance / warm editorial band) */
+    --clay: #E47B4E;
+    --tint-clay: #FBEBE4;
+    --clay-border: #ECC5B3;
+    --clay-ink: #8E3714;
+
+    /* Verdigris (live / connected / zero-egress / cool editorial band) */
+    --verdigris: #39757F;
+    --tint-verdigris: #E9F1F2;
+    --verdigris-border: #C2DADE;
+    --verdigris-ink: #1F5159;
+
+    /* Semantic Status (WCAG 2.2 AA pairs) */
+    --destructive: #CA2B2B;
+    --destructive-foreground: #FAFAFA;
+    --destructive-tint: #FEF2F2;
+    --destructive-border: #F5C2C2;
+    --destructive-ink: #A61D1D;
+
+    --warning: #C89004;
+    --warning-tint: #FEF7E6;
+    --warning-border: #F0D58C;
+    --warning-ink: #8A5305;
+
+    --success: #1A9948;
+    --success-tint: #EAF7EE;
+    --success-border: #B7E4C7;
+    --success-ink: #146E35;
+
+    /* Identity provider SSO colour (4.60:1 against white; identical in both modes) */
+    --sso: #CB4A34;
+    --sso-foreground: #FFFFFF;
+
+    /* Highlight chip (Cobalt tint) */
+    --highlight-bg: var(--accent-tint);
+    --highlight-fg: var(--accent-fg);
+    --highlight-border: var(--accent-border);
+
+    /* Top edge strip (OKLab 4-stop MyGist Landing anchor) */
+    --edge-strip: linear-gradient(90deg in oklab, #1C1917 0%, #2345E0 44%, #FF9DC5 72%, #FBF0EE 100%);
+    --edge-strip-height: 5px;
+
+    /* Single --radius token (Qount Soft 12/6 concentric geometry; ZERO pill capsules) */
+    --radius: 0.75rem;
+    --r-card: var(--radius);
+    --r-mat-inner: var(--radius);
+    --r-mat: calc(var(--radius) + 5px);
+    --r-menu: max(0px, calc(var(--radius) - 4px));
+    --r-btn: max(0px, calc(var(--radius) - 6px));
+    --r-nav: max(0px, calc(var(--radius) - 6px));
+    --r-inset: max(0px, calc(var(--radius) - 6px));
+    --r-seg-track: max(0px, calc(var(--radius) - 6px));
+    --r-seg-thumb: max(0px, calc(var(--radius) - 8px));
+    --r-tag: max(0px, calc(var(--radius) - 8px));
+    --r-chip: max(0px, calc(var(--radius) - 8px));
+    --r-kbd: max(0px, calc(var(--radius) - 8px));
+    --r-kbd-xs: max(0px, calc(var(--radius) - 10px));
+    --r-meter: max(0px, calc(var(--radius) - 10px));
+    --r-frame: var(--radius);
+
+    /* Font-neutral slots (Stack Sans Notch strictly for brand lockup & marketing display) */
+    --font-app-sans: "Geist", "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    --font-app-heading: "Geist", "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    --font-app-display: "Stack Sans Notch", "Geist", system-ui, sans-serif;
+    --font-app-mono: "IBM Plex Mono", "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+
+    /* Motion */
     --duration-fast: 120ms;
     --duration-medium: 200ms;
+    --duration-med: 220ms;
+    --duration-tab: 250ms;
     --duration-slow: 280ms;
+    --duration-qount: 360ms;
     --duration-scroll: 400ms;
     --ease-decelerate: cubic-bezier(0, 0, 0.2, 1);
     --ease-accelerate: cubic-bezier(0.4, 0, 1, 1);
     --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
     --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+    --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-qount: cubic-bezier(0.215, 0.61, 0.355, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+    /* Monochrome progress meter (crisp 3px bar, 2px radius) */
+    --meter-track: #E7E5E4;
+    --meter-fill: #1C1917;
+
+    /* Elevation (restrained; resting structural cards stay strictly 1px bordered) */
+    --shadow-card-rest: none;
+    --shadow-deck: 0 8px 20px -14px rgba(28, 25, 23, 0.14), 0 1px 3px rgba(28, 25, 23, 0.05);
+    --shadow-drawer: -12px 0 32px -16px rgba(28, 25, 23, 0.14);
+    --shadow-overlay: 0 16px 40px -16px rgba(28, 25, 23, 0.24);
+
+    /* Whisper-Subtle Consistent Button Tokens — Light (34px / 6px / 1px silhouette) */
+    --btn-primary-bg: linear-gradient(180deg, #4767E2 0%, #3655D2 100%);
+    --btn-primary-bg-hover: linear-gradient(180deg, #4060DA 0%, #2F4DC7 100%);
+    --btn-primary-border: rgba(20, 36, 108, 0.18);
+    --btn-primary-border-hover: rgba(20, 36, 108, 0.24);
+    --btn-primary-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      inset 0 0 0 1px rgba(20, 36, 108, 0.18),
+      0 1px 1px rgba(20, 36, 108, 0.12);
+    --btn-primary-shadow-hover:
+      inset 0 1px 0 rgba(255, 255, 255, 0.20),
+      inset 0 0 0 1px rgba(20, 36, 108, 0.24),
+      0 1px 1px rgba(20, 36, 108, 0.14);
+
+    /* Secondary Neutral — Soft Warm-Stone Tonal Fill + Whisper 7% Inset Edge */
+    --btn-sec-bg: linear-gradient(180deg, #F5F4F0 0%, #ECEAE4 100%);
+    --btn-sec-bg-hover: linear-gradient(180deg, #ECEAE4 0%, #E4E1DA 100%);
+    --btn-sec-border: transparent;
+    --btn-sec-border-hover: transparent;
+    --btn-sec-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.85),
+      inset 0 0 0 1px rgba(28, 25, 23, 0.07),
+      0 1px 1px rgba(28, 25, 23, 0.04);
+    --btn-sec-shadow-hover:
+      inset 0 1px 0 rgba(255, 255, 255, 0.90),
+      inset 0 0 0 1px rgba(28, 25, 23, 0.10),
+      0 1px 1px rgba(28, 25, 23, 0.05);
+    --btn-sec-shadow-active: inset 0 0 0 1px rgba(28, 25, 23, 0.10);
+
+    /* Destructive / Hold-to-Revoke */
+    --btn-danger-bg: linear-gradient(180deg, #FFF9F9 0%, #FDEFEF 100%);
+    --btn-danger-bg-hover: linear-gradient(180deg, #FFF3F3 0%, #FCE4E4 100%);
+    --btn-danger-border: rgba(202, 43, 43, 0.34);
+    --btn-danger-border-hover: rgba(202, 43, 43, 0.46);
+    --btn-danger-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.85),
+      0 1px 1px rgba(166, 29, 29, 0.06);
+    --btn-danger-solid-bg: linear-gradient(180deg, #D53434 0%, #BA2222 100%);
+    --btn-danger-solid-border: rgba(120, 16, 16, 0.24);
+    --btn-danger-solid-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 1px 1px rgba(120, 16, 16, 0.14);
+
+    /* Ghost & Flat Matte Disabled */
+    --btn-ghost-hover-bg: rgba(28, 25, 23, 0.045);
+    --btn-ghost-hover-border: rgba(28, 25, 23, 0.07);
+    --btn-disabled-bg: #F2F1ED;
+    --btn-disabled-fg: #928C87;
+    --btn-disabled-border: rgba(28, 25, 23, 0.05);
+
+    /* Architectural Left-Accent Rectangular Sidebar Nav (6px radius, 2px left accent bar) */
+    --nav-active-bg: #FFFFFF;
+    --nav-active-border: var(--border-strong);
+    --nav-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90);
+    --nav-hover-bg: rgba(255, 255, 255, 0.58);
+    --nav-icon-cobalt: #3D5DDB;
+    --nav-icon-clay: #C95B2B;
+    --nav-icon-verdigris: #2C6872;
+
+    /* Recessed Rectangular Segmented Track (6px outer / 4px inner) */
+    --seg-track-bg: #ECEAE5;
+    --seg-track-border: var(--border-strong);
+    --seg-inactive-fg: #58524E;
+    --seg-thumb-bg: linear-gradient(180deg, #FFFFFF 0%, #F7F6F3 100%);
+    --seg-thumb-border: rgba(28, 25, 23, 0.14);
+    --seg-thumb-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.92),
+      0 1px 1px rgba(28, 25, 23, 0.05);
+
+    /* Qount Stacked Deck Peeking Layers — Light */
+    --deck-layer-1-bg: #F7F6F4;
+    --deck-layer-2-bg: #F1F0ED;
+    --deck-layer-border: var(--border);
+
+    /* Editorial Band Surfaces */
+    --insight-bg: var(--card);
+    --insight-border: var(--border);
+    --insight-fg: var(--foreground);
+    --insight-accent: var(--destructive);
+    --studio-bg: var(--ground-inverse);
+    --studio-fg: var(--on-inverse);
+    --studio-muted: var(--on-inverse-muted);
+    --studio-border: var(--ground-inverse-border);
   }
 
   .dark {
-    --background: 60 3% 7%;
-    --foreground: 60 5% 96%;
-    --card: 60 2% 10%;
-    --card-foreground: 60 5% 96%;
-    --popover: 60 2% 10%;
-    --popover-foreground: 60 5% 96%;
-    --primary: 228 94% 62%;
-    --primary-foreground: 0 0% 100%;
-    --link: 228 94% 68%;
-    --secondary: 60 1% 14%;
-    --secondary-foreground: 60 5% 96%;
-    --muted: 60 1% 14%;
-    --muted-foreground: 24 5% 64%;
-    --accent: 227 22% 20%;
-    --accent-foreground: 228 94% 67%;
-    --destructive: 0 74% 54%;
-    --destructive-foreground: 0 0% 98%;
-    /* Deliberately identical to the light theme -- see the comment there. */
-    --sso: 9 59% 50%;
-    --sso-foreground: 0 0% 100%;
-    --success: 142 60% 50%;
-    --warning: 43 90% 55%;
-    --border: 60 2% 16%;
-    /* See the Light note above. Dark failed harder -- 1.21 at the shared 16% --
-       and 40% is the minimum that clears 3:1 on both grounds (3.11 / 3.35). */
-    --input: 60 2% 40%;
-    --ring: 228 94% 62%;
+    --background: #121211;
+    --foreground: #F5F5F4;
+    --card: #1A1A19;
+    --card-foreground: #F5F5F4;
+    --popover: #1A1A19;
+    --popover-foreground: #F5F5F4;
+    --secondary: #242423;
+    --secondary-hover: #2C2B29;
+    --secondary-foreground: #F5F5F4;
+    --muted: #242423;
+    --muted-foreground: #A8A29F;
+    --border: #2A2A28;
+    --border-strong: #3B3A37;
+    /* WCAG 1.4.11 >=3:1 control boundary on both card and paper */
+    --input: #686864;
 
-    --ground-inverse: 24 8% 14%;
-    --on-inverse: 60 5% 96%;
-    --clay: 18 66% 62%;
-    --verdigris: 188 40% 50%;
-    --tint-clay: 18 30% 18%;
-    --tint-verdigris: 188 26% 15%;
+    /* Brand Primary — Dark */
+    --primary: #4367F9;
+    --primary-hover: #5878FA;
+    --primary-foreground: #FFFFFF;
+    /* Slightly lighter than --primary so Switch on-track clears 3:1 against off-track and white thumb */
+    --link: #617FFA;
+    --ring: #4367F9;
+    --accent: #22283A;
+    --accent-foreground: #8BA3FD;
+    --accent-tint: #22283A;
+    --accent-fg: #8BA3FD;
+    --accent-border: rgba(115, 143, 252, 0.28);
+
+    /* Non-inverting dark surface */
+    --ground-inverse: #272321;
+    --ground-inverse-card: #2E2926;
+    --ground-inverse-border: rgba(255, 255, 255, 0.09);
+    --on-inverse: #F5F5F4;
+    --on-inverse-muted: rgba(245, 245, 244, 0.74);
+
+    /* Terracotta Clay — Dark */
+    --clay: #DE855E;
+    --tint-clay: #2B1E18;
+    --clay-border: #5E3D30;
+    --clay-ink: #F2AD8C;
+
+    /* Verdigris — Dark */
+    --verdigris: #4DA5B2;
+    --tint-verdigris: #182729;
+    --verdigris-border: #2D4D52;
+    --verdigris-ink: #82CAD5;
+
+    /* Semantic Status — Dark */
+    --destructive: #E13333;
+    --destructive-foreground: #FAFAFA;
+    --destructive-tint: #33191A;
+    --destructive-border: #612B2D;
+    --destructive-ink: #FCA5A5;
+
+    --warning: #F4B925;
+    --warning-tint: #2D2312;
+    --warning-border: #59441D;
+    --warning-ink: #FCD34D;
+
+    --success: #33CC6B;
+    --success-tint: #152B1E;
+    --success-border: #26543A;
+    --success-ink: #72E09B;
+
+    /* Deliberately identical to light */
+    --sso: #CB4A34;
+    --sso-foreground: #FFFFFF;
+
+    --meter-track: #2D2D2A;
+    --meter-fill: #F5F5F4;
+
+    --shadow-deck: 0 10px 24px -14px rgba(0, 0, 0, 0.52), 0 1px 3px rgba(0, 0, 0, 0.36);
+    --shadow-card-rest: none;
+    --shadow-drawer: -12px 0 36px -14px rgba(0, 0, 0, 0.65);
+    --shadow-overlay: 0 20px 48px -16px rgba(0, 0, 0, 0.72);
+
+    /* Whisper-Subtle Consistent Button Tokens — Dark (ZERO blue glow halo) */
+    --btn-primary-bg: linear-gradient(180deg, #5073FC 0%, #3B5EE8 100%);
+    --btn-primary-bg-hover: linear-gradient(180deg, #5B7CFF 0%, #4467F0 100%);
+    --btn-primary-border: rgba(255, 255, 255, 0.08);
+    --btn-primary-border-hover: rgba(255, 255, 255, 0.14);
+    --btn-primary-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+      0 1px 1px rgba(0, 0, 0, 0.28);
+    --btn-primary-shadow-hover:
+      inset 0 1px 0 rgba(255, 255, 255, 0.20),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+      0 1px 1px rgba(0, 0, 0, 0.32);
+
+    /* Secondary Neutral — Warm Matte Tonal Fill + Whisper 7% Inset Edge */
+    --btn-sec-bg: linear-gradient(180deg, #252422 0%, #1E1D1B 100%);
+    --btn-sec-bg-hover: linear-gradient(180deg, #2C2B28 0%, #242320 100%);
+    --btn-sec-border: transparent;
+    --btn-sec-border-hover: transparent;
+    --btn-sec-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+      0 1px 1px rgba(0, 0, 0, 0.24);
+    --btn-sec-shadow-hover:
+      inset 0 1px 0 rgba(255, 255, 255, 0.09),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.11),
+      0 1px 1px rgba(0, 0, 0, 0.28);
+    --btn-sec-shadow-active: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+
+    /* Destructive / Hold-to-Revoke — Dark */
+    --btn-danger-bg: linear-gradient(180deg, #2B1818 0%, #221313 100%);
+    --btn-danger-bg-hover: linear-gradient(180deg, #341D1D 0%, #291717 100%);
+    --btn-danger-border: rgba(248, 113, 113, 0.26);
+    --btn-danger-border-hover: rgba(248, 113, 113, 0.38);
+    --btn-danger-shadow:
+      inset 0 1px 0 rgba(255, 180, 180, 0.08),
+      0 1px 1px rgba(0, 0, 0, 0.24);
+    --btn-danger-solid-bg: linear-gradient(180deg, #DF3C3C 0%, #BF2424 100%);
+    --btn-danger-solid-border: rgba(255, 255, 255, 0.10);
+    --btn-danger-solid-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      0 1px 1px rgba(0, 0, 0, 0.28);
+
+    /* Ghost & Flat Matte Disabled — Dark */
+    --btn-ghost-hover-bg: rgba(255, 255, 255, 0.05);
+    --btn-ghost-hover-border: rgba(255, 255, 255, 0.07);
+    --btn-disabled-bg: #1A1A18;
+    --btn-disabled-fg: #6E6A66;
+    --btn-disabled-border: rgba(255, 255, 255, 0.05);
+
+    /* Architectural Left-Accent Rectangular Sidebar Nav — Dark */
+    --nav-active-bg: #201F1D;
+    --nav-active-border: rgba(255, 255, 255, 0.09);
+    --nav-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --nav-hover-bg: rgba(255, 255, 255, 0.04);
+    --nav-icon-cobalt: #7592FF;
+    --nav-icon-clay: #EC9670;
+    --nav-icon-verdigris: #6AC0CD;
+
+    /* Recessed Rectangular Segmented Track — Dark */
+    --seg-track-bg: #141413;
+    --seg-track-border: rgba(255, 255, 255, 0.08);
+    --seg-inactive-fg: #A8A29F;
+    --seg-thumb-bg: linear-gradient(180deg, #262523 0%, #1E1D1B 100%);
+    --seg-thumb-border: rgba(255, 255, 255, 0.10);
+    --seg-thumb-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 1px 1px rgba(0, 0, 0, 0.24);
+
+    /* Qount Stacked Deck Peeking Layers — Dark */
+    --deck-layer-1-bg: #201F1D;
+    --deck-layer-2-bg: #181716;
+    --deck-layer-border: rgba(255, 255, 255, 0.09);
+
+    --studio-bg: #272321;
+    --studio-border: rgba(255, 255, 255, 0.09);
+  }
+
+  /* Optional Sharp radius mode (collapses all derived concentric corners to 0px) */
+  [data-radius="sharp"] {
+    --radius: 0px;
+    --r-mat: 0px;
   }
 }
 
@@ -135,44 +515,448 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
-    caret-color: hsl(var(--primary));
+    @apply bg-background text-foreground font-sans;
+    caret-color: var(--primary);
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
   ::selection {
-    background-color: hsl(var(--primary) / 0.18);
-    color: hsl(var(--foreground));
+    background-color: color-mix(in srgb, var(--primary) 18%, transparent);
+    color: var(--foreground);
   }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   WAVE 0 PRIMITIVE SURFACES (8aab5cc: Whisper Buttons, Swap, Hold, Mat, Deck)
+   ========================================================================== */
+
+/* Shared button silhouette & fine-pointer sheen */
+.mygist-btn {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--r-btn);
+  transition:
+    background var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    box-shadow var(--duration-fast) ease,
+    color var(--duration-fast) ease,
+    transform var(--duration-fast) var(--ease-out-quint);
+}
+
+.mygist-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.mygist-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  transition: none;
+}
+
+.mygist-btn__bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  opacity: 0;
+  clip-path: inset(2px round var(--r-btn));
+  transition:
+    clip-path var(--duration-qount) var(--ease-qount),
+    opacity var(--duration-fast) ease;
+  pointer-events: none;
+}
+
+/* Primary Cobalt */
+.mygist-btn-primary {
+  background: var(--btn-primary-bg);
+  border: 1px solid var(--btn-primary-border);
+  box-shadow: var(--btn-primary-shadow);
+  color: var(--primary-foreground);
+}
+.mygist-btn-primary > .mygist-btn__bg {
+  background: var(--btn-primary-bg-hover);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mygist-btn-primary:not(:disabled):hover {
+    border-color: var(--btn-primary-border-hover);
+    box-shadow: var(--btn-primary-shadow-hover);
+  }
+  .mygist-btn-primary:not(:disabled):hover > .mygist-btn__bg {
+    clip-path: inset(0 round var(--r-btn));
+    opacity: 1;
+  }
+}
+
+/* Secondary / Outline — Soft Warm-Stone Tonal Fill + Whisper 7% Inset Edge */
+.mygist-btn-secondary {
+  background: var(--btn-sec-bg);
+  border: 1px solid var(--btn-sec-border);
+  box-shadow: var(--btn-sec-shadow);
+  color: var(--foreground);
+}
+.mygist-btn-secondary > .mygist-btn__bg {
+  background: var(--btn-sec-bg-hover);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mygist-btn-secondary:not(:disabled):hover {
+    border-color: var(--btn-sec-border-hover);
+    box-shadow: var(--btn-sec-shadow-hover);
+  }
+  .mygist-btn-secondary:not(:disabled):hover > .mygist-btn__bg {
+    clip-path: inset(0 round var(--r-btn));
+    opacity: 1;
+  }
+}
+.mygist-btn-secondary:not(:disabled):active {
+  box-shadow: var(--btn-sec-shadow-active);
+}
+
+/* Ghost Quiet */
+.mygist-btn-ghost {
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  color: var(--muted-foreground);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mygist-btn-ghost:not(:disabled):hover {
+    background: var(--btn-ghost-hover-bg);
+    border-color: var(--btn-ghost-hover-border);
+    color: var(--foreground);
+  }
+}
+
+/* Destructive Solid */
+.mygist-btn-destructive {
+  background: var(--btn-danger-solid-bg);
+  border: 1px solid var(--btn-danger-solid-border);
+  box-shadow: var(--btn-danger-solid-shadow);
+  color: var(--destructive-foreground);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mygist-btn-destructive:not(:disabled):hover {
+    filter: brightness(0.95);
+  }
+}
+
+/* Destructive Outline */
+.mygist-btn-danger-outline {
+  background: var(--btn-danger-bg);
+  border: 1px solid var(--btn-danger-border);
+  box-shadow: var(--btn-danger-shadow);
+  color: var(--destructive-ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mygist-btn-danger-outline:not(:disabled):hover {
+    background: var(--btn-danger-bg-hover);
+    border-color: var(--btn-danger-border-hover);
+  }
+}
+
+/* Flat Matte Disabled across all button tiers (opacity: 1, shadow: none) */
+.mygist-btn:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+  background: var(--btn-disabled-bg);
+  color: var(--btn-disabled-fg);
+  border-color: var(--btn-disabled-border);
+  box-shadow: none;
+  transform: none;
+}
+.mygist-btn:disabled > .mygist-btn__bg {
+  display: none;
+}
+
+/* SwapActionButton — grid-area: 1/1 width-locked faces, idle always opacity: 1 */
+.mygist-btn-swap {
+  display: inline-grid;
+  grid-template-areas: "face";
+  place-items: center;
+}
+.mygist-btn-swap > .mygist-swap-face {
+  grid-area: face;
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition:
+    opacity 160ms var(--ease-out-quint),
+    transform 220ms var(--ease-out-quint),
+    filter 200ms var(--ease-out-quint);
+}
+.mygist-btn-swap:not([data-state]) > .mygist-swap-face[data-face="idle"],
+.mygist-btn-swap[data-state="idle"] > .mygist-swap-face[data-face="idle"],
+.mygist-btn-swap[data-state="pending"] > .mygist-swap-face[data-face="pending"],
+.mygist-btn-swap[data-state="done"] > .mygist-swap-face[data-face="done"],
+.mygist-btn-swap[data-state="waiting"] > .mygist-swap-face[data-face="waiting"],
+.mygist-btn-swap[data-state="error"] > .mygist-swap-face[data-face="error"] {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0);
+  pointer-events: auto;
+}
+.mygist-btn-swap[data-state]:not([data-state="idle"]) > .mygist-swap-face[data-face="idle"],
+.mygist-btn-swap:not([data-state="pending"]) > .mygist-swap-face[data-face="pending"],
+.mygist-btn-swap:not([data-state="done"]) > .mygist-swap-face[data-face="done"],
+.mygist-btn-swap:not([data-state="waiting"]) > .mygist-swap-face[data-face="waiting"],
+.mygist-btn-swap:not([data-state="error"]) > .mygist-swap-face[data-face="error"] {
+  opacity: 0;
+  transform: translateY(4px);
+  filter: blur(2px);
+  pointer-events: none;
+}
+.mygist-btn-swap[data-state="pending"] {
+  cursor: wait;
+}
+
+.mygist-check-path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  transition: stroke-dashoffset 260ms var(--ease-out-quint);
+}
+.mygist-btn-swap[data-state="done"] .mygist-check-path {
+  stroke-dashoffset: 0;
+}
+.mygist-spin-icon {
+  animation: spin-smooth 750ms linear infinite;
+}
+
+/* HoldConfirmButton — 1.2s linear clip-path fill + 180ms drain */
+.mygist-btn-hold {
+  position: relative;
+  overflow: hidden;
+  color: var(--destructive-ink);
+  border: 1px solid var(--btn-danger-border);
+  background: var(--btn-danger-bg);
+  box-shadow: var(--btn-danger-shadow);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mygist-btn-hold:not([data-hold-state="confirmed"]):not(:disabled):hover {
+    background: var(--btn-danger-bg-hover);
+    border-color: var(--btn-danger-border-hover);
+  }
+}
+.mygist-btn-hold-fill {
+  position: absolute;
+  inset: -1px;
+  background: var(--btn-danger-solid-bg);
+  color: var(--destructive-foreground);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 180ms var(--ease-out-quint);
+  pointer-events: none;
+}
+.mygist-btn-hold[data-hold-state="holding"] .mygist-btn-hold-fill {
+  clip-path: inset(0 0% 0 0);
+  transition: clip-path var(--hold-duration, 1200ms) linear;
+}
+.mygist-btn-hold[data-hold-state="confirmed"] {
+  background: var(--btn-danger-solid-bg);
+  border-color: var(--btn-danger-solid-border);
+  box-shadow: var(--btn-danger-solid-shadow);
+  color: var(--destructive-foreground);
+}
+.mygist-btn-hold[data-hold-state="confirmed"] .mygist-btn-hold-fill {
+  clip-path: inset(0 0% 0 0);
+  transition: none;
+}
+
+/* MatPanel — interior.dev 5px concentric mat frame (17px outer / 12px inner) */
+.mygist-mat-frame {
+  border-radius: var(--r-mat);
+  padding: 5px;
+  background: var(--secondary);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.mygist-mat-stage {
+  border-radius: var(--r-mat-inner);
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--border);
+  overflow: hidden;
+}
+
+/* FocusDeckCard — Qount 2-layer stacked deck card */
+.mygist-deck-stack {
+  position: relative;
+  margin-top: 16px;
+}
+.mygist-deck-stack::before,
+.mygist-deck-stack::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: -7px;
+  height: 24px;
+  background: var(--deck-layer-1-bg);
+  border: 1px solid var(--deck-layer-border);
+  border-radius: var(--r-card);
+  z-index: 1;
+  pointer-events: none;
+}
+.mygist-deck-stack::after {
+  left: 28px;
+  right: 28px;
+  top: -13px;
+  background: var(--deck-layer-2-bg);
+  z-index: 0;
+}
+.mygist-deck-card {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-deck);
+  z-index: 2;
+}
+
+/* AlignedSelect — 70ms open / 0ms instant close */
+.mygist-select-trigger {
+  background: var(--btn-sec-bg);
+  border: 1px solid var(--btn-sec-border);
+  box-shadow: var(--btn-sec-shadow);
+  border-radius: var(--r-btn);
+  color: var(--foreground);
+  transition: background var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mygist-select-trigger:not(:disabled):hover {
+    background: var(--btn-sec-bg-hover);
+    box-shadow: var(--btn-sec-shadow-hover);
+  }
+}
+.mygist-select-trigger[aria-expanded="true"],
+.mygist-select-trigger[data-state="open"] {
+  background: var(--btn-sec-bg-hover);
+  box-shadow: var(--btn-sec-shadow-hover);
+}
+.mygist-select-menu {
+  border-radius: var(--r-menu);
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-deck);
+}
+.mygist-select-menu[data-state="open"] {
+  animation: mygist-menu-in 70ms var(--ease-out-quint);
+}
+.mygist-select-menu[data-state="closed"] {
+  animation: none;
+  transition: none;
+}
+@keyframes mygist-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Left-accent sidebar nav active row (6px rectangular tonal surface + 2px left accent bar) */
+.mygist-nav-item {
+  position: relative;
+  border-radius: var(--r-nav);
+  border: 1px solid transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mygist-nav-item:not([aria-current="page"]):hover {
+    background: var(--nav-hover-bg);
+    color: var(--foreground);
+  }
+}
+.mygist-nav-item[aria-current="page"] {
+  background: var(--nav-active-bg);
+  border-color: var(--nav-active-border);
+  box-shadow: var(--nav-active-shadow);
+  color: var(--foreground);
+}
+.mygist-nav-item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--nav-accent, var(--primary));
+}
+
+/* Recessed segmented track & active thumb */
+.mygist-seg-track {
+  background: var(--seg-track-bg);
+  border: 1px solid var(--seg-track-border);
+  border-radius: var(--r-seg-track);
+  padding: 2px;
+}
+.mygist-seg-thumb {
+  border-radius: var(--r-seg-thumb);
+  border: 1px solid transparent;
+  color: var(--seg-inactive-fg);
+}
+.mygist-seg-thumb[aria-pressed="true"],
+.mygist-seg-thumb[data-state="active"] {
+  background: var(--seg-thumb-bg);
+  border-color: var(--seg-thumb-border);
+  box-shadow: var(--seg-thumb-shadow);
+  color: var(--foreground);
+}
+
+/* OKLab 4-stop top edge strip */
+.mygist-edge-strip {
+  height: var(--edge-strip-height);
+  width: 100%;
+  background: var(--edge-strip);
+}
+.dark .mygist-edge-strip {
+  filter: brightness(0.84);
 }
 
 svg.lucide {
   stroke-width: 1.75;
 }
 
-/* Custom scrollbar */
+/* Palette-matched scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-
 ::-webkit-scrollbar-track {
-  @apply bg-secondary;
+  background: var(--secondary);
 }
-
 ::-webkit-scrollbar-thumb {
-  @apply bg-muted-foreground/30 rounded-full;
+  background: color-mix(in srgb, var(--muted-foreground) 30%, transparent);
+  border-radius: var(--r-tag);
 }
-
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-muted-foreground/50;
+  background: color-mix(in srgb, var(--muted-foreground) 50%, transparent);
 }
 
 /* Time input styling - make native icons blend with theme */
 input[type="time"] {
   position: relative;
 }
-
 input[type="time"]::-webkit-calendar-picker-indicator {
   position: absolute;
   right: 8px;
@@ -180,11 +964,9 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   opacity: 0.7;
   cursor: pointer;
 }
-
 input[type="time"]::-webkit-calendar-picker-indicator:hover {
   opacity: 1;
 }
-
 .dark input[type="time"]::-webkit-calendar-picker-indicator {
   filter: invert(0.7);
 }
@@ -198,8 +980,6 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   position: absolute;
   inset: -6px;
 }
-/* On a touch screen the invisible pad is at least 44px square, centred on the
-   control, however small the control draws. */
 @media (pointer: coarse) {
   .tap-target::after {
     inset: auto;
@@ -211,7 +991,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
-/* Scroll without a visible scrollbar (mobile tab strip) */
+/* Scroll without a visible scrollbar */
 .scrollbar-none {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -220,15 +1000,6 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   display: none;
 }
 
-/* The per-card save tick: a check scaling 0.8 to 1 with a fade, then held and
-   faded out by a JS timer in SectionRenderer. The design spec asks for 160ms,
-   which is off the scale and is an entrance, so the snap rule takes the longer
-   token (200ms, `medium`).
-
-   Entrance only. The hold and the exit deliberately live outside this keyframe:
-   the reduced-motion block below forces animation-duration to 1ms on
-   everything, which would erase a keyframed 1.2s hold entirely, while the
-   exit's data-motion="fade" survives there at 100ms. */
 @keyframes save-tick-in {
   from {
     opacity: 0;
@@ -243,59 +1014,25 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   animation: save-tick-in var(--duration-medium) var(--ease-decelerate);
 }
 
-/* The design specs name a small typographic scale -- featured-3, headline-2,
-   headline-3, caption-1, caption-2 -- and until now none of it existed in the
-   code except as Tailwind classes spelled out at each site, with a comment
-   naming the token if you were lucky.
-
-   `headline-3` is defined here because three call sites need it and a label's
-   weight is the whole point of the change, so it needs a name a test can assert
-   and a reader can find. The other four are not defined: nothing uses them yet,
-   and an unused class is a thing to maintain and to get wrong.
-
-   In `utilities`, and it has to be: every call site puts this class on `Label`,
-   whose own base is `text-sm font-medium leading-none` (components/ui/label.jsx).
-   Those are utilities, `font-medium` and `font-semibold` have equal specificity,
-   and Tailwind emits `components` BEFORE `utilities` -- so from `components` this
-   class lost the weight to `font-medium` at every one of its call sites, which is
-   the whole point of the token. `twMerge` cannot rescue it either: it has no way
-   to know `headline-3` conflicts with `font-medium`, so both survive into the
-   rendered class string and the cascade decides.
-
-   Measured in the built CSS, not reasoned about -- jsdom never loads a
-   stylesheet, so no test in this repo can see this. The check is:
-
-     npm run build && python3 - <<'PY'
-     import glob
-     s = open(glob.glob('dist/assets/*.css')[0]).read()
-     print(s.find('.headline-3') > s.find('.font-medium'))
-     PY
-
-   The cost of `utilities` is that a one-off `text-base` on a call site no longer
-   beats it; none of the three call sites does that, and a site that needs to can
-   reach for `!text-base`. */
+/* Defined in @layer utilities after Tailwind's generated utilities so it outranks Label's `font-medium` in cascade. */
 @layer utilities {
   .headline-3 {
-    @apply text-sm font-semibold text-foreground;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    color: var(--foreground);
   }
 }
 
-/* Reduced motion, collapsed centrally rather than opted into per component --
-   a component cannot forget what it never had to remember.
-
-   Durations go to zero; opacity is the exception, capped at 100ms, because a
-   fade carries meaning (something arrived, something left) that an instant swap
-   loses. Anything wanting that exception marks itself data-motion="fade".
-   Smooth scroll becomes a jump, per the design's own rule.
-   
-   animation-duration is 1ms rather than 0s deliberately: at 0s some engines
-   never fire animationend, and anything sequencing off that event would hang
-   instead of finishing instantly. */
+/* Reduced motion: drops transforms, clip-path fills, and blur in favor of 150ms crossfade or instant */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --duration-fast: 0ms;
     --duration-medium: 0ms;
+    --duration-med: 0ms;
+    --duration-tab: 0ms;
     --duration-slow: 0ms;
+    --duration-qount: 0ms;
     --duration-scroll: 0ms;
   }
 
@@ -311,41 +1048,49 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   [data-motion="fade"],
   [data-motion="fade"]::before,
   [data-motion="fade"]::after {
-    transition-duration: 100ms !important;
+    transition-duration: 150ms !important;
+  }
+
+  .mygist-btn-swap > .mygist-swap-face {
+    transform: none !important;
+    filter: none !important;
+    transition-property: opacity !important;
+    transition-duration: 150ms !important;
+  }
+
+  .mygist-btn-hold .mygist-btn-hold-fill {
+    clip-path: none !important;
+    opacity: 0;
+    transition-property: opacity !important;
+    transition-duration: 150ms !important;
+  }
+  .mygist-btn-hold[data-hold-state="holding"] .mygist-btn-hold-fill,
+  .mygist-btn-hold[data-hold-state="confirmed"] .mygist-btn-hold-fill {
+    opacity: 1;
   }
 }
 
-/* Sonner's deck, drawn with our own card (ui/toast.jsx). A toast behind the
-   front one shows only the edge of its card, as Sonner's styled toasts do,
-   and the time bars stop while the deck is open, which is when Sonner's
-   clocks stop. */
+/* Sonner's deck, drawn with our own card (ui/toast.jsx) */
 [data-sonner-toast] [data-toast-card] > * {
   transition: opacity 400ms;
 }
-
 [data-sonner-toast][data-expanded="false"][data-front="false"] [data-toast-card] {
-  /* The front toast's height, which Sonner sets on the row: a taller card
-     behind it otherwise hung out below the front one. */
   height: var(--front-toast-height);
 }
-
 [data-sonner-toast][data-expanded="false"][data-front="false"] [data-toast-card] > * {
   opacity: 0;
 }
-
 [data-sonner-toast][data-expanded="true"] [data-toast-time] {
   animation-play-state: paused;
 }
 
-/* driver.js, in the app's own surface (lib/guide.js sets the class). Its own
-   sheet starts every popover from `all: unset`, so each property the app's
-   look depends on is set here rather than inherited. */
+/* driver.js, in the app's own surface (lib/guide.js sets the class) */
 .driver-popover.mygist-guide {
-  background-color: hsl(var(--card));
-  color: hsl(var(--card-foreground));
-  border: 1px solid hsl(var(--border));
-  border-radius: 0.75rem;
-  box-shadow: 0 12px 32px -12px hsl(24 10% 10% / 0.28);
+  background-color: var(--card);
+  color: var(--card-foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  box-shadow: 0 12px 32px -12px rgba(28, 25, 23, 0.28);
   font-family: inherit;
   min-width: 15rem;
   max-width: 20rem;
@@ -360,11 +1105,11 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 .driver-popover.mygist-guide .driver-popover-description {
   font-size: 0.875rem;
   line-height: 1.5;
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
 }
 .driver-popover.mygist-guide .driver-popover-progress-text {
   font-size: 0.75rem;
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
 }
 .driver-popover.mygist-guide .driver-popover-footer {
   margin-top: 0.875rem;
@@ -374,40 +1119,38 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   font-size: 0.8125rem;
   font-weight: 500;
   text-shadow: none;
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: var(--r-btn);
   padding: 0.375rem 0.75rem;
-  border: 1px solid hsl(var(--border));
-  background-color: hsl(var(--background));
-  color: hsl(var(--foreground));
+  border: 1px solid var(--border);
+  background-color: var(--background);
+  color: var(--foreground);
 }
 .driver-popover.mygist-guide .driver-popover-next-btn,
 .driver-popover.mygist-guide .driver-popover-done-btn {
-  background-color: hsl(var(--primary));
+  background-color: var(--primary);
   border-color: transparent;
-  color: hsl(var(--primary-foreground));
+  color: var(--primary-foreground);
 }
 .driver-popover.mygist-guide .driver-popover-close-btn {
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
 }
 .driver-popover.mygist-guide .driver-popover-close-btn:hover,
 .driver-popover.mygist-guide .driver-popover-close-btn:focus-visible {
-  color: hsl(var(--foreground));
+  color: var(--foreground);
 }
 .driver-popover.mygist-guide button:focus-visible {
-  outline: 2px solid hsl(var(--ring));
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
-.driver-popover.mygist-guide .driver-popover-arrow-side-bottom { border-bottom-color: hsl(var(--card)); }
-.driver-popover.mygist-guide .driver-popover-arrow-side-top { border-top-color: hsl(var(--card)); }
-.driver-popover.mygist-guide .driver-popover-arrow-side-left { border-left-color: hsl(var(--card)); }
-.driver-popover.mygist-guide .driver-popover-arrow-side-right { border-right-color: hsl(var(--card)); }
+.driver-popover.mygist-guide .driver-popover-arrow-side-bottom { border-bottom-color: var(--card); }
+.driver-popover.mygist-guide .driver-popover-arrow-side-top { border-top-color: var(--card); }
+.driver-popover.mygist-guide .driver-popover-arrow-side-left { border-left-color: var(--card); }
+.driver-popover.mygist-guide .driver-popover-arrow-side-right { border-right-color: var(--card); }
 .driver-hint {
-  --driver-hint-color: hsl(var(--primary));
+  --driver-hint-color: var(--primary);
 }
 
-/* The feedback island (components/FeedbackIsland.jsx): clear of the iPhone
-   home bar, and lifted over Review's selection bar while it shows, whose
-   Approve and Reject would otherwise sit under it. */
+/* The feedback island (components/FeedbackIsland.jsx) */
 .feedback-island {
   right: calc(1rem + env(safe-area-inset-right));
   bottom: calc(1rem + env(safe-area-inset-bottom));
@@ -416,35 +1159,28 @@ body:has([data-selection-bar]) .feedback-island {
   bottom: calc(5.5rem + env(safe-area-inset-bottom));
 }
 
-/* Landing page typography, browser surfaces, and restrained motion.
-   Scoped to `.landing-surface` so the authenticated editor keeps Geist
-   untouched while the marketing surface pairs Stack Sans Notch with
-   IBM Plex Sans and IBM Plex Mono. */
+/* Landing page typography, browser surfaces, and restrained motion */
 .landing-surface {
   --landing-font-sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
   --landing-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
   font-family: var(--landing-font-sans);
-  caret-color: hsl(var(--primary));
+  caret-color: var(--primary);
   text-rendering: optimizeLegibility;
 }
-
 .landing-surface ::selection {
-  background-color: hsl(var(--primary) / 0.18);
-  color: hsl(var(--foreground));
+  background-color: color-mix(in srgb, var(--primary) 18%, transparent);
+  color: var(--foreground);
 }
-
 .landing-surface .font-mono {
   font-family: var(--landing-font-mono);
 }
-
 .landing-surface h1,
 .landing-surface h2,
 .landing-surface h3 {
   text-wrap: balance;
 }
-
 .landing-surface p {
   text-wrap: pretty;
 }
@@ -470,7 +1206,6 @@ body:has([data-selection-bar]) .feedback-island {
     border-color var(--duration-fast) ease,
     color var(--duration-fast) ease;
 }
-
 .landing-press:active:not(:disabled) {
   transform: scale(0.98);
 }
