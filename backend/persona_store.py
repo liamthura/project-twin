@@ -641,17 +641,18 @@ def save(file_type: str, data: dict) -> bool:
 
 
 def _writer() -> tuple:
-    """(via, by, proposal_id) for the write in progress."""
+    """(via, by, proposal_id, origin) for the write in progress."""
     proposal = db.current_proposal.get()
     if proposal:
-        return "review", proposal.get("by") or "", proposal.get("id")
+        origin = proposal.get("origin") or "agent_proposed"
+        return "review", proposal.get("by") or "", proposal.get("id"), origin
     client = db.current_client.get()
     if client:
         # "Claude Desktop 0.9.2" -> "Claude Desktop": the version says nothing
         # to the reader, and would make one app look like several.
         name = re.sub(r"\s+v?\d[\w.+-]*$", "", client)
-        return "assistant", "" if name == "unknown" else name, None
-    return "editor", "", None
+        return "assistant", "" if name == "unknown" else name, None, "agent_direct"
+    return "editor", "", None, "user_stated"
 
 
 def _record_provenance(conn, user_id: str, diff: dict) -> None:
@@ -660,27 +661,28 @@ def _record_provenance(conn, user_id: str, diff: dict) -> None:
     An add for an id that already has a row -- a restore bringing back a
     removed entry -- is recorded as a change, so the entry keeps its origin.
     """
-    via, by, proposal_id = _writer()
+    via, by, proposal_id, origin = _writer()
     with conn.cursor() as cur:
         if diff["added"]:
             cur.executemany(
                 "insert into persona_provenance"
-                " (user_id, entity_id, added_by, added_via, added_at, proposal_id)"
-                " values (%s, %s, %s, %s, now(), %s)"
+                " (user_id, entity_id, added_by, added_via, added_at, proposal_id, origin)"
+                " values (%s, %s, %s, %s, now(), %s, %s)"
                 " on conflict (user_id, entity_id) do update"
                 " set changed_by = excluded.added_by, changed_via = excluded.added_via,"
                 "     changed_at = now()",
-                [(user_id, eid, by, via, proposal_id) for eid in diff["added"]],
+                [(user_id, eid, by, via, proposal_id, origin) for eid in diff["added"]],
             )
         if diff["changed"]:
             cur.executemany(
                 "insert into persona_provenance"
-                " (user_id, entity_id, changed_by, changed_via, changed_at)"
-                " values (%s, %s, %s, %s, now())"
+                " (user_id, entity_id, changed_by, changed_via, changed_at, origin)"
+                " values (%s, %s, %s, %s, now(), %s)"
                 " on conflict (user_id, entity_id) do update"
                 " set changed_by = excluded.changed_by, changed_via = excluded.changed_via,"
-                "     changed_at = now()",
-                [(user_id, eid, by, via) for eid in diff["changed"]],
+                "     changed_at = now(),"
+                "     origin = coalesce(persona_provenance.origin, excluded.origin)",
+                [(user_id, eid, by, via, origin) for eid in diff["changed"]],
             )
 
 
@@ -700,7 +702,8 @@ def _entries(user_id: str, file_types: list[str], ids: list[str] | None = None) 
             "select s.file_type, s.entity_id, s.title, s.updated_at,"
             "       greatest(s.updated_at, p.kept_at) as checked,"
             "       p.added_by, p.added_via, p.added_at, p.proposal_id,"
-            "       p.changed_by, p.changed_via, p.changed_at, p.kept_at"
+            "       p.changed_by, p.changed_via, p.changed_at, p.kept_at,"
+            "       p.origin"
             "  from persona_search s"
             "  left join persona_provenance p"
             "    on p.user_id = s.user_id and p.entity_id = s.entity_id"
@@ -717,6 +720,7 @@ def _entries(user_id: str, file_types: list[str], ids: list[str] | None = None) 
             "updated_at": day(r["updated_at"]),
             "checked": day(r["checked"]),
             "kept_at": day(r["kept_at"]),
+            "origin": r["origin"],
             "added": {"by": r["added_by"], "via": r["added_via"], "at": day(r["added_at"]),
                       "proposal_id": str(r["proposal_id"]) if r["proposal_id"] else None}
             if r["added_via"] else None,
