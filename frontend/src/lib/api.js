@@ -276,6 +276,10 @@ async function whoami(serverUrl, token) {
  * one. Guessing the other way would put an invite gate in front of every
  * self-hosted instance the moment this call failed.
  */
+async function getInstanceEgress() {
+  return api("/instance/egress");
+}
+
 async function getInstance() {
   // Both fallbacks name every key a caller reads. `mcp_oauth: false` is the
   // safe answer when we cannot ask: recommending that a client sign in, on an
@@ -774,6 +778,7 @@ export {
   loginAccount,
   whoami,
   getInstance,
+  getInstanceEgress,
   exportData,
   exportPersona,
   exportCard,

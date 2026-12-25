@@ -56,6 +56,7 @@ import auth_preflight
 import auth_proxy
 import curator
 import db
+import embeddings
 import feedback_store
 import integrity_guard
 import jwt_auth
@@ -677,6 +678,24 @@ async def instance():
         "mcp_oauth": jwt_auth.mcp_resource_configured(),
         "sso": sso_configured(),
         "commit": build_commit(),
+    }
+
+
+@app.get("/api/instance/egress")
+async def instance_egress():
+    """Read-only summary of external services configured to receive persona data.
+
+    Authenticated (`persona:read` via GET scope enforcement). Returns provider
+    labels only — never API keys, URLs, or persona content.
+    """
+    return {
+        "embeddings": embeddings.configured_provider(),
+        "routing_fill": "typesafe" if routing.enabled() else "none",
+        "email": (
+            "resend"
+            if (os.getenv("RESEND_API_KEY") and os.getenv("EMAIL_FROM"))
+            else "none"
+        ),
     }
 
 

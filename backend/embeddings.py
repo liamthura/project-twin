@@ -60,22 +60,44 @@ class _HttpProvider:
             raise EmbeddingError(str(exc)) from exc
 
 
+def configured_provider(env=None) -> str:
+    """Resolve the active embedding provider label for wiring and egress reports.
+
+    Returns one of: "none", "voyage", "openai_compat".
+
+    Zero-egress is explicit by default (`EMBEDDING_PROVIDER=none` when unset
+    and `VOYAGE_API_KEY` is unset). Existing deployments that set only
+    `VOYAGE_API_KEY` without `EMBEDDING_PROVIDER` still resolve to `"voyage"`
+    so no operator silently loses embeddings; setting `EMBEDDING_PROVIDER=none`
+    explicitly disables embeddings even if `VOYAGE_API_KEY` is set.
+    """
+    e = os.environ if env is None else env
+    raw = (e.get("EMBEDDING_PROVIDER") or "").strip().lower()
+    if not raw:
+        raw = "voyage" if e.get("VOYAGE_API_KEY") else "none"
+    if raw == "none":
+        return "none"
+    if raw == "voyage":
+        return "voyage" if e.get("VOYAGE_API_KEY") else "none"
+    if raw in ("openai", "openai_compat"):
+        return "openai_compat" if e.get("EMBEDDING_API_URL") else "none"
+    return "none"
+
+
 def _build_provider(env, client=None):
-    provider = env.get("EMBEDDING_PROVIDER", "voyage")
+    active = configured_provider(env)
     # `or` (not a get-default) so an orchestrator injecting EMBEDDING_MODEL=""
     # (compose does this for unset vars) still falls back to the default.
     model = env.get("EMBEDDING_MODEL") or DEFAULT_MODEL
-    if provider == "voyage":
-        key = env.get("VOYAGE_API_KEY")
-        if not key:
-            return None
-        return _HttpProvider(VOYAGE_URL, model, key, send_input_type=True, client=client)
-    if provider == "openai":
-        base = env.get("EMBEDDING_API_URL")
-        if not base:
-            return None
-        url = base.rstrip("/") + "/embeddings"
-        return _HttpProvider(url, model, env.get("EMBEDDING_API_KEY"), send_input_type=False, client=client)
+    if active == "voyage":
+        return _HttpProvider(
+            VOYAGE_URL, model, env.get("VOYAGE_API_KEY"), send_input_type=True, client=client
+        )
+    if active == "openai_compat":
+        url = env["EMBEDDING_API_URL"].rstrip("/") + "/embeddings"
+        return _HttpProvider(
+            url, model, env.get("EMBEDDING_API_KEY"), send_input_type=False, client=client
+        )
     return None
 
 

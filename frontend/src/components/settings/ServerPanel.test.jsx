@@ -11,6 +11,11 @@ vi.mock("@/lib/api.js", async (importOriginal) => {
     getApiBase: vi.fn(() => "/api"),
     testConnection: vi.fn(async () => ({})),
     whoami: vi.fn(async () => ({ username: "Liam" })),
+    getInstanceEgress: vi.fn(async () => ({
+      embeddings: "none",
+      routing_fill: "none",
+      email: "none",
+    })),
   };
 });
 
@@ -22,6 +27,7 @@ import {
   clearConfig,
   getApiBase,
   testConnection,
+  getInstanceEgress,
 } from "@/lib/api.js";
 import { signOut } from "@/lib/session.js";
 import { ServerPanel } from "./ServerPanel";
@@ -40,6 +46,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   getConfig.mockReturnValue(null);
   getApiBase.mockReturnValue("/api");
+  getInstanceEgress.mockResolvedValue({
+    embeddings: "none",
+    routing_fill: "none",
+    email: "none",
+  });
 });
 
 describe("with no saved config", () => {
@@ -184,5 +195,30 @@ describe("the manual token field", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^show$/i }));
     expect(screen.getByLabelText(/API token/i)).toHaveAttribute("type", "text");
+  });
+});
+
+describe("external egress ledger", () => {
+  it("displays read-only egress providers when signed in", async () => {
+    getInstanceEgress.mockResolvedValueOnce({
+      embeddings: "openai_compat",
+      routing_fill: "typesafe",
+      email: "none",
+    });
+    open({ isSignedIn: true });
+
+    const ledger = await screen.findByTestId("egress-ledger");
+    expect(ledger).toHaveTextContent("Embeddings");
+    expect(ledger).toHaveTextContent("openai_compat");
+    expect(ledger).toHaveTextContent("Routing & field fill");
+    expect(ledger).toHaveTextContent("typesafe");
+    expect(ledger).toHaveTextContent("Email");
+    expect(ledger).toHaveTextContent("none");
+  });
+
+  it("does not request egress when signed out", () => {
+    open({ isSignedIn: false });
+    expect(getInstanceEgress).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("egress-ledger")).not.toBeInTheDocument();
   });
 });

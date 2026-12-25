@@ -53,9 +53,15 @@ def test_a_nameless_grant_falls_back():
 
 @pytest.mark.nodb
 def test_summary_reads_what_the_assistant_did():
-    assert watchtower.summary([]) == {"called": False, "read": False, "suggested": False, "last_seen": None}
+    assert watchtower.summary([]) == {
+        "called": False, "read": False, "suggested": False, "last_seen": None,
+        "tokens_returned": 0, "tokens_baseline": 0, "saved_pct": 0.0,
+    }
     s = watchtower.summary([ROW, call("get_context"), call("propose_update", "2026-10-01T10:09:00+00:00")])
-    assert s == {"called": True, "read": True, "suggested": True, "last_seen": "2026-10-01T10:09:00+00:00"}
+    assert s == {
+        "called": True, "read": True, "suggested": True, "last_seen": "2026-10-01T10:09:00+00:00",
+        "tokens_returned": 0, "tokens_baseline": 0, "saved_pct": 0.0,
+    }
     assert watchtower.summary([ROW, call("whoami")])["read"] is False
 
 

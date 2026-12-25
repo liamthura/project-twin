@@ -18,7 +18,7 @@
  * being left behind, and it has always been cleared -- "Reset to Default" just
  * never mentioned it.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Loader2, Wifi, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -32,8 +32,15 @@ import {
   testConnection,
   whoami,
   getApiBase,
+  getInstanceEgress,
 } from "@/lib/api.js";
 import { signOut } from "@/lib/session.js";
+
+const EGRESS_ROWS = [
+  { key: "embeddings", label: "Embeddings" },
+  { key: "routing_fill", label: "Routing & field fill" },
+  { key: "email", label: "Email" },
+];
 
 export function ServerPanel({ isSignedIn, onConnectionChange, onClose }) {
   // A saved serverUrl means someone deliberately pointed this UI elsewhere.
@@ -47,6 +54,25 @@ export function ServerPanel({ isSignedIn, onConnectionChange, onClose }) {
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState(null);
   const [resetting, setResetting] = useState(false);
+  const [egress, setEgress] = useState(null);
+
+  useEffect(() => {
+    if (!isSignedIn) {
+      setEgress(null);
+      return;
+    }
+    let cancelled = false;
+    getInstanceEgress()
+      .then((data) => {
+        if (!cancelled && data && typeof data === "object") setEgress(data);
+      })
+      .catch(() => {
+        if (!cancelled) setEgress(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isSignedIn]);
 
   const handleTest = async () => {
     if (!url) {
@@ -98,6 +124,28 @@ export function ServerPanel({ isSignedIn, onConnectionChange, onClose }) {
     }
   };
 
+  const egressCard = egress ? (
+    <div className="space-y-2 rounded-lg border p-3" data-testid="egress-ledger">
+      <div>
+        <p className="text-sm font-medium">External egress</p>
+        <p className="text-xs text-muted-foreground">
+          External services configured to receive persona data.
+        </p>
+      </div>
+      <dl className="space-y-1 text-xs">
+        {EGRESS_ROWS.map(({ key, label }) => {
+          const val = egress[key] || "none";
+          return (
+            <div key={key} className="flex items-center justify-between gap-2">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="font-mono text-foreground">{val}</dd>
+            </div>
+          );
+        })}
+      </dl>
+    </div>
+  ) : null;
+
   if (!custom) {
     return (
       <div className="space-y-3">
@@ -110,6 +158,7 @@ export function ServerPanel({ isSignedIn, onConnectionChange, onClose }) {
             The app and the API it talks to are served from here.
           </p>
         </div>
+        {egressCard}
         <Button
           variant="link"
           className="h-auto p-0 text-xs"
@@ -216,6 +265,7 @@ export function ServerPanel({ isSignedIn, onConnectionChange, onClose }) {
           Clears the custom server and signs you out.
         </p>
       </div>
+      {egressCard}
     </div>
   );
 }

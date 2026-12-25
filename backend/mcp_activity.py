@@ -84,11 +84,76 @@ def record(client: str, method: str, tool: str = "") -> None:
         logger.debug("mcp_activity write failed: %s", exc)
 
 
+def record_tokens(
+    client: str,
+    method: str,
+    tool: str,
+    tokens_returned: int,
+    tokens_baseline: int,
+) -> None:
+    """Increment aggregate token counters for (user, client, method, tool).
+
+    Does not increment `calls` (already counted by `record` on request entry).
+    Silent on any failure and never stores persona content.
+    """
+    try:
+        user_id = db.current_user_id.get()
+    except LookupError:
+        return
+    returned = max(0, int(tokens_returned))
+    baseline = max(0, int(tokens_baseline))
+    try:
+        with db.get_pool().connection() as conn:
+            conn.execute(
+                """
+                insert into mcp_activity
+                    (user_id, client, method, tool, calls,
+                     tokens_returned_total, tokens_baseline_total,
+                     first_seen, last_seen)
+                values (%s, %s, %s, %s, 0, %s, %s, now(), now())
+                on conflict (user_id, client, method, tool) do update
+                  set tokens_returned_total =
+                          mcp_activity.tokens_returned_total + excluded.tokens_returned_total,
+                      tokens_baseline_total =
+                          mcp_activity.tokens_baseline_total + excluded.tokens_baseline_total,
+                      last_seen = now()
+                """,
+                (user_id, client, method, tool, returned, baseline),
+            )
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.debug("mcp_activity token write failed: %s", exc)
+
+
+def token_totals(user_id) -> dict:
+    """Aggregate returned/baseline token counters for one user."""
+    with db.get_pool().connection() as conn:
+        row = conn.execute(
+            "select coalesce(sum(tokens_returned_total), 0) as returned,"
+            "       coalesce(sum(tokens_baseline_total), 0) as baseline"
+            "  from mcp_activity"
+            " where user_id = %s",
+            (user_id,),
+        ).fetchone()
+    returned = int(row["returned"]) if row else 0
+    baseline = int(row["baseline"]) if row else 0
+    saved_pct = (
+        round(max(0.0, min(100.0, (1.0 - returned / baseline) * 100.0)), 1)
+        if baseline > 0
+        else 0.0
+    )
+    return {
+        "tokens_returned_total": returned,
+        "tokens_baseline_total": baseline,
+        "saved_pct": saved_pct,
+    }
+
+
 def usage(user_id) -> list[dict]:
     """Every row for one user, busiest first. Powers GET /api/watchtower."""
     with db.get_pool().connection() as conn:
         rows = conn.execute(
-            "select client, method, tool, calls, first_seen, last_seen"
+            "select client, method, tool, calls, first_seen, last_seen,"
+            "       tokens_returned_total, tokens_baseline_total"
             " from mcp_activity where user_id = %s"
             " order by calls desc, client, method, tool",
             (user_id,),
@@ -101,6 +166,8 @@ def usage(user_id) -> list[dict]:
             "calls": r["calls"],
             "first_seen": r["first_seen"].isoformat(),
             "last_seen": r["last_seen"].isoformat(),
+            "tokens_returned_total": int(r["tokens_returned_total"] or 0),
+            "tokens_baseline_total": int(r["tokens_baseline_total"] or 0),
         }
         for r in rows
     ]
