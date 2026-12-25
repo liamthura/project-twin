@@ -289,7 +289,7 @@ def test_invariant_3_zero_reraised_rejections(clean_database):
             },
         )
         run1 = curator.run_for_user(user_id)
-        assert run1["filed_count"] >= 1
+        assert run1["filed"] >= 1
     finally:
         db.current_user_id.reset(tok)
 
@@ -305,7 +305,7 @@ def test_invariant_3_zero_reraised_rejections(clean_database):
     tok = db.current_user_id.set(user_id)
     try:
         run2 = curator.run_for_user(user_id)
-        assert run2["filed_count"] == 0
+        assert run2["filed"] == 0
     finally:
         db.current_user_id.reset(tok)
 
@@ -408,29 +408,26 @@ def test_invariant_5_supersede_rollback_and_as_of_accuracy(clean_database):
         )
 
     # Apply a batched proposal update -> VERSION_2_DESC
+    import uuid
+    bid = str(uuid.uuid4())
     tok = db.current_user_id.set(user_id)
     try:
-        batch_id = proposals_store.create(
+        batch_prop = proposals_store.create(
             "entity",
             client="eval",
+            rationale="Update description to v2",
+            evidence="LanternDB v2",
             action="update",
             entity="project",
+            identifier="LanternDB",
             data={"name": "LanternDB", "description": "VERSION_2_DESC"},
             origin="imported",
-            batch_id=None,
+            batch_id=bid,
         )
-        # Assign explicit batch_id via import-style batch creation
-        import uuid
-        bid = str(uuid.uuid4())
-        with db.get_pool().connection() as conn:
-            conn.execute(
-                "update persona_proposals set batch_id = %s where id = %s",
-                (bid, batch_id["id"]),
-            )
     finally:
         db.current_user_id.reset(tok)
 
-    approve = client.post(f"/api/proposals/{batch_id['id']}/approve", headers=auth)
+    approve = client.post(f"/api/proposals/{batch_prop['id']}/approve", headers=auth)
     assert approve.status_code == 200, approve.text
 
     # Latest read immediately reflects VERSION_2_DESC, while as_of(t_mid) returns VERSION_1_DESC
