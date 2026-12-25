@@ -404,7 +404,22 @@ def test_single_entity_timeline_and_revert(clean_database):
 
     c.put(
         "/api/files/projects",
-        json={"data": {"projects": [{"name": "Compass", "description": "v1", "status": "active"}], "top_of_mind": []}},
+        json={
+            "data": {
+                "projects": [
+                    {
+                        "name": "Compass",
+                        "description": "v1",
+                        "status": "active",
+                        "tags": [],
+                        "references": [],
+                        "notes": "",
+                        "highlights": [],
+                    }
+                ],
+                "top_of_mind": [],
+            }
+        },
         headers=auth,
     )
     proj_id = c.get("/api/files/projects", headers=auth).json()["data"]["projects"][0]["id"]
@@ -585,7 +600,7 @@ def test_get_context_and_rest_files_as_of_and_history_keep_exhaustion(clean_data
         t3 = datetime(2026, 11, 30, 0, 0, 0, tzinfo=timezone.utc)
 
         # Save 1 (t1): singleton + project A + learning entry 1
-        persona_store.save("profile", {"basic_info": {"name": "Alice v1", "location": "NYC"}})
+        persona_store.save("profile", {"name": "Alice v1", "location": "NYC"})
         server.execute_modify("add", "project", {"name": "Alpha", "description": "Alpha v1"})
         alpha_id = persona_store.load("projects")["projects"][0]["id"]
         persona_store.save(
@@ -610,7 +625,7 @@ def test_get_context_and_rest_files_as_of_and_history_keep_exhaustion(clean_data
             )
 
         # Save 2 (t2): update singleton + update Alpha + add Beta + add learning entry 2
-        persona_store.save("profile", {"basic_info": {"name": "Alice v2", "location": "SF"}})
+        persona_store.save("profile", {"name": "Alice v2", "location": "SF"})
         server.execute_modify("update", "project", {"name": "Alpha", "description": "Alpha v2"})
         server.execute_modify("add", "project", {"name": "Beta", "description": "Beta v1"})
         beta_id = next(
@@ -671,7 +686,7 @@ def test_get_context_and_rest_files_as_of_and_history_keep_exhaustion(clean_data
         ctx_t1 = server.get_context(scope=["profile", "projects", "learning_log"], detail="full", as_of=at_t1)
         assert ctx_t1["as_of"] == at_t1
         assert "as_of_note" not in ctx_t1
-        assert ctx_t1["context"]["profile"]["basic_info"]["name"] == "Alice v1"
+        assert ctx_t1["context"]["profile"]["name"] == "Alice v1"
         assert [p["name"] for p in ctx_t1["context"]["projects"]["projects"]] == ["Alpha"]
         assert ctx_t1["context"]["projects"]["projects"][0]["description"] == "Alpha v1"
         assert [e["topic"] for e in ctx_t1["context"]["learning_log"]["entries"]] == ["Postgres"]
@@ -686,7 +701,7 @@ def test_get_context_and_rest_files_as_of_and_history_keep_exhaustion(clean_data
         at_t3 = (t3 + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
         ctx_t3 = server.get_context(scope=["profile", "projects"], detail="full", as_of=at_t3)
         assert [p["name"] for p in ctx_t3["context"]["projects"]["projects"]] == ["Beta"]
-        assert ctx_t3["context"]["profile"]["basic_info"]["name"] == "Alice v2"
+        assert ctx_t3["context"]["profile"]["name"] == "Alice v2"
         # No live search_index leakage on as_of reads
         assert "stale" not in json.dumps(ctx_t3["context"])
         assert "not_in_this_scope" not in ctx_t3
@@ -699,7 +714,7 @@ def test_get_context_and_rest_files_as_of_and_history_keep_exhaustion(clean_data
 
         # Exhaust HISTORY_KEEP = 20 on profile to trigger singletons_incomplete + as_of_note
         for i in range(persona_store.HISTORY_KEEP + 3):
-            persona_store.save("profile", {"basic_info": {"name": f"Alice rolled {i}"}})
+            persona_store.save("profile", {"name": f"Alice rolled {i}"})
 
         ctx_rolled = server.get_context(scope="profile", detail="full", as_of=at_t1)
         assert "as_of_note" in ctx_rolled
