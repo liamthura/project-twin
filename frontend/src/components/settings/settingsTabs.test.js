@@ -2,9 +2,9 @@
 import { describe, it, expect } from "vitest";
 import { SETTINGS_TABS, defaultTab, resolveTab } from "./settingsTabs.js";
 
-describe("the tabs", () => {
-  it("are Account, Connections, Sections and Data", () => {
-    expect(SETTINGS_TABS.map((t) => t.id)).toEqual(["account", "connections", "sections", "data"]);
+describe("the slimmed Settings tabs", () => {
+  it("are Account, Sections and Server", () => {
+    expect(SETTINGS_TABS.map((t) => t.id)).toEqual(["account", "sections", "server"]);
   });
 
   it("open on Account", () => {
@@ -13,13 +13,12 @@ describe("the tabs", () => {
 });
 
 describe("resolveTab", () => {
-  it("sends the old Tokens and Connected apps ids to Connections", () => {
-    expect(resolveTab("tokens")).toBe("connections");
-    expect(resolveTab("apps")).toBe("connections");
+  it("keeps Server as a top-level Settings tab", () => {
+    expect(resolveTab("server")).toBe("server");
   });
 
-  it("sends the old Server id to Data, where the server now lives", () => {
-    expect(resolveTab("server")).toBe("data");
+  it("maps legacy history tab to Account", () => {
+    expect(resolveTab("history")).toBe("account");
   });
 
   it("opens the default for anything it does not know, and for nothing", () => {

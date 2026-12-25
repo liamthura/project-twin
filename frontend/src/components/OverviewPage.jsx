@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowCounterClockwiseIcon,
+  EyeIcon,
   PlugsConnectedIcon,
   UploadSimpleIcon,
   UserIcon,
@@ -40,6 +41,7 @@ export function OverviewPage({
   onNavigate,
   onRefreshCounts,
   onDataLoaded,
+  onPreviewAssistant,
   initialMode,
 }) {
   const [digest, setDigest] = useState(null);
@@ -489,20 +491,34 @@ export function OverviewPage({
 
           {/* Quiet Hairline Recent Changes Ledger */}
           <section aria-labelledby="overview-recent-heading" className="pt-2">
-            <div className="mb-2.5 flex items-center justify-between gap-3">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <h2
                 id="overview-recent-heading"
                 className="text-[14.5px] font-semibold leading-[1.3] tracking-[-0.015em] text-foreground"
               >
                 Recent changes
               </h2>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => onNavigate?.("history", null)}
-              >
-                Open Time Machine
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {onPreviewAssistant && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={onPreviewAssistant}
+                    aria-label="Preview as Assistant"
+                    data-slot="overview-preview-btn"
+                  >
+                    <EyeIcon size={14} weight="regular" aria-hidden="true" />
+                    Preview as AI
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onNavigate?.("history", null)}
+                >
+                  Open Time Machine
+                </Button>
+              </div>
             </div>
 
             <div data-slot="recent-changes-ledger" className="mygist-ledger">

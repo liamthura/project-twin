@@ -133,7 +133,7 @@ export function MobileTabBar({
             onClick={() => setSheet("mcp")}
             aria-current={isMcpActive ? "page" : undefined}
             aria-expanded={sheet === "mcp"}
-            style={{ "--mobile-tab-accent": "var(--nav-icon-verdigris)" }}
+            style={{ "--mobile-tab-accent": "var(--nav-icon-cobalt)" }}
             className={tabClass(isMcpActive)}
           >
             <ASSISTANTS_ICON

@@ -8,7 +8,7 @@
  * token can do this, whatever it may write.
  */
 import { useState } from "react";
-import { Download, Loader2 } from "lucide-react";
+import { CircleNotchIcon, DownloadSimpleIcon } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,9 +77,9 @@ export function DeleteAccount({ username }) {
           Removes your persona and everything connected to it from this server.
         </p>
         <Button
-          variant="outline"
+          variant="danger-outline"
           size="sm"
-          className="shrink-0 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+          className="shrink-0"
           onClick={() => setOpen(true)}
         >
           Delete account
@@ -100,11 +100,11 @@ export function DeleteAccount({ username }) {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-muted p-3">
               <p className="text-sm">Want a copy first?</p>
-              <Button variant="outline" size="sm" onClick={download} disabled={exporting || busy}>
+              <Button variant="secondary" size="sm" onClick={download} disabled={exporting || busy}>
                 {exporting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <CircleNotchIcon size={16} weight="regular" className="animate-spin" aria-hidden="true" />
                 ) : (
-                  <Download className="h-4 w-4" />
+                  <DownloadSimpleIcon size={16} weight="regular" aria-hidden="true" />
                 )}
                 Download a copy
               </Button>
@@ -132,7 +132,7 @@ export function DeleteAccount({ username }) {
               Cancel
             </Button>
             <Button variant="destructive" onClick={confirm} disabled={!matches || busy}>
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+              {busy && <CircleNotchIcon size={16} weight="regular" className="animate-spin" aria-hidden="true" />}
               Delete account
             </Button>
           </DialogFooter>

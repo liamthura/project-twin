@@ -9,8 +9,20 @@ vi.mock("@/lib/api.js", async (importOriginal) => {
     whoami: vi.fn(),
     getConfig: vi.fn(() => null),
     getApiBase: vi.fn(() => "/api"),
-    listTokens: vi.fn(async () => []),
-    listConnectedApps: vi.fn(async () => []),
+    getHealthDigest: vi.fn(async () => ({
+      tokens: {
+        by_section: [
+          { section: "profile", entities: 4, tokens: 120 },
+          { section: "goals", entities: 6, tokens: 240 },
+        ],
+      },
+    })),
+    getInstanceEgress: vi.fn(async () => ({
+      embeddings: "none",
+      routing_fill: "none",
+      email: "none",
+    })),
+    saveHealthDigestEmail: vi.fn(async () => ({ status: "saved" })),
   };
 });
 
@@ -18,9 +30,6 @@ vi.mock("@/lib/session.js", () => ({
   signOut: vi.fn(async () => {}),
   getSession: vi.fn(async () => null),
   isPlaceholderEmail: vi.fn(() => false),
-  // AccountPanel (rendered inside this dialog) now fetches accounts, and
-  // LinkedAccounts underneath it needs these too -- this mock is a full
-  // replacement rather than a partial one built on importOriginal.
   listAccounts: vi.fn(async () => []),
   SSO_PROVIDER_ID: "authentik",
   SSO_LABEL: "TDev Door",
@@ -37,7 +46,7 @@ vi.mock("@/components/ui/use-toast", () => ({
   useToast: () => ({ toast: vi.fn() }),
 }));
 
-import { whoami, listTokens, listConnectedApps } from "@/lib/api.js";
+import { whoami, saveHealthDigestEmail } from "@/lib/api.js";
 import { SettingsPage } from "./SettingsPage";
 
 const PACKS = [
@@ -54,68 +63,64 @@ beforeEach(() => {
   whoami.mockResolvedValue({ user_id: "u-1", username: "Liam" });
 });
 
-describe("SettingsPage", () => {
-  it("has four tabs: Account, Connections, Sections, Data", async () => {
+describe("SettingsPage (slimmed Wave 2)", () => {
+  it("has three slim tabs: Account, Sections, Server", () => {
     page();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
       "Account",
-      "Connections",
       "Sections",
-      "Data",
+      "Server",
     ]);
   });
 
-  it("opens on Account, and names who is signed in", async () => {
-    page();
+  it("opens on Account, names who is signed in, and exposes Weekly Persona Health email opt-in (default OFF)", async () => {
+    const user = userEvent.setup();
+    const onHealthDigestEmailChange = vi.fn();
+    page({ healthDigestEmail: false, onHealthDigestEmailChange });
+
     expect(await screen.findByText(/Liam/)).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Account" })).toHaveAttribute("aria-selected", "true");
-  });
 
-  it("shows the tab it is given, including an old id under its new name", async () => {
-    // "Review access" still asks for "apps"; it lives in Connections now.
-    page({ tab: "apps" });
-    expect(screen.getByRole("tab", { name: "Connections" })).toHaveAttribute("aria-selected", "true");
-    await waitFor(() => expect(listConnectedApps).toHaveBeenCalled());
-    expect(listTokens).toHaveBeenCalled();
+    const digestSwitch = screen.getByRole("switch", { name: "Weekly Persona Health email" });
+    expect(digestSwitch).not.toBeChecked();
+    expect(screen.getByText(/sanitized titles and counts only/i)).toBeInTheDocument();
+
+    await user.click(digestSwitch);
+    await waitFor(() => expect(saveHealthDigestEmail).toHaveBeenCalledWith(true));
+    expect(onHealthDigestEmailChange).toHaveBeenCalledWith(true);
   });
 
   it("reports a tab change rather than keeping it, since the tab is the route", async () => {
     const onTabChange = vi.fn();
     const user = userEvent.setup();
     page({ onTabChange });
-    await user.click(screen.getByRole("tab", { name: "Data" }));
-    expect(onTabChange).toHaveBeenCalledWith("data");
+    await user.click(screen.getByRole("tab", { name: "Server" }));
+    expect(onTabChange).toHaveBeenCalledWith("server");
   });
 
-  it("does not fetch a panel until its tab is shown", async () => {
-    page();
-    await waitFor(() => expect(whoami).toHaveBeenCalled());
-    expect(listTokens).not.toHaveBeenCalled();
-    expect(listConnectedApps).not.toHaveBeenCalled();
+  it("renders ServerPanel directly on the Server tab", async () => {
+    page({ tab: "server" });
+    expect(screen.getByRole("tab", { name: "Server" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText(/This instance/i)).toBeInTheDocument();
   });
 
   it("offers a way to sign out", async () => {
     page();
     expect(await screen.findByRole("button", { name: /sign out/i })).toBeInTheDocument();
   });
-
-  it("keeps the server setting under Data, collapsed", async () => {
-    page({ tab: "data" });
-    expect(screen.getByRole("button", { name: /Advanced: server/ }))
-      .toHaveAttribute("aria-expanded", "false");
-  });
 });
 
 describe("the Sections tab", () => {
-  it("lists only the sections that can be switched off, each with its state", () => {
+  it("lists optional sections with entry/token footprint from health-digest", async () => {
     page({ tab: "sections" });
     expect(screen.getByRole("switch", { name: "Goals" })).toBeChecked();
     expect(screen.getByRole("switch", { name: "Media" })).not.toBeChecked();
     expect(screen.queryByRole("switch", { name: "Profile" })).not.toBeInTheDocument();
+    expect(await screen.findByText(/6 entries · ~240t/)).toBeInTheDocument();
     expect(screen.getByText(/Always on: Profile/)).toBeInTheDocument();
   });
 
-  it("says what switching one off does to AI clients, not just to the menu", () => {
+  it("says what switching one off does to AI clients", () => {
     page({ tab: "sections" });
     expect(screen.getByText(/AI clients can no longer read or change it/)).toBeInTheDocument();
   });
@@ -126,13 +131,5 @@ describe("the Sections tab", () => {
     page({ tab: "sections", onTogglePack });
     await user.click(screen.getByRole("switch", { name: "Media" }));
     expect(onTogglePack).toHaveBeenCalledWith("media", true);
-  });
-
-  it("offers to connect an assistant from Connections", async () => {
-    const onConnect = vi.fn();
-    const user = (await import("@testing-library/user-event")).default.setup();
-    render(<SettingsPage tab="connections" onTabChange={vi.fn()} packs={PACKS} onConnect={onConnect} />);
-    await user.click(await screen.findByRole("button", { name: "Connect an assistant" }));
-    expect(onConnect).toHaveBeenCalled();
   });
 });

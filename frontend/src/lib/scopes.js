@@ -45,3 +45,44 @@ export function summariseScopes(scopes) {
   if (propose) return "Read and propose";
   return "Read only";
 }
+
+/**
+ * Plain-language Autonomy Modes over MyGist's 3 hierarchical OAuth scopes.
+ * Zero raw `persona:*` strings are shown in user-facing UI.
+ */
+export const AUTONOMY_MODES = [
+  {
+    value: "read",
+    label: "Read-only",
+    description: "Reads allowed sections only",
+    scopes: [READ],
+  },
+  {
+    value: "propose",
+    label: "Observe & propose",
+    description: "Reads and queues proposals in Review",
+    scopes: [READ, PROPOSE],
+  },
+  {
+    value: "write",
+    label: "Read, propose & write",
+    description: "Direct edits screened by Integrity Guard",
+    scopes: [READ, PROPOSE, WRITE],
+  },
+];
+
+export function scopesToAutonomyMode(scopes) {
+  const held = new Set(scopes || []);
+  if (held.has(WRITE)) return "write";
+  if (held.has(PROPOSE)) return "propose";
+  return "read";
+}
+
+export function autonomyModeToScopes(mode) {
+  const match = AUTONOMY_MODES.find((m) => m.value === mode);
+  return match ? [...match.scopes] : [READ];
+}
+
+export function getAutonomyModeMeta(mode) {
+  return AUTONOMY_MODES.find((m) => m.value === mode) || AUTONOMY_MODES[0];
+}

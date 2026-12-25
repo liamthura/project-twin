@@ -1,5 +1,6 @@
 import {
   BookOpenIcon,
+  ChatCircleIcon,
   CheckIcon,
   CompassIcon,
   EyeIcon,
@@ -22,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { docsUrl } from "@/lib/api.js";
+import { openFeedback } from "@/lib/feedback.js";
 
 const THEMES = [
   { id: "light", label: "Light", Icon: SunIcon },
@@ -239,6 +241,10 @@ export function Header({
                     Show me around
                   </DropdownMenuItem>
                 )}
+                <DropdownMenuItem onSelect={() => openFeedback()}>
+                  <ChatCircleIcon size={16} weight="regular" aria-hidden="true" />
+                  Send feedback
+                </DropdownMenuItem>
                 <div className="my-1 h-px bg-border" role="separator" />
                 <p className="px-2 pb-1 pt-1.5 text-xs text-muted-foreground">Theme</p>
                 {THEMES.map(({ id, label, Icon }) => (

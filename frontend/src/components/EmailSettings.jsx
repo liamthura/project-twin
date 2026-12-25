@@ -12,7 +12,12 @@
  * its own three states and its own error surface.
  */
 import { useEffect, useState, useCallback } from "react";
-import { Loader2, Mail, MailCheck, MailWarning } from "lucide-react";
+import {
+  CircleNotchIcon,
+  EnvelopeSimpleIcon,
+  EnvelopeSimpleOpenIcon,
+  WarningIcon,
+} from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,7 +61,7 @@ export function EmailSettings({ addEmailRequest = 0 }) {
   if (loading) {
     return (
       <div className="flex items-center gap-2 rounded-lg border p-3 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        <CircleNotchIcon size={16} weight="regular" className="animate-spin" aria-hidden="true" />
         Loading account email...
       </div>
     );
@@ -128,11 +133,11 @@ export function EmailSettings({ addEmailRequest = 0 }) {
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-2 text-sm">
             {verified ? (
-              <MailCheck className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+              <EnvelopeSimpleOpenIcon size={16} weight="regular" className="shrink-0 text-success" aria-hidden="true" />
             ) : placeholder ? (
-              <Mail className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <EnvelopeSimpleIcon size={16} weight="regular" className="shrink-0 text-muted-foreground" aria-hidden="true" />
             ) : (
-              <MailWarning className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+              <WarningIcon size={16} weight="regular" className="shrink-0 text-warning" aria-hidden="true" />
             )}
             {placeholder ? (
               <span className="text-muted-foreground">No email added</span>
@@ -172,7 +177,7 @@ export function EmailSettings({ addEmailRequest = 0 }) {
           />
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={pending}>
-              {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
+              {pending ? <CircleNotchIcon size={16} weight="regular" className="animate-spin" aria-hidden="true" /> : "Save"}
             </Button>
             <Button
               type="button"
@@ -192,7 +197,7 @@ export function EmailSettings({ addEmailRequest = 0 }) {
       {!editing && !placeholder && !verified && (
         <Button variant="ghost" size="sm" onClick={handleResend} disabled={pending}>
           {pending ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <CircleNotchIcon size={16} weight="regular" className="animate-spin" aria-hidden="true" />
           ) : (
             "Re-send verification email"
           )}

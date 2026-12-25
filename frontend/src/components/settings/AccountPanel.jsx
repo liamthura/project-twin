@@ -15,7 +15,13 @@
  * rather than data.
  */
 import { useCallback, useEffect, useState } from "react";
-import { ChevronDown, ChevronUp, Loader2, LogOut, User } from "lucide-react";
+import {
+  CaretDownIcon,
+  CaretUpIcon,
+  CircleNotchIcon,
+  SignOutIcon,
+  UserIcon,
+} from "@phosphor-icons/react";
 
 import { FOCUS_RING } from "@/components/controls";
 import { Button } from "@/components/ui/button";
@@ -23,7 +29,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/use-toast";
-import { clearConfig, getInstance, setPassword } from "@/lib/api.js";
+import {
+  clearConfig,
+  getInstance,
+  saveHealthDigestEmail,
+  setPassword,
+} from "@/lib/api.js";
 import { listAccounts, signOut, SSO_LABEL } from "@/lib/session.js";
 import { getOnboarding, saveOnboarding } from "@/lib/onboarding.js";
 import { EmailSettings } from "@/components/EmailSettings";
@@ -68,12 +79,53 @@ export function AccountPanel({
   username,
   isAutosaveEnabled = true,
   onAutosaveChange = () => {},
+  healthDigestEmail = false,
+  onHealthDigestEmailChange,
   disabledSections = [],
   onSignedOut = () => {},
   version = null,
   addEmailRequest = 0,
 }) {
   const { toast } = useToast();
+
+  // Local fallback state when AccountPanel is rendered standalone without a parent setter
+  const [localDigestEmail, setLocalDigestEmail] = useState(Boolean(healthDigestEmail));
+  const [savingDigestEmail, setSavingDigestEmail] = useState(false);
+
+  useEffect(() => {
+    setLocalDigestEmail(Boolean(healthDigestEmail));
+  }, [healthDigestEmail]);
+
+  const effectiveDigestEmail = onHealthDigestEmailChange
+    ? Boolean(healthDigestEmail)
+    : localDigestEmail;
+
+  const handleDigestEmailToggle = async (next) => {
+    const prev = effectiveDigestEmail;
+    setLocalDigestEmail(next);
+    onHealthDigestEmailChange?.(next);
+    setSavingDigestEmail(true);
+    try {
+      await saveHealthDigestEmail(next);
+      toast({
+        title: next ? "Weekly Persona Health email enabled" : "Weekly Persona Health email disabled",
+        description: next
+          ? "Sanitized titles and counts only — never persona prose or secrets."
+          : "You will not receive weekly digest emails.",
+        variant: "success",
+      });
+    } catch (err) {
+      setLocalDigestEmail(prev);
+      onHealthDigestEmailChange?.(prev);
+      toast({
+        title: "Could not update email digest setting",
+        description: err.message,
+        variant: "destructive",
+      });
+    } finally {
+      setSavingDigestEmail(false);
+    }
+  };
 
   // Whether the getting-started card has been dismissed. Only read to decide
   // whether to OFFER the restore -- there is nothing to say to someone whose
@@ -200,9 +252,9 @@ export function AccountPanel({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/50 p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-secondary/50 p-3 text-sm">
         <span className="flex min-w-0 items-center gap-2">
-          <User className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <UserIcon size={16} weight="regular" className="shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="truncate">
             Signed in as <strong>{username || "your account"}</strong>
           </span>
@@ -213,7 +265,7 @@ export function AccountPanel({
           onClick={handleSignOut}
           className="shrink-0 text-muted-foreground hover:text-foreground"
         >
-          <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <SignOutIcon size={14} weight="regular" aria-hidden="true" />
           Sign out
         </Button>
       </div>
@@ -233,9 +285,9 @@ export function AccountPanel({
           >
             Change password
             {showPasswordForm ? (
-              <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <CaretUpIcon size={16} weight="regular" className="shrink-0 text-muted-foreground" aria-hidden="true" />
             ) : (
-              <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <CaretDownIcon size={16} weight="regular" className="shrink-0 text-muted-foreground" aria-hidden="true" />
             )}
           </button>
           {showPasswordForm && (
@@ -279,7 +331,7 @@ export function AccountPanel({
               )}
               <Button type="submit" size="sm" disabled={passwordSaving}>
                 {passwordSaving ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <CircleNotchIcon size={16} weight="regular" className="animate-spin" aria-hidden="true" />
                 ) : (
                   "Update password"
                 )}
@@ -292,15 +344,11 @@ export function AccountPanel({
       <div className="space-y-3 border-t pt-4">
         <h2 className="text-base font-semibold">Preferences</h2>
 
-        {/* One bordered list, as Sections and Data are: two cards with a gap
-            between them read as two unrelated things. */}
-        <div className="divide-y rounded-lg border">
-          {/* Auto-save, evicted from the header in slice 1. It is a
-              once-per-lifetime preference and it was competing with content for
-              the most valuable strip on the page. The copy says what happens
-              rather than naming a mechanism -- "auto-save" alone does not tell you
-              the alternative is a button in the header. */}
-          <div className="flex items-center justify-between gap-3 p-3">
+        {/* One bordered list, as Sections is: two cards with a gap between them
+            read as two unrelated things. */}
+        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+          {/* Auto-save, evicted from the header in slice 1. */}
+          <div className="flex items-center justify-between gap-3 p-3.5">
             <div className="min-w-0 space-y-1">
               <Label htmlFor="autosave-preference" className="text-sm font-medium">
                 Save as you type
@@ -315,14 +363,33 @@ export function AccountPanel({
               checked={isAutosaveEnabled}
               onCheckedChange={onAutosaveChange}
               aria-label="Auto-save"
+              className="shrink-0"
             />
           </div>
 
-          {/* Dismissing the getting-started card is not destructive -- nothing is
-              deleted, and #/onboarding/welcome still works if typed -- so this
-              brings back a card, not data. */}
+          {/* Weekly Persona Health Digest email opt-in (default OFF) */}
+          <div className="flex items-center justify-between gap-3 p-3.5">
+            <div className="min-w-0 space-y-1">
+              <Label htmlFor="health-digest-email-preference" className="text-sm font-medium">
+                Weekly Persona Health email
+              </Label>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Opt-in weekly summary of stale entries and persona coverage. Sends sanitized
+                titles and counts only — never persona prose, notes, or secrets.
+              </p>
+            </div>
+            <Switch
+              id="health-digest-email-preference"
+              checked={effectiveDigestEmail}
+              disabled={savingDigestEmail}
+              onCheckedChange={handleDigestEmailToggle}
+              aria-label="Weekly Persona Health email"
+              className="shrink-0"
+            />
+          </div>
+
           {onboardingDismissed && (
-            <div className="flex items-center justify-between gap-3 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 p-3.5">
               <div className="min-w-0 space-y-1">
                 <p className="text-sm font-medium">Getting started</p>
                 <p className="text-xs leading-relaxed text-muted-foreground">
@@ -331,7 +398,7 @@ export function AccountPanel({
                 </p>
               </div>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className="shrink-0"
                 onClick={restoreGettingStarted}

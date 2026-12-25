@@ -19,7 +19,12 @@
  * never mentioned it.
  */
 import { useEffect, useState } from "react";
-import { AlertTriangle, Check, Loader2, Wifi, X } from "lucide-react";
+import {
+  CheckIcon,
+  CircleNotchIcon,
+  WifiHighIcon,
+  XIcon,
+} from "@phosphor-icons/react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -129,33 +134,25 @@ export function ServerPanel({ isSignedIn, onConnectionChange, onClose }) {
     egress && EGRESS_ROWS.every(({ key }) => !egress[key] || egress[key] === "none");
 
   const egressCard = egress ? (
-    <div className="space-y-2.5 rounded-lg border p-3" data-testid="egress-ledger">
+    <div className="space-y-2.5 rounded-lg border border-border bg-card p-3.5" data-testid="egress-ledger">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="text-sm font-medium">External egress</p>
+          <p className="text-sm font-medium text-foreground">External egress</p>
           <p className="text-xs text-muted-foreground">
             External services configured to receive persona data.
           </p>
         </div>
         {isZeroEgress ? (
-          <Badge
-            variant="outline"
-            className="shrink-0 gap-1 border-emerald-300 bg-emerald-50 text-xs font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
-          >
-            <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <Badge variant="verdigris" mark className="shrink-0">
             Zero egress
           </Badge>
         ) : (
-          <Badge
-            variant="outline"
-            className="shrink-0 gap-1 border-amber-300 bg-amber-50 text-xs font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
-          >
-            <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <Badge variant="warning" mark className="shrink-0">
             External active
           </Badge>
         )}
       </div>
-      <dl className="space-y-1.5 border-t pt-2 text-xs">
+      <dl className="space-y-1.5 border-t border-border pt-2 text-xs">
         {EGRESS_ROWS.map(({ key, label }) => {
           const val = egress[key] || "none";
           return (
@@ -248,44 +245,45 @@ export function ServerPanel({ isSignedIn, onConnectionChange, onClose }) {
           className={`flex items-center gap-2 rounded-lg p-3 text-sm ${
             result.ok
               ? "bg-accent text-accent-foreground"
-              : "border border-destructive/40 text-destructive"
+              : "border border-destructive-border bg-destructive-tint text-destructive-ink"
           }`}
         >
           {result.ok ? (
-            <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <CheckIcon size={16} weight="regular" className="shrink-0" aria-hidden="true" />
           ) : (
-            <X className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <XIcon size={16} weight="regular" className="shrink-0" aria-hidden="true" />
           )}
           <span className="min-w-0 break-words">{result.message}</span>
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={handleTest} disabled={testing}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <Button variant="secondary" onClick={handleTest} disabled={testing} className="w-full sm:w-auto">
           {testing ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <CircleNotchIcon size={16} weight="regular" className="animate-spin" aria-hidden="true" />
               Testing…
             </>
           ) : (
             <>
-              <Wifi className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <WifiHighIcon size={16} weight="regular" aria-hidden="true" />
               Test connection
             </>
           )}
         </Button>
-        <Button onClick={handleSave}>Save</Button>
+        <Button onClick={handleSave} className="w-full sm:w-auto">Save</Button>
       </div>
 
       <div className="border-t pt-3">
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={handleReset}
           disabled={resetting}
+          className="w-full sm:w-auto"
         >
           {resetting ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            <CircleNotchIcon size={16} weight="regular" className="animate-spin" aria-hidden="true" />
           ) : (
             "Reset to this instance"
           )}

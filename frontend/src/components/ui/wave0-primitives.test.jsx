@@ -68,10 +68,11 @@ describe("Wave 0 UI craft & scaffold guards", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("enforces zero lucide-react imports inside ui/, shell/, and Wave 1B touched surfaces", () => {
+  it("enforces zero lucide-react imports inside ui/, shell/, mcp/, and Wave 1B/Wave 2 touched surfaces", () => {
     const dirs = [
       __dirname,
       path.resolve(__dirname, "../../shell"),
+      path.resolve(__dirname, "../mcp"),
     ];
     const extraFiles = [
       path.resolve(__dirname, "../../App.jsx"),
@@ -79,9 +80,16 @@ describe("Wave 0 UI craft & scaffold guards", () => {
       path.resolve(__dirname, "../SearchDialog.jsx"),
       path.resolve(__dirname, "../McpWorkspaceView.jsx"),
       path.resolve(__dirname, "../TimeMachineView.jsx"),
-      path.resolve(__dirname, "../AssistantPreviewSheet.jsx"),
+      path.resolve(__dirname, "../AssistantPreviewDrawer.jsx"),
       path.resolve(__dirname, "../FeedbackIsland.jsx"),
       path.resolve(__dirname, "../ProposalsPanel.jsx"),
+      path.resolve(__dirname, "../EmailSettings.jsx"),
+      path.resolve(__dirname, "../LinkedAccounts.jsx"),
+      path.resolve(__dirname, "../settings/SettingsPage.jsx"),
+      path.resolve(__dirname, "../settings/AccountPanel.jsx"),
+      path.resolve(__dirname, "../settings/SectionsPanel.jsx"),
+      path.resolve(__dirname, "../settings/ServerPanel.jsx"),
+      path.resolve(__dirname, "../settings/DeleteAccount.jsx"),
     ];
     const offenders = [];
     for (const dir of dirs) {

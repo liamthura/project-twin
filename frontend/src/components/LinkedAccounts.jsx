@@ -17,7 +17,7 @@
  * disagree.
  */
 import { useState } from "react";
-import { KeyRound, Loader2, ShieldCheck } from "lucide-react";
+import { CircleNotchIcon, KeyIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -92,9 +92,9 @@ export function LinkedAccounts({ accounts = [], sso = false, onChanged = () => {
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-2 text-sm">
             {linked ? (
-              <ShieldCheck className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+              <ShieldCheckIcon size={16} weight="regular" className="shrink-0 text-success" aria-hidden="true" />
             ) : (
-              <KeyRound className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <KeyIcon size={16} weight="regular" className="shrink-0 text-muted-foreground" aria-hidden="true" />
             )}
             <span className="truncate font-medium">
               {linked ? `${SSO_LABEL} is linked` : SSO_LABEL}
@@ -111,23 +111,23 @@ export function LinkedAccounts({ accounts = [], sso = false, onChanged = () => {
 
         {linked ? (
           <Button
-            variant="outline"
+            variant="danger-outline"
             size="sm"
-            className="shrink-0 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            className="shrink-0"
             onClick={handleUnlink}
             disabled={pending || isOnlyWayIn}
           >
-            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Unlink"}
+            {pending ? <CircleNotchIcon size={16} weight="regular" className="animate-spin" aria-hidden="true" /> : "Unlink"}
           </Button>
         ) : (
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="shrink-0"
             onClick={handleLink}
             disabled={pending}
           >
-            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : `Link ${SSO_LABEL}`}
+            {pending ? <CircleNotchIcon size={16} weight="regular" className="animate-spin" aria-hidden="true" /> : `Link ${SSO_LABEL}`}
           </Button>
         )}
       </div>

@@ -1,22 +1,19 @@
 /**
- * The settings page's tabs, and where an older tab id now lives.
+ * The slimmed Settings page tabs (#/settings/<tab>) — MYGIST-27 Wave 2.
  *
- * Settings is a page at #/settings/<tab>, not a dialog: four tabs of forms,
- * lists and switches had outgrown a modal. Tokens and Connected apps are one
- * Connections tab; the server moved under Data as Advanced.
- *
- * Pure, so the rules are testable without rendering anything.
+ * Connections (OAuth apps + tokens) and Data (Prime, Bring-Your-Memory, Cards,
+ * Backups, Integrity Log) moved into the MCP Control Room (#/mcp/assistants,
+ * #/mcp/portability, #/mcp/trust). Legacy URLs redirect via routes.js.
  */
 export const SETTINGS_TABS = [
   { id: "account", label: "Account" },
-  { id: "connections", label: "Connections" },
   { id: "sections", label: "Sections" },
-  { id: "data", label: "Data" },
+  { id: "server", label: "Server" },
 ];
 
-// Ids callers still pass: Wave 1's "Review access" links name "tokens" and
-// "apps", and anything older may still ask for "server" or "history".
-const MOVED = { tokens: "connections", apps: "connections", server: "data", history: "account" };
+const MOVED = {
+  history: "account",
+};
 
 export function defaultTab() {
   return "account";

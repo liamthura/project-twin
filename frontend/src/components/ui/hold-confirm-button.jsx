@@ -140,7 +140,7 @@ function HoldConfirmButton({
         onKeyUp={handleKeyUp}
         style={{ "--hold-duration": `${durationMs}ms`, ...style }}
         className={cn(
-          "mygist-btn mygist-btn-hold inline-flex h-[34px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[13px] font-medium leading-[1.3] coarse:min-h-11",
+          "mygist-btn mygist-btn-hold inline-flex h-[34px] items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[13px] font-medium leading-[1.3] max-md:h-11 max-md:min-h-[44px] max-md:px-3.5 max-md:text-sm coarse:min-h-11",
           className,
         )}
         {...props}
