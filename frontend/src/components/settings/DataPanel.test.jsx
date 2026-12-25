@@ -16,6 +16,40 @@ vi.mock("@/lib/api.js", async (importOriginal) => {
       rendered_on: "2026-12-11",
       empty: false,
     })),
+    exportCard: vi.fn(async (level = "standard") => ({
+      schema: "mygist-card/v1",
+      exported_at: "2026-12-24T00:00:00Z",
+      level,
+      sections: { profile: { name: "Liam" } },
+    })),
+    getImportPrompt: vi.fn(async () => ({
+      prompt: "List every durable fact you have saved about me.",
+      instructions: "Paste into ChatGPT, Claude, or Gemini.",
+    })),
+    importMemory: vi.fn(async () => ({
+      batch_id: "11111111-1111-1111-1111-111111111111",
+      source: "claude",
+      format: "markdown",
+      counts: {
+        pending: 3,
+        quarantined: 1,
+        duplicate_pending: 0,
+        previously_rejected: 0,
+        skipped_existing: 1,
+        truncated: 0,
+      },
+    })),
+    listIntegrityAudit: vi.fn(async () => ([
+      {
+        id: 1,
+        event_type: "import_completed",
+        source: "import_memory",
+        target_id: "batch-1",
+        flags: [{ category: "injection", rule: "role_override", field: "note", severity: "quarantine" }],
+        actor: "import:claude",
+        created_at: "2026-12-24T12:00:00Z",
+      },
+    ])),
     saveExportFilename: vi.fn(async (filename) => ({ export_filename: filename })),
   };
 });
@@ -25,7 +59,16 @@ vi.mock("@/components/ui/use-toast", () => ({
   useToast: () => ({ toast: toastMock }),
 }));
 
-import { exportData, importData, exportPersona, saveExportFilename } from "@/lib/api.js";
+import {
+  exportCard,
+  exportData,
+  getImportPrompt,
+  importData,
+  importMemory,
+  listIntegrityAudit,
+  exportPersona,
+  saveExportFilename,
+} from "@/lib/api.js";
 import { DataPanel } from "./DataPanel";
 
 beforeEach(() => vi.clearAllMocks());
@@ -181,6 +224,102 @@ describe("DataPanel", () => {
         "href",
         "#/preferences",
       );
+    });
+
+    it("downloads MyGist Card (JSON) at the selected level", async () => {
+      const createObjectURL = vi.fn(() => "blob:card");
+      const revokeObjectURL = vi.fn();
+      window.URL.createObjectURL = createObjectURL;
+      window.URL.revokeObjectURL = revokeObjectURL;
+
+      render(<DataPanel />);
+      fireEvent.click(screen.getByRole("button", { name: /^minimal$/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Download MyGist Card \(JSON\)/i }));
+
+      await waitFor(() => expect(exportCard).toHaveBeenCalledWith("minimal"));
+      expect(toastMock).toHaveBeenCalledWith(
+        expect.objectContaining({ description: expect.stringContaining("mygist-card-minimal.json") }),
+      );
+    });
+  });
+
+  describe("Bring your memory & Integrity log", () => {
+    it("copies the export prompt and imports pasted text with source selection", async () => {
+      const writeText = vi.fn(async () => {});
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText },
+        configurable: true,
+      });
+      const onImported = vi.fn();
+
+      render(<DataPanel onImported={onImported} />);
+
+      fireEvent.click(screen.getByRole("button", { name: /copy memory prompt/i }));
+      await waitFor(() => expect(getImportPrompt).toHaveBeenCalled());
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith("List every durable fact you have saved about me."));
+
+      fireEvent.click(screen.getByRole("button", { name: /^ChatGPT$/i }));
+      const textarea = screen.getByLabelText(/paste memory text/i);
+      fireEvent.change(textarea, { target: { value: "- I use Rust and Postgres." } });
+      fireEvent.click(screen.getByRole("button", { name: /import pasted text/i }));
+
+      await waitFor(() =>
+        expect(importMemory).toHaveBeenCalledWith({
+          text: "- I use Rust and Postgres.",
+          file: null,
+          source: "chatgpt",
+          autoClassify: false,
+        }),
+      );
+      expect(await screen.findByText(/3 pending · 1 quarantined · 1 already in persona/i)).toBeInTheDocument();
+      expect(onImported).toHaveBeenCalled();
+    });
+
+    it("uploads a file and hides auto-classify unless routingEnabled is true", async () => {
+      const { rerender } = render(<DataPanel routingEnabled={false} />);
+      expect(screen.queryByLabelText(/auto-classify/i)).not.toBeInTheDocument();
+
+      rerender(<DataPanel routingEnabled />);
+      const toggle = screen.getByLabelText(/auto-classify/i);
+      fireEvent.click(toggle);
+
+      const file = new File(["- Uses Neovim"], "memories.md", { type: "text/markdown" });
+      fireEvent.change(screen.getByTestId("memory-import-file"), { target: { files: [file] } });
+
+      await waitFor(() =>
+        expect(importMemory).toHaveBeenCalledWith({
+          text: "",
+          file,
+          source: "claude",
+          autoClassify: true,
+        }),
+      );
+    });
+
+    it("shows an error alert when transcript archive is rejected", async () => {
+      const err = new Error("Import failed: 400");
+      err.status = 400;
+      err.code = "transcript_archive_not_supported";
+      err.detail = "MyGist imports memory summaries, not raw conversation transcripts.";
+      importMemory.mockRejectedValueOnce(err);
+
+      render(<DataPanel />);
+      fireEvent.change(screen.getByLabelText(/paste memory text/i), {
+        target: { value: "raw transcript" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: /import pasted text/i }));
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(/not raw conversation transcripts/i);
+    });
+
+    it("loads and displays Integrity log entries when expanded", async () => {
+      render(<DataPanel />);
+      fireEvent.click(screen.getByRole("button", { name: /integrity log/i }));
+
+      await waitFor(() => expect(listIntegrityAudit).toHaveBeenCalledWith(50));
+      expect(await screen.findByText(/import_completed/i)).toBeInTheDocument();
+      expect(screen.getByText(/injection:role_override \(note\)/i)).toBeInTheDocument();
     });
   });
 });

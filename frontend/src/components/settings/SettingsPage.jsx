@@ -35,6 +35,9 @@ export function SettingsPage({
   packs = [],
   exportFilename = "",
   onExportFilenameSaved,
+  routingEnabled = false,
+  onImported,
+  onOpenReview,
   onTogglePack,
   onConnectionChange,
   addEmailRequest = 0,
@@ -92,6 +95,9 @@ export function SettingsPage({
           <DataPanel
             exportFilename={exportFilename}
             onExportFilenameSaved={onExportFilenameSaved}
+            routingEnabled={routingEnabled}
+            onImported={onImported}
+            onOpenReview={onOpenReview}
             advanced={
               <ServerPanel isSignedIn onConnectionChange={onConnectionChange} onClose={() => {}} />
             }

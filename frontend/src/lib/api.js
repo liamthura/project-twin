@@ -337,6 +337,76 @@ async function exportPersona(level = "standard") {
   return api(`/export/persona?level=${encodeURIComponent(level)}`);
 }
 
+// Export the current user's persona as a `mygist-card/v1` JSON Card.
+async function exportCard(level = "standard") {
+  return api(`/export/card?level=${encodeURIComponent(level)}`);
+}
+
+// Static prompt users copy into ChatGPT/Claude/Gemini to export saved memories.
+async function getImportPrompt() {
+  return api("/import/prompt");
+}
+
+// Bring-Your-Memory import into Review (accepts pasted text or uploaded file).
+async function importMemory({
+  text = "",
+  file = null,
+  source = "other",
+  format = "auto",
+  autoClassify = false,
+} = {}) {
+  if (file) {
+    const baseUrl = getApiBase();
+    const { credential: token } = await resolveCredential();
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("source", source);
+    formData.append("format", format);
+    formData.append("auto_classify", autoClassify ? "true" : "false");
+
+    const headers = {};
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+    const response = await fetch(`${baseUrl}/import/memory`, {
+      method: "POST",
+      headers,
+      body: formData,
+    });
+    if (!response.ok) {
+      const bodyText = await response.text();
+      const error = new Error(`Import failed: ${response.status}`);
+      error.status = response.status;
+      try {
+        const parsed = JSON.parse(bodyText);
+        if (parsed && typeof parsed === "object") {
+          if (parsed.detail) error.detail = parsed.detail;
+          if (parsed.error) error.code = parsed.error;
+        }
+      } catch {
+        // non-JSON error body
+      }
+      throw error;
+    }
+    return response.json();
+  }
+  return api("/import/memory", {
+    method: "POST",
+    body: JSON.stringify({
+      text,
+      source,
+      format,
+      auto_classify: !!autoClassify,
+    }),
+  });
+}
+
+// Memory Integrity Guard audit log (newest first, rule/field metadata only).
+async function listIntegrityAudit(limit = 50) {
+  const data = await api(`/integrity/audit?limit=${encodeURIComponent(limit)}`);
+  return data.events || [];
+}
+
 // Save the preferred Markdown export filename in the per-user settings blob.
 async function saveExportFilename(exportFilename) {
   return api("/settings", {
@@ -596,9 +666,43 @@ async function proposalsFor(entityId) {
   return data.proposals || [];
 }
 
-async function listProposals(kind) {
-  const data = await api(`/proposals?kind=${encodeURIComponent(kind)}`);
+async function listProposals(kind, { status = "pending", batchId = null } = {}) {
+  const params = new URLSearchParams();
+  if (kind) params.set("kind", kind);
+  if (status) params.set("status", status);
+  if (batchId) params.set("batch_id", batchId);
+  const data = await api(`/proposals?${params.toString()}`);
   return data.proposals || [];
+}
+
+async function listQuarantinedProposals(kind = null, batchId = null) {
+  const params = new URLSearchParams({ status: "quarantined" });
+  if (kind) params.set("kind", kind);
+  if (batchId) params.set("batch_id", batchId);
+  const data = await api(`/proposals?${params.toString()}`);
+  return data.proposals || [];
+}
+
+async function listProposalBatches() {
+  const data = await api("/proposals/batches");
+  return data.batches || [];
+}
+
+async function approveProposalBatch(batchId, { section, proposalIds } = {}) {
+  const body = {};
+  if (section) body.section = section;
+  if (proposalIds) body.proposal_ids = proposalIds;
+  return api(`/proposals/batches/${encodeURIComponent(batchId)}/approve`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+async function rejectProposalBatch(batchId, { includeQuarantined = false } = {}) {
+  return api(`/proposals/batches/${encodeURIComponent(batchId)}/reject`, {
+    method: "POST",
+    body: JSON.stringify({ include_quarantined: !!includeQuarantined }),
+  });
 }
 
 // How many proposals are waiting, per queue. Unlike listProposals this does not
@@ -607,14 +711,22 @@ async function listProposals(kind) {
 // did the same would quietly strip that off observations nobody has looked at.
 async function proposalCount() {
   const data = await api("/proposals/count");
-  return { entity: data?.entity ?? 0, note: data?.note ?? 0, total: data?.total ?? 0 };
+  return {
+    entity: data?.entity ?? 0,
+    note: data?.note ?? 0,
+    quarantined: data?.quarantined ?? 0,
+    total: data?.total ?? 0,
+  };
 }
 
 // `data` overrides the proposal's own payload, for edit-then-approve.
-async function approveProposal(id, data) {
+async function approveProposal(id, data, { acknowledgeFlags = false } = {}) {
+  const payload = {};
+  if (data) payload.data = data;
+  if (acknowledgeFlags) payload.acknowledge_flags = true;
   return api(`/proposals/${id}/approve`, {
     method: "POST",
-    body: JSON.stringify(data ? { data } : {}),
+    body: JSON.stringify(payload),
   });
 }
 
@@ -622,10 +734,12 @@ async function rejectProposal(id) {
   return api(`/proposals/${id}/reject`, { method: "POST" });
 }
 
-async function promoteProposal(id, entity, data) {
+async function promoteProposal(id, entity, data, { acknowledgeFlags = false } = {}) {
+  const payload = { entity, data };
+  if (acknowledgeFlags) payload.acknowledge_flags = true;
   return api(`/proposals/${id}/promote`, {
     method: "POST",
-    body: JSON.stringify({ entity, data }),
+    body: JSON.stringify(payload),
   });
 }
 
@@ -633,6 +747,10 @@ export {
   CLOUD_API_URL,
   api,
   listProposals,
+  listQuarantinedProposals,
+  listProposalBatches,
+  approveProposalBatch,
+  rejectProposalBatch,
   proposalCount,
   approveProposal,
   rejectProposal,
@@ -653,6 +771,10 @@ export {
   getInstance,
   exportData,
   exportPersona,
+  exportCard,
+  getImportPrompt,
+  importMemory,
+  listIntegrityAudit,
   saveExportFilename,
   importData,
   setPassword,

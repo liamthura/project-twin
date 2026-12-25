@@ -263,6 +263,7 @@ def _content_lines(text: str) -> list[str]:
         line
         for line in lines
         if not line.startswith("<!-- MyGist export:")
+        and not line.startswith("<!-- mygist-card:v1 ")
         and not line.startswith("Written by MyGist on ")
     ]
 
@@ -625,8 +626,10 @@ def test_hostile_bio_values_leave_document_structure_unchanged(hostile_bio):
     # Exactly one top-level H1 (# Liam) and one H2 (## At a glance)
     assert [l for l in lines if l.startswith("# ")] == ["# Liam"]
     assert [l for l in lines if l.startswith("## ")] == ["## At a glance"]
-    # Exactly one HTML comment on line 0, and none in the body
-    body = "\n".join(lines[1:])
+    # Exactly one HTML comment on line 0, one card marker on the final line,
+    # and none in the body
+    assert lines[-1].startswith("<!-- mygist-card:v1 ")
+    body = "\n".join(lines[1:-1])
     assert "<!--" not in body
     assert "-->" not in body
     # No fenced code blocks and no table rows

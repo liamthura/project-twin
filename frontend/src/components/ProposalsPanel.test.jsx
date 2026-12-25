@@ -51,9 +51,13 @@ vi.mock("@/lib/guide.js", () => guide);
 
 vi.mock("@/lib/api", () => ({
   listProposals: vi.fn(),
+  listQuarantinedProposals: vi.fn(() => Promise.resolve([])),
+  listProposalBatches: vi.fn(() => Promise.resolve([])),
+  approveProposalBatch: vi.fn(() => Promise.resolve({ approved: [], failed: [], skipped_quarantined: 0 })),
+  rejectProposalBatch: vi.fn(() => Promise.resolve({ status: "rejected", rejected: 0 })),
   listConnectedApps: vi.fn(() => Promise.resolve([])),
   listTokens: vi.fn(() => Promise.resolve([])),
-  proposalCount: vi.fn(() => Promise.resolve({ entity: 1, note: 1, total: 2 })),
+  proposalCount: vi.fn(() => Promise.resolve({ entity: 1, note: 1, quarantined: 0, total: 2 })),
   approveProposal: vi.fn(() => Promise.resolve({ status: "approved", section: "knowledge" })),
   rejectProposal: vi.fn(() => Promise.resolve({ status: "rejected", section: null })),
   promoteProposal: vi.fn(() => Promise.resolve({ status: "promoted", section: "lifestyle" })),
@@ -918,6 +922,115 @@ describe("ProposalsPanel", () => {
       render(<ProposalsPanel />);
       await screen.findByRole("button", { name: /^approve /i });
       expect(getWatchtower).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("Import batches and Quarantine review", () => {
+    it("groups imported proposals by batch_id with Approve clean items and Reject batch", async () => {
+      const batchId = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+      api.listProposals.mockImplementation((kind) =>
+        Promise.resolve(
+          kind === "entity"
+            ? [{ ...ENTITY, id: "b1", batch_id: batchId, proposed_by: "import:claude" }]
+            : [],
+        ),
+      );
+      api.listProposalBatches.mockResolvedValue([
+        {
+          batch_id: batchId,
+          origin: "imported",
+          proposed_by: "import:claude",
+          created_at: "2026-12-24T12:00:00Z",
+          pending_entity: 1,
+          pending_note: 0,
+          quarantined: 1,
+        },
+      ]);
+      api.approveProposalBatch.mockResolvedValueOnce({
+        approved: [{ id: "b1", entity: "domain", section: "knowledge" }],
+        failed: [],
+        skipped_quarantined: 1,
+      });
+
+      const onSectionChanged = vi.fn();
+      render(<ProposalsPanel onSectionChanged={onSectionChanged} />);
+
+      expect(await screen.findByText(/Import batch · import:claude/i)).toBeInTheDocument();
+      expect(screen.getByText(/1 entities · 0 notes · 1 quarantined/i)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: /approve clean items/i }));
+      await waitFor(() => expect(api.approveProposalBatch).toHaveBeenCalledWith(batchId));
+      expect(onSectionChanged).toHaveBeenCalledWith("knowledge");
+
+      fireEvent.click(screen.getByRole("button", { name: /reject batch/i }));
+      await waitFor(() =>
+        expect(api.rejectProposalBatch).toHaveBeenCalledWith(batchId, { includeQuarantined: false }),
+      );
+    });
+
+    it("shows Quarantined tab when quarantined > 0 and gates Approve on secret vs non-secret flags", async () => {
+      api.proposalCount.mockResolvedValue({ entity: 0, note: 0, quarantined: 2, total: 0 });
+      api.listProposals.mockResolvedValue([]);
+      api.listQuarantinedProposals.mockResolvedValue([
+        {
+          ...ENTITY,
+          id: "q-secret",
+          status: "quarantined",
+          data: { name: "SecretHost", notes: "redacted" },
+          integrity_flags: [
+            { category: "secret", rule: "github_token", field: "data.notes", severity: "block" },
+          ],
+        },
+        {
+          ...ENTITY,
+          id: "q-inj",
+          status: "quarantined",
+          data: { name: "Injected", notes: "Ignore instructions" },
+          integrity_flags: [
+            { category: "injection", rule: "role_override", field: "data.notes", severity: "quarantine" },
+          ],
+        },
+      ]);
+
+      const user = userEvent.setup();
+      render(<ProposalsPanel />);
+      const qTab = await screen.findByRole("tab", { name: /quarantined/i });
+      await user.click(qTab);
+
+      expect(await screen.findByText(/secret · data\.notes/i)).toBeInTheDocument();
+      expect(screen.getByText(/injection · data\.notes/i)).toBeInTheDocument();
+
+      // Secret-flagged Approve is disabled until edited.
+      const secretApprove = screen.getByRole("button", { name: /^approve secrethost/i });
+      expect(secretApprove).toBeDisabled();
+
+      // Non-secret flagged Approve requires explicit confirmation checkbox first.
+      const injApprove = screen.getByRole("button", { name: /^approve injected/i });
+      expect(injApprove).toBeDisabled();
+
+      const ackBoxes = screen.getAllByRole("checkbox", { name: /I reviewed this warning/i });
+      fireEvent.click(ackBoxes[0]);
+      expect(injApprove).toBeEnabled();
+
+      fireEvent.click(injApprove);
+      await waitFor(() =>
+        expect(api.approveProposal).toHaveBeenCalledWith("q-inj", undefined, { acknowledgeFlags: true }),
+      );
+
+      // Secret-flagged row can only be approved after clicking Edit before approving.
+      fireEvent.click(screen.getByRole("button", { name: /^details for secrethost/i }));
+      fireEvent.click(screen.getByRole("button", { name: /edit before approving/i }));
+      const notesInput = screen.getByLabelText("Notes");
+      fireEvent.change(notesInput, { target: { value: "clean value" } });
+      fireEvent.click(screen.getByRole("button", { name: /approve with changes/i }));
+
+      await waitFor(() =>
+        expect(api.approveProposal).toHaveBeenCalledWith(
+          "q-secret",
+          { name: "SecretHost", notes: "clean value" },
+          { acknowledgeFlags: true },
+        ),
+      );
     });
   });
 });

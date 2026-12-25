@@ -1,5 +1,6 @@
 import { useEffect, useState, Fragment } from "react";
-import { Check, ChevronDown, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FOCUS_RING } from "@/components/controls";
@@ -99,6 +100,13 @@ export function tidyChanges(data, target, fill) {
 // a note: worth asking filling about. Five words is past most real names.
 const SENTENCE_WORDS = 5;
 
+const CATEGORY_LABEL = {
+  secret: "secret",
+  injection: "injection",
+  pii: "pii",
+  instruction_field: "standing instruction",
+};
+
 export default function InboxRow({
   row, packs, packData, busy, onApprove, onReject, selected = false, onSelect, onAdvance, focusProps,
 }) {
@@ -107,8 +115,21 @@ export default function InboxRow({
   // that correcting it beats rejecting a mostly-right suggestion; the server
   // writes the corrected values through the same checks as the original.
   const [draft, setDraft] = useState(null);
+  const [acknowledged, setAcknowledged] = useState(false);
   const data = row.data || {};
-  const approve = () => onApprove(draft ? fromDraft(data, draft) : undefined);
+  const flags = Array.isArray(row.integrity_flags) ? row.integrity_flags : [];
+  const isQuarantined = row.status === "quarantined" || flags.length > 0;
+  const hasSecret = flags.some((f) => f.category === "secret");
+  const approveBlocked = isQuarantined && (hasSecret ? !draft : !acknowledged);
+  const approve = () => {
+    if (approveBlocked) return;
+    const edited = draft ? fromDraft(data, draft) : undefined;
+    if (isQuarantined) {
+      onApprove(edited, { acknowledgeFlags: true });
+    } else {
+      onApprove(edited);
+    }
+  };
   const { lead, trail, extra } = proposalSummary(row, packs);
   // Set for an update whose entry was found: the face then says what changes
   // from what, rather than an arrow that read like a rename.
@@ -152,7 +173,7 @@ export default function InboxRow({
   const onKeyDown = (e) => {
     if (e.target !== e.currentTarget || e.metaKey || e.ctrlKey || e.altKey) return;
     const run = {
-      a: () => !busy && (onAdvance?.(), approve()),
+      a: () => !busy && !approveBlocked && (onAdvance?.(), approve()),
       r: () => !busy && (onAdvance?.(), onReject()),
       e: () => { setOpen(true); if (!draft) startEdit(); },
       Enter: () => setOpen((v) => !v),
@@ -227,6 +248,38 @@ export default function InboxRow({
               “{row.evidence}”
             </p>
           )}
+          {flags.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              {flags.map((f, idx) => (
+                <Badge
+                  key={`${f.category}-${f.rule}-${f.field}-${idx}`}
+                  variant={f.category === "secret" ? "destructive" : "secondary"}
+                  className="gap-1 text-xs font-normal"
+                >
+                  <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                  {CATEGORY_LABEL[f.category] || f.category}
+                  {f.field ? ` · ${f.field}` : ""}
+                </Badge>
+              ))}
+            </div>
+          )}
+          {isQuarantined && hasSecret && !draft && (
+            <p className="text-xs text-destructive">
+              Secret detected — edit and remove the secret before approving.
+            </p>
+          )}
+          {isQuarantined && !hasSecret && (
+            <div className="flex items-center gap-2 pt-1">
+              <Checkbox
+                id={`ack-${row.id}`}
+                checked={acknowledged}
+                onCheckedChange={(v) => setAcknowledged(v === true)}
+              />
+              <Label htmlFor={`ack-${row.id}`} className="text-xs font-normal">
+                I reviewed this warning — approve anyway
+              </Label>
+            </div>
+          )}
         </div>
         </div>
 
@@ -243,7 +296,7 @@ export default function InboxRow({
             either: a queue of filled buttons out-shouts its own rows. */}
         <span className="ml-auto flex shrink-0 items-center gap-1">
         <Button
-          size="sm" variant="ghost" disabled={busy} onClick={approve} data-guide="approve"
+          size="sm" variant="ghost" disabled={busy || approveBlocked} onClick={approve} data-guide="approve"
           className="text-emerald-700 hover:bg-success/10 hover:text-emerald-700 dark:text-emerald-300 dark:hover:text-emerald-300"
           aria-label={`Approve ${lead}`}
         >
@@ -350,7 +403,7 @@ export default function InboxRow({
           <div className="flex flex-wrap gap-2">
             {draft ? (
               <>
-                <Button size="sm" disabled={busy} onClick={approve}>
+                <Button size="sm" disabled={busy || (isQuarantined && !hasSecret && !acknowledged)} onClick={approve}>
                   Approve with changes
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => { setDraft(null); setTidy(null); }}>
