@@ -444,7 +444,10 @@ def _parse_card_json(doc: dict[str, Any]) -> ParseResult:
                     ident_val = _entry_identifier(ent_name, item, schema_spec)
                     if not ident_val:
                         continue
-                    emit_entity("add", ent_name, item, ident_val)
+                    row_payload = dict(item)
+                    if ent_name == "top_of_mind" and "idea" in row_payload and "item" not in row_payload:
+                        row_payload["item"] = row_payload.pop("idea")
+                    emit_entity("add", ent_name, row_payload, ident_val)
             elif target["kind"] == "strings" and isinstance(val, list):
                 ident_key = target["identifier"]
                 for s in val:
@@ -696,7 +699,7 @@ def _parse_mygist_markdown(text: str, source_label: str) -> ParseResult:
             if stripped.startswith("- **On their mind**: "):
                 raw_tom = stripped[len("- **On their mind**: "):]
                 for item in _split_semicolon_items(raw_tom):
-                    add_entity("add", "top_of_mind", {"idea": item}, stripped, item)
+                    add_entity("add", "top_of_mind", {"item": item}, stripped, item)
                 i += 1
                 continue
 
@@ -846,7 +849,7 @@ def _parse_mygist_markdown(text: str, source_label: str) -> ParseResult:
                     else:
                         add_note(title, "projects", ev)
                 elif current_h2 == "top of mind":
-                    data = {"idea": title}
+                    data = {"item": title}
                     if sub.get("note"):
                         data["note"] = sub["note"]
                     add_entity("add", "top_of_mind", data, ev, title)

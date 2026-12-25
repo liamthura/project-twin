@@ -263,6 +263,7 @@ def _content_lines(text: str) -> list[str]:
         line
         for line in lines
         if not line.startswith("<!-- MyGist export:")
+        and not line.startswith("<!-- mygist-card:v1 ")
         and not line.startswith("Written by MyGist on ")
     ]
 

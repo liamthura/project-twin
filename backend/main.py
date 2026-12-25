@@ -1453,11 +1453,16 @@ def _dedupe_against_persona(
         ).strip()
         _, existing = server.find_in_array(cur, ident_val, ident_key)
         if existing is not None:
+            def _existing_val(key: str) -> Any:
+                if key == target["param"] and key not in existing and ident_key in existing:
+                    return existing.get(ident_key)
+                return existing.get(key)
+
             all_match = all(
-                _values_equivalent(v, existing.get(k))
+                _values_equivalent(v, _existing_val(k))
                 for k, v in data.items()
                 if k not in integrity_guard.BOOKKEEPING_KEYS
-                and not (v in (None, "", [], {}) and existing.get(k) in (None, "", [], {}))
+                and not (v in (None, "", [], {}) and _existing_val(k) in (None, "", [], {}))
             )
             if all_match:
                 return None, True

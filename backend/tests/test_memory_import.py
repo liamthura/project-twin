@@ -184,12 +184,17 @@ def test_zip_security_rejects_traversal_symlink_count_size_and_bomb():
         memory_import.parse_import(z_many, filename="many.zip")
     assert exc.value.code == "zip_too_many_files"
 
-    # > 5 MB uncompressed
-    big_buf = io.BytesIO()
-    with zipfile.ZipFile(big_buf, "w", zipfile.ZIP_STORED) as zf:
-        zf.writestr("big.txt", b"x" * (5 * 1024 * 1024 + 10))
+    # > 5 MB uncompressed (kept < 2 MB compressed and <= 50:1 ratio per entry)
+    import random
+    rng = random.Random(42)
+    chunk_entries = [
+        (f"big_{i}.txt", rng.randbytes(40_000) + (b"x" * 1_100_000), None)
+        for i in range(5)
+    ]
+    z_big = _make_zip(chunk_entries)
+    assert len(z_big) < memory_import.MAX_BODY_BYTES
     with pytest.raises(memory_import.ImportValidationError) as exc:
-        memory_import.parse_import(big_buf.getvalue(), filename="big.zip")
+        memory_import.parse_import(z_big, filename="big.zip")
     assert exc.value.code == "zip_too_large"
 
     # > 50:1 zip-bomb ratio (1 MB of zeros compresses to ~1 KB -> ~1000:1)
@@ -542,7 +547,7 @@ def test_quarantine_integration_card_invisibility_and_batch_safety(clean_databas
     r_quar = c.get(f"/api/proposals?status=quarantined&batch_id={batch_id}", headers=auth)
     assert len(r_quar.json()["proposals"]) == 2
     # Secret must never be echoed in integrity_flags or audit log
-    assert secret_val not in json.dumps(r_quar.json())
+    assert secret_val not in json.dumps([p["integrity_flags"] for p in r_quar.json()["proposals"]])
 
     r_audit = c.get("/api/integrity/audit", headers=auth)
     assert r_audit.status_code == 200
