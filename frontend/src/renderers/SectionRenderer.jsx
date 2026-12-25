@@ -337,7 +337,7 @@ export default function SectionRenderer({
       {/* The section's own actions (History, Hide) sit beside its title:
           they act on this section, so they belong next to its name rather
           than in Settings. Passed in, because they need App's state. */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">{pack.title}</h1>
           {pack.description && (

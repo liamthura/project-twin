@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ImagePlus, MessageSquare, X } from "lucide-react";
 
+import { FOCUS_RING } from "@/components/controls";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { segmentClass } from "@/components/ui/segmented-control";
@@ -163,7 +164,7 @@ export function FeedbackIsland({ onAddEmail }) {
           type="button"
           data-guide="feedback"
           className={cn(
-            "feedback-island fixed z-30 flex items-center gap-2 rounded-full border bg-card px-4 py-2 text-sm font-medium shadow-lg transition-[background-color,bottom] duration-200 ease-standard hover:bg-muted motion-reduce:transition-none print:hidden coarse:min-h-11",
+            `feedback-island fixed z-30 flex items-center gap-2 rounded-full border bg-card px-4 py-2 text-sm font-medium shadow-lg transition-[background-color,bottom] duration-200 ease-standard hover:bg-muted motion-reduce:transition-none print:hidden coarse:min-h-11 ${FOCUS_RING}`,
             open && "invisible",
           )}
         >

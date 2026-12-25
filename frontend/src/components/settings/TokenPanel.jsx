@@ -186,11 +186,12 @@ export function TokenPanel({ isOpen }) {
       </p>
 
       {loading ? (
-        <div className="flex items-center justify-center py-6 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" />
+        <div role="status" className="flex items-center justify-center py-6 text-muted-foreground">
+          <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+          <span className="sr-only">Loading tokens…</span>
         </div>
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <p role="alert" className="text-sm text-destructive">{error}</p>
       ) : tokens.length === 0 ? (
         <p className="max-w-prose text-sm text-muted-foreground">
           No tokens yet. Generate one below to connect an AI client.
@@ -198,7 +199,7 @@ export function TokenPanel({ isOpen }) {
       ) : (
         <div className="divide-y rounded-lg border">
           {tokens.map((t) => (
-            <div key={t.id} className="flex items-center justify-between gap-3 p-3">
+            <div key={t.id} className="flex flex-wrap items-center justify-between gap-3 p-3 sm:flex-nowrap">
               <div className="min-w-0 space-y-1">
                 <p className="truncate text-sm font-medium">{t.label}</p>
                 <p className="text-xs text-muted-foreground">

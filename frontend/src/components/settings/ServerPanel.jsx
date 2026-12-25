@@ -19,8 +19,9 @@
  * never mentioned it.
  */
 import { useEffect, useState } from "react";
-import { Check, Loader2, Wifi, X } from "lucide-react";
+import { AlertTriangle, Check, Loader2, Wifi, X } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -124,21 +125,43 @@ export function ServerPanel({ isSignedIn, onConnectionChange, onClose }) {
     }
   };
 
+  const isZeroEgress =
+    egress && EGRESS_ROWS.every(({ key }) => !egress[key] || egress[key] === "none");
+
   const egressCard = egress ? (
-    <div className="space-y-2 rounded-lg border p-3" data-testid="egress-ledger">
-      <div>
-        <p className="text-sm font-medium">External egress</p>
-        <p className="text-xs text-muted-foreground">
-          External services configured to receive persona data.
-        </p>
+    <div className="space-y-2.5 rounded-lg border p-3" data-testid="egress-ledger">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className="text-sm font-medium">External egress</p>
+          <p className="text-xs text-muted-foreground">
+            External services configured to receive persona data.
+          </p>
+        </div>
+        {isZeroEgress ? (
+          <Badge
+            variant="outline"
+            className="shrink-0 gap-1 border-emerald-300 bg-emerald-50 text-xs font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+          >
+            <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
+            Zero egress
+          </Badge>
+        ) : (
+          <Badge
+            variant="outline"
+            className="shrink-0 gap-1 border-amber-300 bg-amber-50 text-xs font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
+          >
+            <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+            External active
+          </Badge>
+        )}
       </div>
-      <dl className="space-y-1 text-xs">
+      <dl className="space-y-1.5 border-t pt-2 text-xs">
         {EGRESS_ROWS.map(({ key, label }) => {
           const val = egress[key] || "none";
           return (
-            <div key={key} className="flex items-center justify-between gap-2">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="font-mono text-foreground">{val}</dd>
+            <div key={key} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+              <dt className="shrink-0 text-muted-foreground">{label}</dt>
+              <dd className="min-w-0 break-all font-mono text-foreground">{val}</dd>
             </div>
           );
         })}
@@ -208,9 +231,10 @@ export function ServerPanel({ isSignedIn, onConnectionChange, onClose }) {
               className="flex-1"
             />
             <Button
+              type="button"
               variant="outline"
-              size="sm"
               onClick={() => setShowToken((v) => !v)}
+              className="shrink-0"
             >
               {showToken ? "Hide" : "Show"}
             </Button>
@@ -220,27 +244,32 @@ export function ServerPanel({ isSignedIn, onConnectionChange, onClose }) {
 
       {result && (
         <div
+          role={result.ok ? "status" : "alert"}
           className={`flex items-center gap-2 rounded-lg p-3 text-sm ${
             result.ok
               ? "bg-accent text-accent-foreground"
               : "border border-destructive/40 text-destructive"
           }`}
         >
-          {result.ok ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
-          {result.message}
+          {result.ok ? (
+            <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <X className="h-4 w-4 shrink-0" aria-hidden="true" />
+          )}
+          <span className="min-w-0 break-words">{result.message}</span>
         </div>
       )}
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={handleTest} disabled={testing}>
           {testing ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Testing...
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              Testing…
             </>
           ) : (
             <>
-              <Wifi className="h-4 w-4" />
+              <Wifi className="h-4 w-4 shrink-0" aria-hidden="true" />
               Test connection
             </>
           )}
@@ -256,7 +285,7 @@ export function ServerPanel({ isSignedIn, onConnectionChange, onClose }) {
           disabled={resetting}
         >
           {resetting ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           ) : (
             "Reset to this instance"
           )}

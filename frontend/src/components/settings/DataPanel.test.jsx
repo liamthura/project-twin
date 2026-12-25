@@ -379,5 +379,40 @@ describe("DataPanel", () => {
         /This looks like it contains a password or a key, so MyGist will not export it\. Remove it from About in the editor\./i,
       );
     });
+
+    it("previews MYGIST-PRIME.md with token usage, version stamp, and truncation notice", async () => {
+      exportPrime
+        .mockResolvedValueOnce({
+          filename: "MYGIST-PRIME.md",
+          text: "# Liam — MyGist Prime\nBounded summary.",
+          tokens_estimate: 580,
+          budget: 600,
+          truncated: true,
+          generated_at: "2026-12-25T00:00:00Z",
+          persona_version: "abcdef123456",
+        })
+        .mockResolvedValueOnce({
+          filename: "MYGIST-PRIME.md",
+          text: "# Liam — MyGist Prime\nExpanded summary for 1200.",
+          tokens_estimate: 840,
+          budget: 1200,
+          truncated: false,
+          generated_at: "2026-12-25T00:00:00Z",
+          persona_version: "abcdef123456",
+        });
+
+      render(<DataPanel />);
+      fireEvent.click(screen.getByRole("button", { name: /preview card/i }));
+
+      expect(await screen.findByText(/Bounded summary\./)).toBeInTheDocument();
+      expect(screen.getByText(/~580 \/ 600 tokens/i)).toBeInTheDocument();
+      expect(screen.getByText(/v:abcdef12/i)).toBeInTheDocument();
+      expect(screen.getByText(/Trimmed to stay within the 600-token budget/i)).toBeInTheDocument();
+
+      // Changing the budget while preview is open refreshes the preview automatically.
+      fireEvent.click(screen.getByRole("button", { name: /^1200 tokens$/i }));
+      expect(await screen.findByText(/Expanded summary for 1200\./)).toBeInTheDocument();
+      expect(screen.queryByText(/Trimmed to stay within/i)).not.toBeInTheDocument();
+    });
   });
 });

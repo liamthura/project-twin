@@ -1,5 +1,6 @@
 import { BookOpen, Check, Compass, LogOut, Monitor, Moon, Search, Settings, Sun, User, WifiOff } from "lucide-react";
 
+import { FOCUS_RING } from "@/components/controls";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,13 +52,14 @@ export function Header({
   return (
     <header className="sticky top-0 z-20 border-b bg-card pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex h-[60px] max-w-6xl items-center justify-between px-4">
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <svg
             width="22"
             height="22"
             viewBox="0 0 96 96"
             xmlns="http://www.w3.org/2000/svg"
             aria-hidden="true"
+            className="shrink-0"
           >
             <circle
               cx="45"
@@ -138,7 +140,7 @@ export function Header({
 
           {!isConnected && (
             <Badge variant="destructive" className="gap-1.5">
-              <WifiOff className="h-3 w-3" />
+              <WifiOff className="h-3 w-3 shrink-0" aria-hidden="true" />
               Disconnected
             </Badge>
           )}
@@ -150,9 +152,9 @@ export function Header({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className="flex items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-fast ease-standard hover:bg-muted/50 coarse:min-h-11"
+                className={`flex items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-fast ease-standard hover:bg-muted/50 coarse:min-h-11 ${FOCUS_RING}`}
               >
-                <User className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span className="max-w-[128px] truncate">{accountName || "Account"}</span>
               </button>
             </DropdownMenuTrigger>

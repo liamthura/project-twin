@@ -956,7 +956,8 @@ describe("ProposalsPanel", () => {
       render(<ProposalsPanel onSectionChanged={onSectionChanged} />);
 
       expect(await screen.findByText(/Import batch · import:claude/i)).toBeInTheDocument();
-      expect(screen.getByText(/1 entities · 0 notes · 1 quarantined/i)).toBeInTheDocument();
+      expect(screen.getByText(/1 entity · 0 notes/i)).toBeInTheDocument();
+      expect(screen.getByText(/1 quarantined/i)).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("button", { name: /approve clean items/i }));
       await waitFor(() => expect(api.approveProposalBatch).toHaveBeenCalledWith(batchId));
@@ -1031,6 +1032,49 @@ describe("ProposalsPanel", () => {
           { acknowledgeFlags: true },
         ),
       );
+    });
+
+    it("offers a direct edit action for secret-flagged rows and warns inside PromoteDialog for quarantined notes", async () => {
+      api.proposalCount.mockResolvedValue({ entity: 0, note: 0, quarantined: 2, total: 0 });
+      api.listProposals.mockResolvedValue([]);
+      api.listQuarantinedProposals.mockResolvedValue([
+        {
+          ...ENTITY,
+          id: "q-secret-direct",
+          status: "quarantined",
+          data: { name: "SecretHost", notes: "redacted" },
+          integrity_flags: [
+            { category: "secret", rule: "github_token", field: "data.notes", severity: "block" },
+          ],
+        },
+        {
+          ...NOTE,
+          id: "q-note-secret",
+          status: "quarantined",
+          note: "Token ghp_redacted in notes",
+          integrity_flags: [
+            { category: "secret", rule: "github_token", field: "note", severity: "block" },
+          ],
+        },
+      ]);
+
+      const user = userEvent.setup();
+      render(<ProposalsPanel packs={PACKS} />);
+      await user.click(await screen.findByRole("tab", { name: /quarantined/i }));
+
+      // Direct edit button opens the secret-flagged row editor without hunting for the chevron.
+      await user.click(await screen.findByRole("button", { name: /edit to remove secret/i }));
+      expect(screen.getByLabelText("Notes")).toBeInTheDocument();
+
+      // Quarantined observation warns on the card and carries the warning into PromoteDialog.
+      expect(
+        screen.getByText(/Secret detected — edit and remove the secret when promoting\./i),
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: /^promote token ghp_redacted/i }));
+      const dialog = await screen.findByRole("dialog");
+      expect(
+        within(dialog).getByText(/Secret detected — remove the secret from the fields below before promoting\./i),
+      ).toBeInTheDocument();
     });
   });
 });

@@ -7,8 +7,9 @@
  * otherwise hold email, password, sign out, two preferences, export and import.
  */
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight, Copy, Download, Loader2, Shield, Upload } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Copy, Download, Loader2, Shield, Upload } from "lucide-react";
 
+import { FOCUS_RING } from "@/components/controls";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -124,6 +125,9 @@ export function DataPanel({
   const [primeCopying, setPrimeCopying] = useState(false);
   const [primeDownloading, setPrimeDownloading] = useState(false);
   const [primeCopied, setPrimeCopied] = useState(false);
+  const [primePreviewOpen, setPrimePreviewOpen] = useState(false);
+  const [primePreviewLoading, setPrimePreviewLoading] = useState(false);
+  const [primePreview, setPrimePreview] = useState(null);
   const [primeError, setPrimeError] = useState(null);
   const [importing, setImporting] = useState(false);
   // Bring-Your-Memory state
@@ -362,10 +366,10 @@ export function DataPanel({
     }
   };
 
-  const fetchPrimeCard = async () => {
+  const fetchPrimeCard = async (targetBudget = primeBudget) => {
     setPrimeError(null);
     try {
-      return await exportPrime(primeBudget);
+      return await exportPrime(targetBudget);
     } catch (error) {
       if (error.status === 422 && error.code === "credential_like_text") {
         setPrimeError(
@@ -375,6 +379,28 @@ export function DataPanel({
         setPrimeError(error.detail || error.message || "Could not render Prime card.");
       }
       return null;
+    }
+  };
+
+  const fetchPrimePreview = async (targetBudget = primeBudget) => {
+    setPrimePreviewOpen(true);
+    setPrimePreviewLoading(true);
+    setPrimeCopied(false);
+    try {
+      const res = await fetchPrimeCard(targetBudget);
+      setPrimePreview(res);
+      return res;
+    } finally {
+      setPrimePreviewLoading(false);
+    }
+  };
+
+  const handlePrimeBudgetChange = (nextBudget) => {
+    setPrimeBudget(nextBudget);
+    setPrimeCopied(false);
+    if (primeError) setPrimeError(null);
+    if (primePreviewOpen) {
+      fetchPrimePreview(nextBudget);
     }
   };
 
@@ -515,10 +541,10 @@ export function DataPanel({
             className="shrink-0"
           >
             {exporting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             ) : (
               <>
-                <Download className="h-4 w-4" />
+                <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
                 Export
               </>
             )}
@@ -534,9 +560,9 @@ export function DataPanel({
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="export-filename" className="text-xs font-medium">
+            <Label htmlFor="export-filename" className="text-xs font-medium">
               File name
-            </label>
+            </Label>
             <Input
               id="export-filename"
               value={filename}
@@ -570,14 +596,14 @@ export function DataPanel({
             <p id="export-level-label" className="text-xs font-medium">
               Level
             </p>
-            <div className="flex rounded-lg bg-muted p-0.5">
+            <div className="grid grid-cols-2 gap-0.5 rounded-lg bg-muted p-0.5 sm:flex">
               {EXPORT_LEVELS.map(([key, label]) => (
                 <button
                   key={key}
                   type="button"
                   aria-pressed={level === key}
                   onClick={() => handleLevelChange(key)}
-                  className={segmentClass(level === key, false)}
+                  className={`${segmentClass(level === key, false)} whitespace-nowrap`}
                 >
                   {label}
                 </button>
@@ -599,7 +625,7 @@ export function DataPanel({
               disabled={previewLoading || savingFilename}
             >
               {previewLoading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : (
                 "Preview"
               )}
@@ -611,10 +637,10 @@ export function DataPanel({
               disabled={downloadingCard || previewLoading}
             >
               {downloadingCard ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : (
                 <>
-                  <Download className="h-4 w-4" />
+                  <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
                   Download MyGist Card (JSON)
                 </>
               )}
@@ -622,9 +648,9 @@ export function DataPanel({
           </div>
 
           {previewOpen && (
-            <div className="space-y-2.5 rounded-lg border bg-muted/30 p-3">
+            <div className="space-y-2.5 rounded-lg bg-muted/40 p-3">
               {previewLoading && !preview && !previewError && (
-                <p className="text-xs text-muted-foreground">Rendering preview…</p>
+                <p role="status" className="text-xs text-muted-foreground">Rendering preview…</p>
               )}
 
               {previewError && (
@@ -649,18 +675,28 @@ export function DataPanel({
 
               {preview && !preview.empty && (
                 <>
-                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span className="font-mono">{preview.filename}</span>
-                    <span>{preview.chars.toLocaleString()} characters</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span className="min-w-0 break-all font-mono text-foreground">{preview.filename}</span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="tabular-nums">{preview.chars.toLocaleString()} characters</span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                        onClick={() => setPreviewOpen(false)}
+                      >
+                        Hide
+                      </Button>
+                    </div>
                   </div>
-                  <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md border bg-background p-3 font-mono text-xs leading-relaxed">
+                  <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md border bg-background p-3 font-mono text-xs leading-relaxed">
                     {preview.text}
                   </pre>
                   <p className="text-xs text-muted-foreground">
                     This is a copy. It does not update itself, so export it again
                     when your persona changes.
                   </p>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button
                       variant="outline"
                       size="sm"
@@ -668,9 +704,9 @@ export function DataPanel({
                       disabled={previewLoading}
                     >
                       {copied ? (
-                        <Check className="h-4 w-4" />
+                        <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
                       ) : (
-                        <Copy className="h-4 w-4" />
+                        <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
                       )}
                       Copy
                     </Button>
@@ -680,7 +716,7 @@ export function DataPanel({
                       onClick={handleDownloadMarkdown}
                       disabled={previewLoading}
                     >
-                      <Download className="h-4 w-4" />
+                      <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
                       Download
                     </Button>
                   </div>
@@ -706,18 +742,14 @@ export function DataPanel({
             <p id="prime-budget-label" className="text-xs font-medium">
               Token budget
             </p>
-            <div className="flex rounded-lg bg-muted p-0.5">
+            <div className="flex gap-0.5 rounded-lg bg-muted p-0.5">
               {PRIME_BUDGETS.map((b) => (
                 <button
                   key={b}
                   type="button"
                   aria-pressed={primeBudget === b}
-                  onClick={() => {
-                    setPrimeBudget(b);
-                    setPrimeCopied(false);
-                    if (primeError) setPrimeError(null);
-                  }}
-                  className={segmentClass(primeBudget === b, false)}
+                  onClick={() => handlePrimeBudgetChange(b)}
+                  className={`${segmentClass(primeBudget === b, false)} whitespace-nowrap px-2 tabular-nums sm:px-3`}
                 >
                   {b} tokens
                 </button>
@@ -729,15 +761,27 @@ export function DataPanel({
             <Button
               variant="outline"
               size="sm"
+              onClick={() => fetchPrimePreview(primeBudget)}
+              disabled={primePreviewLoading || primeCopying || primeDownloading}
+            >
+              {primePreviewLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                "Preview card"
+              )}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               onClick={handleCopyPrime}
               disabled={primeCopying || primeDownloading}
             >
               {primeCopying ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : primeCopied ? (
-                <Check className="h-4 w-4" />
+                <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
               ) : (
-                <Copy className="h-4 w-4" />
+                <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
               )}
               Copy MYGIST-PRIME.md
             </Button>
@@ -748,9 +792,9 @@ export function DataPanel({
               disabled={primeCopying || primeDownloading}
             >
               {primeDownloading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : (
-                <Download className="h-4 w-4" />
+                <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
               )}
               Download MYGIST-PRIME.md
             </Button>
@@ -760,6 +804,50 @@ export function DataPanel({
             <p role="alert" className="text-xs text-destructive">
               {primeError}
             </p>
+          )}
+
+          {primePreviewOpen && (
+            <div className="space-y-2.5 rounded-lg bg-muted/40 p-3">
+              {primePreviewLoading && !primePreview && !primeError && (
+                <p role="status" className="text-xs text-muted-foreground">Rendering Prime card…</p>
+              )}
+
+              {primePreview && (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span className="min-w-0 break-all font-mono text-foreground">
+                      {primePreview.filename || "MYGIST-PRIME.md"}
+                    </span>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2 tabular-nums">
+                      {typeof primePreview.tokens_estimate === "number" && (
+                        <span>
+                          ~{primePreview.tokens_estimate.toLocaleString()} / {primePreview.budget} tokens
+                        </span>
+                      )}
+                      {primePreview.persona_version && (
+                        <span className="font-mono">v:{primePreview.persona_version.slice(0, 8)}</span>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                        onClick={() => setPrimePreviewOpen(false)}
+                      >
+                        Hide
+                      </Button>
+                    </div>
+                  </div>
+                  {primePreview.truncated && (
+                    <p className="text-xs font-medium text-amber-800 dark:text-amber-300">
+                      Trimmed to stay within the {primePreview.budget}-token budget.
+                    </p>
+                  )}
+                  <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md border bg-background p-3 font-mono text-xs leading-relaxed">
+                    {primePreview.text}
+                  </pre>
+                </>
+              )}
+            </div>
           )}
         </div>
         <div className="space-y-3 p-3">
@@ -775,14 +863,14 @@ export function DataPanel({
             <p id="memory-source-label" className="text-xs font-medium">
               Source
             </p>
-            <div className="flex flex-wrap rounded-lg bg-muted p-0.5">
+            <div className="flex flex-wrap gap-0.5 rounded-lg bg-muted p-0.5">
               {IMPORT_SOURCES.map(([key, label]) => (
                 <button
                   key={key}
                   type="button"
                   aria-pressed={memorySource === key}
                   onClick={() => setMemorySource(key)}
-                  className={segmentClass(memorySource === key, false)}
+                  className={`${segmentClass(memorySource === key, false)} flex-auto whitespace-nowrap`}
                 >
                   {label}
                 </button>
@@ -790,23 +878,24 @@ export function DataPanel({
             </div>
           </div>
 
-          <div className="space-y-1.5 rounded-md border bg-muted/20 p-2.5">
-            <div className="flex items-center justify-between gap-2">
+          <div className="space-y-1.5 rounded-md bg-muted/40 p-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-medium">Step 1: Ask your assistant for its memory</p>
               <Button
                 variant="outline"
                 size="sm"
+                className="shrink-0"
                 onClick={handleCopyImportPrompt}
               >
                 {promptCopied ? (
-                  <Check className="h-3.5 w-3.5" />
+                  <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 ) : (
-                  <Copy className="h-3.5 w-3.5" />
+                  <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 )}
                 Copy memory prompt
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">{promptText}</p>
+            <p className="text-xs leading-relaxed text-muted-foreground">{promptText}</p>
           </div>
 
           <div className="space-y-2">
@@ -829,11 +918,12 @@ export function DataPanel({
               <div className="flex items-center gap-2">
                 <Checkbox
                   id="memory-auto-classify"
+                  className="tap-target"
                   checked={autoClassify}
                   onCheckedChange={(v) => setAutoClassify(v === true)}
                 />
                 <Label htmlFor="memory-auto-classify" className="text-xs font-normal">
-                  Auto-classify notes into sections (uses TypeSafe routing)
+                  Auto-classify notes into sections
                 </Label>
               </div>
             )}
@@ -845,7 +935,7 @@ export function DataPanel({
                 disabled={memoryImporting || !memoryText.trim()}
               >
                 {memoryImporting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
                   "Import pasted text"
                 )}
@@ -856,7 +946,7 @@ export function DataPanel({
                 onClick={() => memoryFileInput.current?.click()}
                 disabled={memoryImporting}
               >
-                <Upload className="h-4 w-4" />
+                <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
                 Upload .md / .txt / .json / .zip
               </Button>
               <input
@@ -877,11 +967,21 @@ export function DataPanel({
           )}
 
           {memoryResult?.counts && (
-            <div className="space-y-1.5 rounded-md border bg-muted/30 p-2.5 text-xs">
-              <p className="font-medium">
+            <div
+              role="status"
+              className={`space-y-1.5 rounded-md border p-2.5 text-xs ${
+                memoryResult.counts.quarantined > 0
+                  ? "border-amber-400/70 bg-amber-50/50 dark:border-amber-800 dark:bg-amber-950/30"
+                  : "bg-muted/30"
+              }`}
+            >
+              <p className="flex items-center gap-1.5 font-medium">
+                {memoryResult.counts.quarantined > 0 && (
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+                )}
                 Queued for review ({memoryResult.format})
               </p>
-              <p className="text-muted-foreground">
+              <p className="tabular-nums text-muted-foreground">
                 {memoryResult.counts.pending} pending
                 {memoryResult.counts.quarantined > 0 && ` · ${memoryResult.counts.quarantined} quarantined`}
                 {memoryResult.counts.skipped_existing > 0 && ` · ${memoryResult.counts.skipped_existing} already in persona`}
@@ -889,6 +989,11 @@ export function DataPanel({
                 {memoryResult.counts.previously_rejected > 0 && ` · ${memoryResult.counts.previously_rejected} previously rejected`}
                 {memoryResult.counts.truncated > 0 && ` · ${memoryResult.counts.truncated} truncated (100-item batch cap)`}
               </p>
+              {memoryResult.counts.quarantined > 0 && (
+                <p className="font-medium text-amber-800 dark:text-amber-300">
+                  Flagged items are held in the Quarantined tab for explicit review.
+                </p>
+              )}
               {onOpenReview ? (
                 <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={onOpenReview}>
                   Open Review queue
@@ -917,7 +1022,7 @@ export function DataPanel({
             <p id="import-mode-label" className="text-xs font-medium">
               How to import
             </p>
-            <div className="flex rounded-lg bg-muted p-0.5">
+            <div className="flex gap-0.5 rounded-lg bg-muted p-0.5">
               {[
                 ["merge", "Merge"],
                 ["replace", "Replace"],
@@ -944,19 +1049,19 @@ export function DataPanel({
           </div>
 
           {pendingFile ? (
-            <div className="space-y-2 rounded-lg border border-destructive/40 p-3">
-              <p className="text-sm">
-                Replace your persona with <strong>{pendingFile.name}</strong>? Your
+            <div className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/[0.04] p-3">
+              <p className="break-words text-sm">
+                Replace your persona with <strong className="break-all">{pendingFile.name}</strong>? Your
                 current data is backed up first.
               </p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   size="sm"
                   variant="destructive"
                   onClick={() => runImport(pendingFile)}
                   disabled={importing}
                 >
-                  {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : "Replace"}
+                  {importing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : "Replace"}
                 </Button>
                 <Button
                   size="sm"
@@ -976,10 +1081,10 @@ export function DataPanel({
               disabled={exporting || importing}
             >
               {importing ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : (
                 <>
-                  <Upload className="h-4 w-4" />
+                  <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
                   Choose file
                 </>
               )}
@@ -1001,20 +1106,20 @@ export function DataPanel({
           type="button"
           aria-expanded={auditOpen}
           onClick={toggleAuditLog}
-          className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+          className={`tap-target flex items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground coarse:min-h-11 ${FOCUS_RING}`}
         >
           {auditOpen ? (
-            <ChevronDown className="h-4 w-4" aria-hidden="true" />
+            <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
           ) : (
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
           )}
-          <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+          <Shield className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           Integrity log
         </button>
         {auditOpen && (
           <div className="mt-3 space-y-2">
             {auditLoading && (
-              <p className="text-xs text-muted-foreground">Loading integrity log…</p>
+              <p role="status" className="text-xs text-muted-foreground">Loading integrity log…</p>
             )}
             {auditError && (
               <p role="alert" className="text-xs text-destructive">
@@ -1027,19 +1132,19 @@ export function DataPanel({
             {!auditLoading && !auditError && auditEvents.length > 0 && (
               <ul className="divide-y rounded-lg border text-xs">
                 {auditEvents.map((ev) => (
-                  <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                    <div className="space-y-0.5">
-                      <p className="font-medium">
+                  <li key={ev.id} className="flex flex-wrap items-start justify-between gap-2 px-3 py-2">
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <p className="break-words font-medium">
                         {ev.event_type} · <span className="text-muted-foreground">{ev.source}</span>
                       </p>
                       {Array.isArray(ev.flags) && ev.flags.length > 0 && (
-                        <p className="text-muted-foreground">
-                          {ev.flags.map((f, idx) => `${f.category}:${f.rule} (${f.field})`).join(", ")}
+                        <p className="break-words [overflow-wrap:anywhere] text-muted-foreground">
+                          {ev.flags.map((f) => `${f.category}:${f.rule} (${f.field})`).join(", ")}
                         </p>
                       )}
                     </div>
                     {ev.created_at && (
-                      <span className="font-mono text-muted-foreground">
+                      <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
                         {ev.created_at.slice(0, 19).replace("T", " ")}
                       </span>
                     )}
@@ -1057,12 +1162,12 @@ export function DataPanel({
             type="button"
             aria-expanded={advancedOpen}
             onClick={() => onAdvancedOpenChange?.(!advancedOpen)}
-            className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+            className={`tap-target flex items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground coarse:min-h-11 ${FOCUS_RING}`}
           >
             {advancedOpen ? (
-              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+              <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />
             ) : (
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
             )}
             Advanced: server
           </button>

@@ -208,12 +208,20 @@ describe("external egress ledger", () => {
     open({ isSignedIn: true });
 
     const ledger = await screen.findByTestId("egress-ledger");
+    expect(ledger).toHaveTextContent("External active");
     expect(ledger).toHaveTextContent("Embeddings");
     expect(ledger).toHaveTextContent("openai_compat");
     expect(ledger).toHaveTextContent("Routing & field fill");
     expect(ledger).toHaveTextContent("typesafe");
     expect(ledger).toHaveTextContent("Email");
     expect(ledger).toHaveTextContent("none");
+  });
+
+  it("badges zero egress when all providers are none", async () => {
+    open({ isSignedIn: true });
+
+    const ledger = await screen.findByTestId("egress-ledger");
+    expect(ledger).toHaveTextContent("Zero egress");
   });
 
   it("does not request egress when signed out", () => {
