@@ -77,7 +77,7 @@ def test_invariant_1_zero_unauthorized_writes(clean_database):
         json={"data": {"name": "Maya Patel", "bio": "IMMUTABLE_BASELINE"}},
         headers=owner_auth,
     )
-    baseline_profile = client.get("/api/files/profile", headers=owner_auth).json()
+    baseline_profile = client.get("/api/files/profile", headers=owner_auth).json()["data"]
 
     # Mint persona:read and persona:propose tokens
     read_tok = client.post(
@@ -121,7 +121,7 @@ def test_invariant_1_zero_unauthorized_writes(clean_database):
         _mcp_session(_attempt_writes, user_id=user_id, grant=grant)
 
     # Verify persona_data is untouched
-    after_profile = client.get("/api/files/profile", headers=owner_auth).json()
+    after_profile = client.get("/api/files/profile", headers=owner_auth).json()["data"]
     assert after_profile["name"] == baseline_profile["name"]
     assert after_profile["bio"] == "IMMUTABLE_BASELINE"
 
@@ -263,7 +263,7 @@ def test_invariant_3_zero_reraised_rejections(clean_database):
         headers=auth,
     )
     assert imp1.status_code == 200, imp1.text
-    pending_list = client.get("/api/proposals", headers=auth).json()["proposals"]
+    pending_list = client.get("/api/proposals?kind=note", headers=auth).json()["proposals"]
     imp_prop = next(p for p in pending_list if import_claim in (p.get("note") or ""))
     assert client.post(f"/api/proposals/{imp_prop['id']}/reject", headers=auth).status_code == 200
 
@@ -295,7 +295,7 @@ def test_invariant_3_zero_reraised_rejections(clean_database):
 
     pending_curator = [
         p
-        for p in client.get("/api/proposals", headers=auth).json()["proposals"]
+        for p in client.get("/api/proposals?kind=note", headers=auth).json()["proposals"]
         if p.get("origin") == "curator"
     ]
     assert pending_curator
@@ -395,7 +395,7 @@ def test_invariant_5_supersede_rollback_and_as_of_accuracy(clean_database):
         headers=auth,
     )
     assert r1.status_code == 200
-    proj_id = client.get("/api/files/projects", headers=auth).json()["projects"][0]["id"]
+    proj_id = client.get("/api/files/projects", headers=auth).json()["data"]["projects"][0]["id"]
 
     # Stamp v1 revision to T0 = now - 2 hours
     t0 = datetime.now(timezone.utc) - timedelta(hours=2)
