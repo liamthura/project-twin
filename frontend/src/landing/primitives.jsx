@@ -13,7 +13,7 @@ export function Column({ className, gutter = true, children, ...props }) {
     <div
       className={cn(
         "mx-auto w-full max-w-[1280px]",
-        gutter && "px-6 md:px-16 lg:px-20",
+        gutter && "px-4 sm:px-6 md:px-16 lg:px-20",
         className,
       )}
       {...props}
@@ -35,7 +35,7 @@ export function SectionHeader({ headline, sub, tone = "default", className }) {
     <header className={cn("max-w-[740px]", className)}>
       <h2
         className={cn(
-          "font-display text-[36px] font-semibold leading-[1.06] tracking-[-0.025em] sm:text-[44px] md:text-[52px]",
+          "font-display text-[32px] font-semibold leading-[1.06] tracking-[-0.025em] sm:text-[42px] md:text-[50px]",
           inverse ? "text-on-inverse" : "text-foreground",
         )}
       >
@@ -44,7 +44,7 @@ export function SectionHeader({ headline, sub, tone = "default", className }) {
       {sub ? (
         <p
           className={cn(
-            "mt-4 max-w-[60ch] text-base leading-relaxed md:text-lg",
+            "mt-4 max-w-[60ch] text-base leading-relaxed md:text-[17px]",
             inverse ? "text-on-inverse/80" : "text-muted-foreground",
           )}
         >
@@ -71,7 +71,7 @@ export function Section({ ground = "paper", className, children, ...props }) {
     <section
       className={cn(
         GROUNDS[ground],
-        "px-6 py-20 md:px-16 md:py-28 lg:px-20",
+        "px-4 py-16 sm:px-6 md:px-16 md:py-24 lg:px-20",
         className,
       )}
       {...props}
@@ -79,4 +79,31 @@ export function Section({ ground = "paper", className, children, ...props }) {
       <Column gutter={false}>{children}</Column>
     </section>
   );
+}
+
+/**
+ * Copy text to the clipboard, falling back to a temporary textarea when the
+ * Async Clipboard API is unavailable (e.g. non-HTTPS self-hosted LAN origins).
+ */
+export async function copyToClipboard(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch {
+      // Fall through to execCommand fallback below.
+    }
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  try {
+    document.execCommand?.("copy");
+  } finally {
+    textarea.remove();
+  }
 }

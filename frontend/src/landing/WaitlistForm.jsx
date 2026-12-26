@@ -87,15 +87,7 @@ export function WaitlistForm({
       className={cn("w-full max-w-[440px]", className)}
       noValidate
     >
-      <div
-        className={cn(
-          "flex items-center gap-1 rounded-full border p-1 transition-colors duration-fast focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2",
-          inverse
-            ? "border-on-inverse/30 bg-on-inverse/10 focus-within:ring-offset-ground-inverse"
-            : "border-input bg-card focus-within:ring-offset-background",
-          failed && "border-destructive",
-        )}
-      >
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
         <label htmlFor={id} className="sr-only">
           Email address
         </label>
@@ -116,16 +108,17 @@ export function WaitlistForm({
           aria-invalid={failed || undefined}
           aria-describedby={message ? `${id}-message` : undefined}
           className={cn(
-            "h-10 min-w-0 flex-1 border-0 bg-transparent px-4 text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 sm:text-[15px]",
+            "h-[34px] min-w-0 flex-1 rounded-md px-3 text-[13px] leading-[1.3] max-md:h-11 max-md:text-sm",
             inverse
-              ? "text-on-inverse placeholder:text-on-inverse/75"
-              : "text-foreground placeholder:text-muted-foreground",
+              ? "border-on-inverse/45 bg-ground-inverse-card text-on-inverse placeholder:text-on-inverse/75 hover:bg-ground-inverse-card focus:bg-ground-inverse-card"
+              : "border-input bg-card text-foreground placeholder:text-muted-foreground hover:bg-card focus:bg-card",
+            failed && "border-destructive",
           )}
         />
         <Button
           type="submit"
           disabled={state === "submitting"}
-          className="landing-press h-10 shrink-0 rounded-full px-4 text-sm sm:px-5"
+          className="shrink-0 sm:px-4 max-sm:w-full"
         >
           {state === "submitting" ? "Joining…" : label}
         </Button>
@@ -135,8 +128,8 @@ export function WaitlistForm({
           id={`${id}-message`}
           role="alert"
           className={cn(
-            "mt-2 text-sm [overflow-wrap:anywhere]",
-            inverse ? "text-on-inverse/85" : "text-destructive",
+            "mt-2 text-[13px] leading-[1.4] [overflow-wrap:anywhere]",
+            inverse ? "text-on-inverse/85" : "text-destructive-ink",
           )}
         >
           {message}

@@ -29,7 +29,11 @@ const T = {
     'switch-off': [220,218,217],
     'switch-off-on-muted': [212,210,209],
     'ground-inverse': [28,25,23],
+    'ground-inverse-card': [36,33,31],
     'on-inverse': [245,245,244],
+    'on-inverse-muted': [193,191,190],
+    'btn-inverse-bg': [48,45,43],
+    'input-border-inverse': [126,123,121],
     'pill-inverse': [75,75,75],
     'pill-placeholder': [194,194,192],
   },
@@ -54,7 +58,11 @@ const T = {
     'switch-off': [62,60,59],
     'switch-off-on-muted': [69,68,66],
     'ground-inverse': [39,35,33],
+    'ground-inverse-card': [46,41,38],
     'on-inverse': [245,245,244],
+    'on-inverse-muted': [196,193,191],
+    'btn-inverse-bg': [57,53,51],
+    'input-border-inverse': [132,129,127],
     'pill-inverse': [75,75,75],
     'pill-placeholder': [194,194,192],
   },
@@ -101,9 +109,16 @@ const PAIRS = [
   ['switch off / muted',     'switch-off-on-muted', 'muted', null, 'fill', 'off track on a muted card'],
   ['switch thumb / off track','on-primary', 'switch-off', null, 'fill', 'white thumb; reads by shadow and ring'],
 
-  // Non-inverting ground-inverse surface (Landing + Overview Provenance strip)
+  // Non-inverting ground-inverse & editorial band surfaces (Landing + Overview)
+  ['ink / verdigris-tint',       'ink', 'verdigris-tint', 4.5, 'text', 'FAQ heading on Verdigris editorial band'],
+  ['muted-fg / verdigris-tint',  'muted-fg', 'verdigris-tint', 4.5, 'text', 'FAQ sub copy & answers on Verdigris band'],
   ['on-inverse / ground-inverse','on-inverse','ground-inverse', 4.5, 'text', 'ground-inverse Provenance & landing dark break'],
-  ['pill placeholder / pill','pill-placeholder','pill-inverse', 4.5, 'text', 'closing CTA field -- its only visible label'],
+  ['on-inverse / ground-inverse-card','on-inverse','ground-inverse-card', 4.5, 'text', 'QuickConnect & closing input on ground-inverse'],
+  ['on-inverse-muted / ground-inverse','on-inverse-muted','ground-inverse', 4.5, 'text', 'muted text on ground-inverse'],
+  ['on-inverse-muted / ground-inverse-card','on-inverse-muted','ground-inverse-card', 4.5, 'text', 'closing waitlist placeholder & code meta'],
+  ['on-inverse / btn-inverse-bg','on-inverse','btn-inverse-bg', 4.5, 'text', 'inverse secondary button (Copy, Theme toggle)'],
+  ['input-border-inverse / ground-inverse','input-border-inverse','ground-inverse', 3.0, 'boundary', 'closing waitlist input boundary on ground-inverse'],
+  ['pill placeholder / pill','pill-placeholder','pill-inverse', 4.5, 'text', 'closing CTA field -- legacy alias'],
 ];
 
 const KNOWN_FAILURES = new Map([]);

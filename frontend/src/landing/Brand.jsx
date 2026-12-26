@@ -32,20 +32,17 @@ export function Mark({ className, ...props }) {
  * The horizontal lockup: mark + wordmark, the page's primary brand element.
  *
  * `tone="inverse"` is the footer and closing-CTA case. Only the wordmark
- * changes -- the mark keeps Indigo, which is what the brand guide's
- * Ground-inverse cell prescribes.
+ * changes -- the mark keeps Cobalt, matching Option A+'s ground-inverse band.
  *
- * The wordmark is the one place the display face is allowed below its 40px
- * floor, because it is a logotype rather than running text. No webfont ships
- * for it yet, so it currently renders in Geist; see tailwind.config.js.
+ * Stack Sans Notch is reserved for this logotype and display headings.
  */
 export function Lockup({ tone = "default", className }) {
   return (
-    <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <Mark className="h-6 w-6 shrink-0 text-primary" />
+    <span className={cn("inline-flex items-center gap-2 sm:gap-2.5", className)}>
+      <Mark className="h-5 w-5 shrink-0 text-primary sm:h-6 sm:w-6" />
       <span
         className={cn(
-          "font-display text-xl font-semibold leading-none tracking-tight",
+          "font-display text-lg font-semibold leading-none tracking-tight sm:text-xl",
           tone === "inverse" ? "text-on-inverse" : "text-foreground",
         )}
       >

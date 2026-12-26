@@ -34,11 +34,8 @@ export default function Landing({ onSignIn, onOpenApp, signedIn = false }) {
         Skip to content
       </a>
 
-      {/* Signature 12px full-bleed edge strip; decorative, no text sits on it. */}
-      <div
-        aria-hidden="true"
-        className="h-3 w-full bg-[url('/landing/edge-strip-light.webp')] bg-cover bg-center dark:bg-[url('/landing/edge-strip-dark.webp')]"
-      />
+      {/* Option A+ 5px OKLab top edge strip; decorative, no text sits on it. */}
+      <div aria-hidden="true" className="mygist-edge-strip" />
 
       <Nav
         onSignIn={onSignIn}

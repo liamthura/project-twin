@@ -40,7 +40,10 @@
 
   /* Brand & Editorial Band layer */
   --color-ground-inverse: var(--ground-inverse);
+  --color-ground-inverse-card: var(--ground-inverse-card);
+  --color-ground-inverse-border: var(--ground-inverse-border);
   --color-on-inverse: var(--on-inverse);
+  --color-on-inverse-muted: var(--on-inverse-muted);
   --color-clay: var(--clay);
   --color-clay-tint: var(--tint-clay);
   --color-clay-border: var(--clay-border);
@@ -635,6 +638,28 @@
   }
 }
 
+/* Inverse Surface Secondary (ground-inverse bands: QuickConnect, Terminal, Footer) */
+.mygist-btn-inverse {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.04) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 1px 1px rgba(0, 0, 0, 0.24);
+  color: var(--on-inverse);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mygist-btn-inverse:not(:disabled):hover {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.08) 100%);
+    border-color: rgba(255, 255, 255, 0.22);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      0 1px 1px rgba(0, 0, 0, 0.28);
+  }
+}
+.mygist-btn-inverse:not(:disabled):active {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
 /* Destructive Solid */
 .mygist-btn-destructive {
   background: var(--btn-danger-solid-bg);
@@ -1122,13 +1147,56 @@
   border-radius: var(--r-seg-thumb);
   border: 1px solid transparent;
   color: var(--seg-inactive-fg);
+  transition:
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    color var(--duration-fast) ease,
+    box-shadow var(--duration-fast) ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mygist-seg-thumb:not([aria-pressed="true"]):not([aria-selected="true"]):not([data-state="active"]):hover {
+    color: var(--foreground);
+  }
 }
 .mygist-seg-thumb[aria-pressed="true"],
+.mygist-seg-thumb[aria-selected="true"],
 .mygist-seg-thumb[data-state="active"] {
   background: var(--seg-thumb-bg);
   border-color: var(--seg-thumb-border);
   box-shadow: var(--seg-thumb-shadow);
   color: var(--foreground);
+}
+
+/* Recessed segmented track on ground-inverse */
+.mygist-seg-track-inverse {
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--ground-inverse-border);
+  border-radius: var(--r-seg-track);
+  padding: 2px;
+}
+.mygist-seg-thumb-inverse {
+  border-radius: var(--r-seg-thumb);
+  border: 1px solid transparent;
+  color: var(--on-inverse-muted);
+  transition:
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    color var(--duration-fast) ease,
+    box-shadow var(--duration-fast) ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mygist-seg-thumb-inverse:not([aria-pressed="true"]):not([aria-selected="true"]):hover {
+    color: var(--on-inverse);
+  }
+}
+.mygist-seg-thumb-inverse[aria-pressed="true"],
+.mygist-seg-thumb-inverse[aria-selected="true"] {
+  background: var(--ground-inverse-card);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 1px 1px rgba(0, 0, 0, 0.28);
+  color: var(--on-inverse);
 }
 
 /* OKLab 4-stop top edge strip */
@@ -1499,12 +1567,10 @@ body:has([data-selection-bar]) .feedback-island {
   );
 }
 
-/* Landing page typography, browser surfaces, and restrained motion */
+/* Landing page typography (Option A+ Geist + Geist Mono + Stack Sans Notch) and restrained motion */
 .landing-surface {
-  --landing-font-sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
-  --landing-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
-  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+  --landing-font-sans: "Geist", system-ui, -apple-system, sans-serif;
+  --landing-font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
   font-family: var(--landing-font-sans);
   caret-color: var(--primary);
   text-rendering: optimizeLegibility;
@@ -1528,7 +1594,7 @@ body:has([data-selection-bar]) .feedback-island {
 @keyframes landing-stage-in {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -1537,22 +1603,22 @@ body:has([data-selection-bar]) .feedback-island {
 }
 
 .landing-stage-enter {
-  animation: landing-stage-in var(--duration-slow) var(--ease-out-strong) both;
+  animation: landing-stage-in var(--duration-med) var(--ease-out-quint) both;
 }
 
 .landing-press {
-  transition: transform var(--duration-fast) var(--ease-out-strong),
+  transition: transform var(--duration-fast) var(--ease-out-quint),
     background-color var(--duration-fast) ease,
     border-color var(--duration-fast) ease,
     color var(--duration-fast) ease;
 }
 .landing-press:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: translateY(1px);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .landing-hover-lift {
-    transition: transform var(--duration-medium) var(--ease-out-strong),
+    transition: transform var(--duration-medium) var(--ease-out-quint),
       border-color var(--duration-fast) ease;
   }
   .landing-hover-lift:hover {

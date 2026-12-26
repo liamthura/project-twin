@@ -1,5 +1,6 @@
 import { ShieldCheckIcon } from "@phosphor-icons/react";
 
+import { Badge } from "@/components/ui/badge";
 import { PRIVACY_RECEIPT } from "./content";
 import { Section, SectionHeader } from "./primitives";
 
@@ -8,7 +9,7 @@ import { Section, SectionHeader } from "./primitives";
  *
  * Uses `sm:grid-cols-[minmax(0,1fr)_auto]` with generous column gap and
  * single-column mobile stacking so monospace descriptions never collide with
- * right-aligned tier/budget badges at 809px or narrower viewports.
+ * right-aligned tier/budget tags at narrow viewports.
  */
 export function PrivacyReceipt() {
   return (
@@ -21,7 +22,7 @@ export function PrivacyReceipt() {
       <div className="mt-12 overflow-hidden rounded-xl border border-border bg-card">
         <div
           aria-hidden="true"
-          className="hidden border-b border-border bg-secondary/50 px-6 py-3 font-mono text-xs font-medium text-muted-foreground sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-8"
+          className="hidden border-b border-border bg-secondary/50 px-6 py-3 font-mono text-xs font-medium leading-[1.3] text-muted-foreground sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-8"
         >
           <span>Level &amp; included context</span>
           <span className="text-right">Budget</span>
@@ -42,9 +43,9 @@ export function PrivacyReceipt() {
                 </dd>
               </div>
               <dd className="shrink-0 sm:text-right">
-                <span className="inline-flex items-center whitespace-nowrap rounded-md border border-border bg-secondary/75 px-2.5 py-1 font-mono text-xs font-medium tabular-nums text-foreground">
+                <Badge variant="neutral" className="font-mono text-foreground">
                   {row.budget}
-                </span>
+                </Badge>
               </dd>
             </div>
           ))}
@@ -52,10 +53,10 @@ export function PrivacyReceipt() {
 
         <div className="flex items-start gap-3 border-t border-border bg-secondary/35 px-5 py-4 sm:px-6">
           <ShieldCheckIcon
-            className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+            className="mt-0.5 h-4 w-4 shrink-0 text-verdigris"
             aria-hidden="true"
           />
-          <p className="min-w-0 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+          <p className="min-w-0 max-w-[64ch] text-xs leading-relaxed text-muted-foreground sm:text-sm">
             <span className="font-medium text-foreground">
               {PRIVACY_RECEIPT.footnoteLead}
             </span>{" "}

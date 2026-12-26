@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import { CheckIcon, CopyIcon, TerminalIcon } from "@phosphor-icons/react";
+import { CopyIcon, TerminalIcon } from "@phosphor-icons/react";
 
+import { SwapActionButton } from "@/components/ui/swap-action-button";
 import { cn } from "@/lib/utils";
 import { COMPAT_CLIENTS, HERO } from "./content";
+import { copyToClipboard } from "./primitives";
 
 /**
  * Clean, single-colour inline SVG marks for supported AI clients.
@@ -118,25 +119,10 @@ export function ClientMarksRow({ tone = "default", className }) {
  * can see and copy the exact setup instruction in one click.
  */
 export function QuickConnectBar({ tone = "default", className }) {
-  const [copied, setCopied] = useState(false);
-  const timerRef = useRef(null);
   const inverse = tone === "inverse";
 
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) window.clearTimeout(timerRef.current);
-    };
-  }, []);
-
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard?.writeText(HERO.quickConnect.prompt);
-      setCopied(true);
-      if (timerRef.current) window.clearTimeout(timerRef.current);
-      timerRef.current = window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Clipboard may be unavailable in restricted contexts.
-    }
+    await copyToClipboard(HERO.quickConnect.prompt);
   };
 
   return (
@@ -144,41 +130,35 @@ export function QuickConnectBar({ tone = "default", className }) {
       className={cn(
         "w-full max-w-[440px] overflow-hidden rounded-xl border",
         inverse
-          ? "border-on-inverse/20 bg-on-inverse/[0.08] text-on-inverse"
-          : "border-border bg-ground-inverse text-on-inverse dark:border-on-inverse/15",
+          ? "border-ground-inverse-border bg-ground-inverse-card text-on-inverse"
+          : "border-border bg-ground-inverse text-on-inverse dark:border-ground-inverse-border",
         className,
       )}
     >
-      <div className="flex items-center justify-between gap-3 border-b border-on-inverse/15 px-3.5 py-2">
-        <span className="inline-flex min-w-0 items-center gap-2 font-mono text-[11px] font-medium text-on-inverse/80">
+      <div className="flex items-center justify-between gap-3 border-b border-ground-inverse-border px-3.5 py-2">
+        <span className="inline-flex min-w-0 items-center gap-2 font-mono text-[11px] font-medium leading-[1.3] text-on-inverse/80">
           <TerminalIcon className="h-3.5 w-3.5 shrink-0 text-clay" aria-hidden="true" />
           <span className="truncate">{HERO.quickConnect.label}</span>
         </span>
-        <button
-          type="button"
-          onClick={handleCopy}
+        <SwapActionButton
+          variant="inverse"
+          size="sm"
+          onAction={handleCopy}
+          resetMs={1800}
           aria-label="Copy MCP setup prompt"
-          className="landing-press inline-flex shrink-0 items-center gap-1.5 rounded-full border border-on-inverse/25 bg-on-inverse/10 px-2.5 py-1 font-mono text-[11px] font-medium text-on-inverse hover:bg-on-inverse/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ground-inverse"
-        >
-          {copied ? (
+          idleLabel={
             <>
-              <CheckIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span>Copied</span>
-            </>
-          ) : (
-            <>
-              <CopyIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <CopyIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Copy</span>
             </>
-          )}
-        </button>
+          }
+          doneLabel="Copied"
+          className="shrink-0 font-mono text-[12px]"
+        />
       </div>
       <p className="px-3.5 py-2.5 font-mono text-xs leading-relaxed text-on-inverse/90 [overflow-wrap:anywhere]">
         {HERO.quickConnect.prompt}
       </p>
-      <span className="sr-only" aria-live="polite">
-        {copied ? "Setup prompt copied to clipboard." : ""}
-      </span>
     </div>
   );
 }

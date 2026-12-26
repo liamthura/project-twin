@@ -1,8 +1,13 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Landing from "./Landing";
 import { FAQ, FOOTER } from "./content";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Reduced motion, deliberately, and only in this file.
 //
@@ -234,7 +239,7 @@ describe("Landing: the hero pair", () => {
     // name. The frame is drawn precisely so the page is not claiming a
     // partnership or borrowing somebody's trademark.
     const { container } = render(<Landing />);
-    const assistant = container.querySelector('[aria-hidden="true"] .shadow-xl');
+    const assistant = container.querySelector('[aria-hidden="true"] [data-hero-frame="assistant"]');
 
     expect(assistant).not.toBeNull();
     for (const name of ["Claude", "ChatGPT", "Cursor", "Codex", "Copilot"]) {
@@ -714,5 +719,78 @@ describe("Landing: agent-native quick connect, workflow chapters, and privacy re
     expect(
       scoped.getByText(/circle, contact details, and nationality are never exported/i),
     ).toBeInTheDocument();
+  });
+});
+
+describe("Landing: Option A+ v0.6.0 design system & craft guards", () => {
+  it("renders the 5px OKLab edge strip, concentric MatPanels, and idle-initialized SwapActionButtons", () => {
+    const { container } = render(<Landing />);
+
+    expect(container.querySelector(".mygist-edge-strip")).not.toBeNull();
+    expect(container.querySelectorAll('[data-slot="mat-panel"]').length).toBeGreaterThanOrEqual(4);
+
+    const swapButtons = container.querySelectorAll('[data-slot="swap-action-button"]');
+    expect(swapButtons.length).toBeGreaterThanOrEqual(6);
+    for (const btn of swapButtons) {
+      expect(btn).toHaveAttribute("data-state", "idle");
+    }
+  });
+
+  it("keeps v0.6.0 truths accurate and excludes protocol version dates or internal jargon", () => {
+    const { container } = render(<Landing />);
+    const text = container.textContent || "";
+
+    expect(text).toContain("MYGIST-PRIME.md");
+    expect(text).toContain("Quarantine");
+    expect(text).toContain("Time Machine");
+    expect(text).toContain("Agent Skills");
+
+    for (const forbidden of [
+      "2026-07-28",
+      "2025-11-25",
+      "CLAUDE.md",
+      "AGENTS.md",
+      "NAME.md",
+      "persona:",
+      "as_of",
+    ]) {
+      expect(text).not.toContain(forbidden);
+    }
+  });
+
+  it("enforces zero lucide-react, zero raw hex, zero raw rounded-[Npx], and zero capsule pills in src/landing/", () => {
+    const files = fs
+      .readdirSync(__dirname)
+      .filter((f) => f.endsWith(".jsx") && !f.includes(".test."));
+
+    const lucideOffenders = [];
+    const hexOffenders = [];
+    const rawRadiusOffenders = [];
+    const pillOffenders = [];
+
+    for (const file of files) {
+      const src = fs.readFileSync(path.join(__dirname, file), "utf8");
+      if (src.includes("lucide-react")) lucideOffenders.push(file);
+      if (/#[0-9a-fA-F]{3,8}\b/.test(src)) hexOffenders.push(file);
+      if (/rounded-\[\d+px\]/.test(src)) rawRadiusOffenders.push(file);
+
+      // Every rounded-full occurrence in landing JSX must sit strictly on a
+      // 6px circular status dot (h-1.5 w-1.5) or the 28px circular avatar (h-7 w-7).
+      const lines = src.split("\n");
+      lines.forEach((line, idx) => {
+        if (!line.includes("rounded-full")) return;
+        const allowedCircle =
+          (line.includes("h-1.5") && line.includes("w-1.5")) ||
+          (line.includes("h-7") && line.includes("w-7"));
+        if (!allowedCircle) {
+          pillOffenders.push(`${file}:${idx + 1}`);
+        }
+      });
+    }
+
+    expect(lucideOffenders).toEqual([]);
+    expect(hexOffenders).toEqual([]);
+    expect(rawRadiusOffenders).toEqual([]);
+    expect(pillOffenders).toEqual([]);
   });
 });

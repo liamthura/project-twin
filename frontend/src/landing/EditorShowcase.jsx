@@ -1,6 +1,21 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { CheckIcon, CaretDownIcon, CaretRightIcon, FolderSimpleIcon, TrayIcon, PlusIcon, ArrowCounterClockwiseIcon, MagnifyingGlassIcon, GearIcon, TargetIcon, UserIcon, XIcon } from "@phosphor-icons/react";
+import {
+  ArrowCounterClockwiseIcon,
+  CaretDownIcon,
+  CaretRightIcon,
+  CheckIcon,
+  FolderSimpleIcon,
+  GearIcon,
+  MagnifyingGlassIcon,
+  PlusIcon,
+  TargetIcon,
+  TrayIcon,
+  UserIcon,
+  XIcon,
+} from "@phosphor-icons/react";
 
+import { Button } from "@/components/ui/button";
+import { MatPanel } from "@/components/ui/mat-panel";
 import { cn } from "@/lib/utils";
 import { Mark } from "./Brand";
 import { EDITOR_SHOWCASE } from "./content";
@@ -323,6 +338,8 @@ export function EditorShowcase() {
     data.profile.about,
   ].filter((v) => v.trim().length > 0).length;
 
+  const displayName = data.profile.preferredName.trim() || "Maya";
+
   return (
     <Section id="editor" ground="paper" className="border-t border-border">
       <SectionHeader
@@ -330,10 +347,12 @@ export function EditorShowcase() {
         sub={EDITOR_SHOWCASE.sub}
       />
 
-      {/* Single unified app window mirroring Header + Rail + SectionRenderer */}
-      <div className="mt-14 overflow-hidden rounded-2xl border border-border bg-card shadow-[0_24px_56px_-28px_hsl(24_10%_10%/0.2)]">
-        {/* App Header (matches frontend/src/shell/Header.jsx) */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 sm:px-6">
+      {/* Single unified app window framed in Option A+ 5px concentric MatPanel */}
+      <MatPanel className="mt-12 md:mt-14">
+        <div aria-hidden="true" className="mygist-edge-strip" />
+
+        {/* App Header (mirrors frontend/src/shell/Header.jsx) */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-border bg-card px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2">
             <Mark className="h-5 w-5 text-primary" />
             <span className="font-display text-base font-semibold leading-normal tracking-tight text-foreground">
@@ -341,23 +360,36 @@ export function EditorShowcase() {
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <button
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               aria-expanded={searchOpen}
               onClick={() => {
                 setSearchOpen((v) => !v);
                 setSearchQuery("");
               }}
-              className="landing-press inline-flex h-8 items-center gap-2 rounded-md border border-input bg-background px-2.5 text-xs font-medium leading-normal text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="text-muted-foreground hover:text-foreground"
             >
               <MagnifyingGlassIcon className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Search</span>
-            </button>
+              <kbd className="hidden rounded-sm border border-border-strong bg-card px-1.5 py-0.5 font-mono text-[11px] leading-[1.3] text-muted-foreground sm:inline">
+                ⌘K
+              </kbd>
+            </Button>
 
             <span
               aria-hidden="true"
-              className="inline-flex items-center gap-1.5 px-2 text-xs leading-normal text-muted-foreground"
+              className="hidden items-center gap-1.5 px-1.5 text-[12.5px] leading-[1.3] text-muted-foreground lg:inline-flex"
+            >
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-verdigris" />
+              <span>Zero egress</span>
+            </span>
+
+            <span
+              aria-hidden="true"
+              className="inline-flex items-center gap-1.5 px-1.5 text-xs leading-[1.3] text-muted-foreground"
             >
               {saveState === "saving" ? (
                 <span>Saving…</span>
@@ -376,19 +408,25 @@ export function EditorShowcase() {
             </span>
 
             {dirty ? (
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={handleReset}
-                className="landing-press inline-flex h-8 items-center gap-1 rounded-md border border-input bg-background px-2.5 text-xs font-medium leading-normal text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <ArrowCounterClockwiseIcon className="h-3 w-3" aria-hidden="true" />
+                <ArrowCounterClockwiseIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Reset</span>
-              </button>
+              </Button>
             ) : null}
 
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-md bg-secondary px-2.5 text-xs font-medium leading-normal text-foreground">
-              <UserIcon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-              <span>{data.profile.preferredName.trim() || "Maya"}</span>
+            <span className="inline-flex h-[34px] items-center gap-2 rounded-md border border-border bg-secondary/60 pl-1.5 pr-2.5 text-[13px] font-medium leading-[1.3] text-foreground">
+              <span
+                aria-hidden="true"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ground-inverse text-[12px] font-semibold leading-[1.3] text-on-inverse"
+              >
+                {displayName.charAt(0).toUpperCase()}
+              </span>
+              <span>{displayName}</span>
             </span>
           </div>
         </div>
@@ -412,17 +450,18 @@ export function EditorShowcase() {
                 placeholder="Search across Profile, Preferences, Projects and Goals…"
                 className="min-w-0 flex-1 bg-transparent text-sm leading-normal text-foreground placeholder:text-muted-foreground focus:outline-none"
               />
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 onClick={() => {
                   setSearchOpen(false);
                   setSearchQuery("");
                 }}
                 aria-label="Close app search"
-                className="rounded p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <XIcon className="h-4 w-4" aria-hidden="true" />
-              </button>
+              </Button>
             </div>
 
             {searchQuery.trim() ? (
@@ -441,7 +480,7 @@ export function EditorShowcase() {
                         setSearchOpen(false);
                         setSearchQuery("");
                       }}
-                      className="flex w-full items-baseline justify-between gap-4 py-2 text-left text-xs leading-normal hover:text-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex min-h-[44px] w-full items-center justify-between gap-4 rounded-md py-2 text-left text-xs leading-normal hover:text-link md:min-h-0"
                     >
                       <span className="font-medium text-foreground">
                         {hit.label}
@@ -464,72 +503,78 @@ export function EditorShowcase() {
         <div
           role="group"
           aria-label="Web editor sections"
-          className="flex gap-1.5 overflow-x-auto border-b border-border bg-secondary/35 px-4 py-2.5 md:hidden"
+          className="flex flex-wrap gap-2 border-b border-border bg-secondary/35 px-4 py-2.5 md:hidden"
         >
-          <button
+          <Button
             type="button"
+            size="sm"
+            variant={section === "review" ? "default" : "secondary"}
             aria-pressed={section === "review"}
             onClick={() => setSection("review")}
-            className={cn(
-              "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              section === "review"
-                ? "bg-primary text-primary-foreground"
-                : "bg-card text-foreground",
-            )}
+            className="shrink-0"
           >
             <TrayIcon className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Review</span>
             {suggestions.length > 0 ? (
-              <span className="tabular-nums">({suggestions.length})</span>
+              <span className="font-mono tabular-nums">({suggestions.length})</span>
             ) : null}
-          </button>
+          </Button>
 
           {NAV_SECTIONS.map(({ key, title, Icon }) => (
-            <button
+            <Button
               key={key}
               type="button"
+              size="sm"
+              variant={section === key ? "default" : "secondary"}
               aria-pressed={section === key}
               onClick={() => setSection(key)}
-              className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                section === key
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-card text-foreground",
-              )}
+              className="shrink-0"
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{title}</span>
-            </button>
+            </Button>
           ))}
         </div>
 
         {/* Main 2-column body: Desktop Rail (left) + Editor Canvas (right) */}
         <div className="grid md:grid-cols-[224px_minmax(0,1fr)] lg:grid-cols-[240px_minmax(0,1fr)]">
-          {/* Desktop Rail (mirrors frontend/src/shell/Rail.jsx) */}
+          {/* Desktop Rail (mirrors Option A+ frontend/src/shell/Rail.jsx) */}
           <nav
             aria-label="App editor navigation"
             className="hidden border-r border-border bg-card p-3 md:block"
           >
+            <p className="px-2.5 pb-1.5 text-[11px] font-medium leading-[1.3] tracking-[0.04em] uppercase text-muted-foreground">
+              Workspace
+            </p>
             <ul className="space-y-0.5">
               <li>
                 <button
                   type="button"
                   onClick={() => setSection("review")}
                   aria-current={section === "review" ? "page" : undefined}
+                  style={{ "--nav-accent": "var(--nav-icon-clay)" }}
                   className={cn(
-                    "flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm leading-normal transition-colors duration-fast hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "mygist-nav-item flex h-9 w-full items-center gap-2 px-2.5 text-left text-[13.5px] leading-[1.3] transition-colors duration-fast",
                     section === "review"
-                      ? "bg-muted font-medium text-foreground"
+                      ? "font-medium text-foreground"
                       : "text-muted-foreground",
                   )}
                 >
                   <span className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <TrayIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">Review</span>
+                  <TrayIcon
+                    className="h-4 w-4 shrink-0"
+                    style={
+                      section === "review"
+                        ? { color: "var(--nav-icon-clay)" }
+                        : undefined
+                    }
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1 truncate">Review</span>
                   {suggestions.length > 0 ? (
                     <span
                       aria-label={`${suggestions.length} waiting`}
-                      className="ml-auto rounded-full bg-secondary px-2 py-0.5 text-xs font-medium leading-normal tabular-nums text-foreground"
+                      className="ml-auto shrink-0 font-mono text-xs font-medium leading-[1.3] tabular-nums text-muted-foreground"
                     >
                       {suggestions.length}
                     </span>
@@ -538,8 +583,11 @@ export function EditorShowcase() {
               </li>
             </ul>
 
-            <hr className="my-2.5 border-border" />
+            <hr className="my-3 border-border" />
 
+            <p className="px-2.5 pb-1.5 text-[11px] font-medium leading-[1.3] tracking-[0.04em] uppercase text-muted-foreground">
+              Persona
+            </p>
             <ul className="space-y-0.5">
               {NAV_SECTIONS.map(({ key, title, Icon, bands }) => {
                 const isActive = section === key;
@@ -550,10 +598,11 @@ export function EditorShowcase() {
                       type="button"
                       onClick={() => setSection(key)}
                       aria-current={isActive ? "page" : undefined}
+                      style={{ "--nav-accent": "var(--nav-icon-cobalt)" }}
                       className={cn(
-                        "flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left text-sm leading-normal transition-colors duration-fast hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "mygist-nav-item flex h-9 w-full items-center gap-2 px-2.5 text-left text-[13.5px] leading-[1.3] transition-colors duration-fast",
                         isActive
-                          ? "bg-muted font-medium text-foreground"
+                          ? "font-medium text-foreground"
                           : "text-muted-foreground",
                       )}
                     >
@@ -569,17 +618,25 @@ export function EditorShowcase() {
                           )
                         ) : null}
                       </span>
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <Icon
+                        className="h-4 w-4 shrink-0"
+                        style={
+                          isActive
+                            ? { color: "var(--nav-icon-cobalt)" }
+                            : undefined
+                        }
+                        aria-hidden="true"
+                      />
                       <span className="truncate">{title}</span>
                     </button>
 
                     {isActive && hasBands ? (
-                      <ul className="mt-0.5 space-y-0.5 pl-9">
+                      <ul className="mt-0.5 ml-6 space-y-0.5 border-l border-border pl-3">
                         {bands.map((band, idx) => (
                           <li
                             key={band}
                             className={cn(
-                              "flex h-7 items-center text-xs leading-normal",
+                              "flex h-7 items-center text-xs leading-[1.3]",
                               idx === 0
                                 ? "font-medium text-link"
                                 : "text-muted-foreground",
@@ -604,7 +661,7 @@ export function EditorShowcase() {
                   <p className="text-xl font-semibold tracking-tight text-foreground">
                     Preferences
                   </p>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                  <p className="mt-1 max-w-[60ch] text-sm leading-relaxed text-muted-foreground">
                     How you like answers written, your preferred tools, and what
                     assistants should avoid.
                   </p>
@@ -640,7 +697,7 @@ export function EditorShowcase() {
                         type="text"
                         value={data.preferences.tone}
                         onChange={(e) => updatePref("tone", e.target.value)}
-                        className="mt-1.5 h-9 w-full rounded-md border border-input bg-card px-3 text-sm leading-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="mt-1.5 h-[34px] w-full rounded-md border border-input bg-card px-3 text-[13px] leading-[1.3] text-foreground max-md:h-11 max-md:text-sm"
                       />
                     </div>
 
@@ -658,7 +715,7 @@ export function EditorShowcase() {
                         onChange={(e) =>
                           updatePref("detailLevel", e.target.value)
                         }
-                        className="mt-1.5 h-9 w-full rounded-md border border-input bg-card px-3 text-sm leading-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="mt-1.5 h-[34px] w-full rounded-md border border-input bg-card px-3 text-[13px] leading-[1.3] text-foreground max-md:h-11 max-md:text-sm"
                       />
                     </div>
 
@@ -675,20 +732,16 @@ export function EditorShowcase() {
                           (loc) => {
                             const active = data.preferences.locale === loc;
                             return (
-                              <button
+                              <Button
                                 key={loc}
                                 type="button"
+                                size="sm"
+                                variant={active ? "default" : "secondary"}
                                 aria-pressed={active}
                                 onClick={() => updatePref("locale", loc)}
-                                className={cn(
-                                  "landing-press rounded-full px-3 py-1 text-xs font-medium leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                  active
-                                    ? "bg-primary text-primary-foreground"
-                                    : "border border-input bg-card text-foreground hover:bg-secondary",
-                                )}
                               >
                                 {loc}
-                              </button>
+                              </Button>
                             );
                           },
                         )}
@@ -721,14 +774,14 @@ export function EditorShowcase() {
                     {data.preferences.tools.map((tool) => (
                       <span
                         key={tool}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card py-1 pl-3 pr-2 text-xs font-medium leading-normal text-foreground"
+                        className="inline-flex h-[28px] items-center gap-1.5 rounded-sm border border-border bg-card pl-2.5 pr-1 text-xs font-medium leading-[1.3] text-foreground max-md:h-11 max-md:pl-3 max-md:pr-1.5"
                       >
                         <span>{tool}</span>
                         <button
                           type="button"
                           onClick={() => handleRemoveTool(tool)}
                           aria-label={`Remove ${tool}`}
-                          className="rounded-full p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="tap-target inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground max-md:h-8 max-md:w-8"
                         >
                           <XIcon className="h-3 w-3" aria-hidden="true" />
                         </button>
@@ -749,15 +802,12 @@ export function EditorShowcase() {
                       value={newTool}
                       onChange={(e) => setNewTool(e.target.value)}
                       placeholder="Add a language or tool (e.g. Go, Redis)…"
-                      className="h-9 min-w-0 flex-1 rounded-md border border-input bg-card px-3 text-sm leading-normal text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="h-[34px] min-w-0 flex-1 rounded-md border border-input bg-card px-3 text-[13px] leading-[1.3] text-foreground placeholder:text-muted-foreground max-md:h-11 max-md:text-sm"
                     />
-                    <button
-                      type="submit"
-                      className="landing-press inline-flex h-9 shrink-0 items-center gap-1 rounded-md border border-input bg-card px-3 text-xs font-medium leading-normal text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
+                    <Button type="submit" variant="secondary" size="sm" className="shrink-0">
                       <PlusIcon className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Add</span>
-                    </button>
+                    </Button>
                   </form>
                 </div>
 
@@ -773,7 +823,7 @@ export function EditorShowcase() {
                         className="flex items-baseline justify-between gap-4 py-2.5 text-sm leading-normal first:pt-0 last:pb-0"
                       >
                         <span className="text-foreground">{entry.item}</span>
-                        <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                        <span className="shrink-0 text-xs font-medium leading-[1.3] text-muted-foreground">
                           {entry.stance}
                         </span>
                       </li>
@@ -789,7 +839,7 @@ export function EditorShowcase() {
                   <p className="text-xl font-semibold tracking-tight text-foreground">
                     Profile
                   </p>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                  <p className="mt-1 max-w-[60ch] text-sm leading-relaxed text-muted-foreground">
                     The basics every assistant needs so you never introduce
                     yourself from scratch.
                   </p>
@@ -830,7 +880,7 @@ export function EditorShowcase() {
                         onChange={(e) =>
                           updateProfile("preferredName", e.target.value)
                         }
-                        className="mt-1.5 h-9 w-full rounded-md border border-input bg-card px-3 text-sm leading-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="mt-1.5 h-[34px] w-full rounded-md border border-input bg-card px-3 text-[13px] leading-[1.3] text-foreground max-md:h-11 max-md:text-sm"
                       />
                     </div>
 
@@ -846,7 +896,7 @@ export function EditorShowcase() {
                         type="text"
                         value={data.profile.role}
                         onChange={(e) => updateProfile("role", e.target.value)}
-                        className="mt-1.5 h-9 w-full rounded-md border border-input bg-card px-3 text-sm leading-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="mt-1.5 h-[34px] w-full rounded-md border border-input bg-card px-3 text-[13px] leading-[1.3] text-foreground max-md:h-11 max-md:text-sm"
                       />
                     </div>
 
@@ -864,7 +914,7 @@ export function EditorShowcase() {
                         onChange={(e) =>
                           updateProfile("location", e.target.value)
                         }
-                        className="mt-1.5 h-9 w-full rounded-md border border-input bg-card px-3 text-sm leading-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="mt-1.5 h-[34px] w-full rounded-md border border-input bg-card px-3 text-[13px] leading-[1.3] text-foreground max-md:h-11 max-md:text-sm"
                       />
                     </div>
 
@@ -880,7 +930,7 @@ export function EditorShowcase() {
                         rows={2}
                         value={data.profile.about}
                         onChange={(e) => updateProfile("about", e.target.value)}
-                        className="mt-1.5 w-full rounded-md border border-input bg-card px-3 py-2 text-sm leading-relaxed text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="mt-1.5 w-full rounded-md border border-input bg-card px-3 py-2 text-sm leading-relaxed text-foreground"
                       />
                     </div>
                   </div>
@@ -894,7 +944,7 @@ export function EditorShowcase() {
                   <p className="text-xl font-semibold tracking-tight text-foreground">
                     Projects
                   </p>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                  <p className="mt-1 max-w-[60ch] text-sm leading-relaxed text-muted-foreground">
                     What you are actively working on and what can be paused.
                   </p>
                 </div>
@@ -911,14 +961,15 @@ export function EditorShowcase() {
                           aria-hidden="true"
                         />
                       ) : null}
-                      <button
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="sm"
                         onClick={() => setAddingProject((v) => !v)}
-                        className="landing-press inline-flex items-center gap-1 rounded-md border border-input bg-card px-2.5 py-1 text-xs font-medium leading-normal text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <PlusIcon className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{addingProject ? "Cancel" : "Add project"}</span>
-                      </button>
+                      </Button>
                     </div>
                   </div>
 
@@ -930,7 +981,7 @@ export function EditorShowcase() {
                       <div>
                         <label
                           htmlFor={`${baseId}-proj-name`}
-                          className="block text-xs font-medium leading-normal text-foreground"
+                          className="block text-xs font-medium leading-[1.3] text-foreground"
                         >
                           Project name
                         </label>
@@ -940,13 +991,13 @@ export function EditorShowcase() {
                           value={newProjectName}
                           onChange={(e) => setNewProjectName(e.target.value)}
                           placeholder="e.g. Home solar tracker"
-                          className="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 text-sm leading-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="mt-1 h-[34px] w-full rounded-md border border-input bg-card px-3 text-[13px] leading-[1.3] text-foreground max-md:h-11 max-md:text-sm"
                         />
                       </div>
                       <div>
                         <label
                           htmlFor={`${baseId}-proj-notes`}
-                          className="block text-xs font-medium leading-normal text-foreground"
+                          className="block text-xs font-medium leading-[1.3] text-foreground"
                         >
                           Notes
                         </label>
@@ -956,15 +1007,12 @@ export function EditorShowcase() {
                           value={newProjectNotes}
                           onChange={(e) => setNewProjectNotes(e.target.value)}
                           placeholder="Short summary for your assistants"
-                          className="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 text-sm leading-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="mt-1 h-[34px] w-full rounded-md border border-input bg-card px-3 text-[13px] leading-[1.3] text-foreground max-md:h-11 max-md:text-sm"
                         />
                       </div>
-                      <button
-                        type="submit"
-                        className="landing-press rounded-md bg-primary px-3.5 py-1.5 text-xs font-medium leading-normal text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
+                      <Button type="submit" variant="default" size="sm">
                         Save project
-                      </button>
+                      </Button>
                     </form>
                   ) : null}
 
@@ -972,7 +1020,7 @@ export function EditorShowcase() {
                     {data.projects.map((proj) => (
                       <li
                         key={proj.id}
-                        className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
+                        className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
                       >
                         <div className="min-w-0">
                           <p className="text-sm font-medium leading-normal text-foreground">
@@ -986,7 +1034,7 @@ export function EditorShowcase() {
                         <div
                           role="group"
                           aria-label={`Status for ${proj.name}`}
-                          className="flex shrink-0 items-center gap-1"
+                          className="mygist-seg-track inline-flex w-fit shrink-0 items-center gap-0.5"
                         >
                           {["active", "paused", "completed"].map((st) => (
                             <button
@@ -994,12 +1042,7 @@ export function EditorShowcase() {
                               type="button"
                               aria-pressed={proj.status === st}
                               onClick={() => handleProjectStatus(proj.id, st)}
-                              className={cn(
-                                "landing-press rounded-full px-2.5 py-0.5 text-xs font-medium capitalize leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                proj.status === st
-                                  ? "bg-primary text-primary-foreground"
-                                  : "bg-secondary text-muted-foreground hover:text-foreground",
-                              )}
+                              className="mygist-seg-thumb inline-flex h-[28px] items-center justify-center px-2.5 text-xs font-medium capitalize leading-[1.3] max-md:min-h-[44px]"
                             >
                               {st}
                             </button>
@@ -1018,7 +1061,7 @@ export function EditorShowcase() {
                   <p className="text-xl font-semibold tracking-tight text-foreground">
                     Goals
                   </p>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                  <p className="mt-1 max-w-[60ch] text-sm leading-relaxed text-muted-foreground">
                     What you are working towards so advice stays aligned with
                     your priorities.
                   </p>
@@ -1029,18 +1072,18 @@ export function EditorShowcase() {
                     {data.goals.map((goal) => (
                       <li
                         key={goal.id}
-                        className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0"
+                        className="flex items-center justify-between gap-4 py-2 first:pt-0 last:pb-0"
                       >
                         <button
                           type="button"
                           aria-pressed={goal.done}
                           onClick={() => handleToggleGoal(goal.id)}
-                          className="flex min-w-0 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="flex min-h-[44px] min-w-0 items-center gap-3 rounded-md py-1 text-left md:min-h-0"
                         >
                           <span
                             aria-hidden="true"
                             className={cn(
-                              "flex h-4 w-4 shrink-0 items-center justify-center rounded border",
+                              "flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border",
                               goal.done
                                 ? "border-primary bg-primary text-primary-foreground"
                                 : "border-input bg-card",
@@ -1059,7 +1102,7 @@ export function EditorShowcase() {
                             {goal.title}
                           </span>
                         </button>
-                        <span className="shrink-0 text-xs leading-normal text-muted-foreground">
+                        <span className="shrink-0 font-mono text-xs leading-[1.3] tabular-nums text-muted-foreground">
                           {goal.target}
                         </span>
                       </li>
@@ -1075,7 +1118,7 @@ export function EditorShowcase() {
                   <p className="text-xl font-semibold tracking-tight text-foreground">
                     Review
                   </p>
-                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                  <p className="mt-1 max-w-[60ch] text-sm leading-relaxed text-muted-foreground">
                     Suggestions from your connected assistants wait here.
                     Approving one updates your persona in the editor right away.
                   </p>
@@ -1088,15 +1131,17 @@ export function EditorShowcase() {
                       <span className="font-medium">{approvedNotice.title}</span>{" "}
                       to your persona.
                     </span>
-                    <button
+                    <Button
                       type="button"
+                      variant="link"
+                      size="sm"
                       onClick={() => setSection(approvedNotice.section)}
-                      className="font-medium text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="h-auto px-0"
                     >
                       View in{" "}
                       {approvedNotice.section.charAt(0).toUpperCase() +
                         approvedNotice.section.slice(1)}
-                    </button>
+                    </Button>
                   </div>
                 ) : null}
 
@@ -1131,20 +1176,22 @@ export function EditorShowcase() {
                             </div>
 
                             <div className="flex shrink-0 items-center gap-2">
-                              <button
+                              <Button
                                 type="button"
+                                variant="default"
+                                size="sm"
                                 onClick={() => handleApproveSuggestion(item)}
-                                className="landing-press rounded-md bg-primary px-3 py-1.5 text-xs font-medium leading-normal text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 Approve
-                              </button>
-                              <button
+                              </Button>
+                              <Button
                                 type="button"
+                                variant="secondary"
+                                size="sm"
                                 onClick={() => handleRejectSuggestion(item.id)}
-                                className="landing-press rounded-md border border-input bg-card px-3 py-1.5 text-xs font-medium leading-normal text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 Reject
-                              </button>
+                              </Button>
                             </div>
                           </div>
                         </li>
@@ -1158,7 +1205,7 @@ export function EditorShowcase() {
         </div>
 
         {/* Calm footer strip inside the app preview */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-secondary/45 px-5 py-3 text-xs leading-normal text-muted-foreground sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-secondary/45 px-5 py-3 text-xs leading-[1.3] text-muted-foreground sm:px-6">
           <span>
             Everything edited here saves to the same personal store your
             connected assistants read over MCP.
@@ -1167,7 +1214,7 @@ export function EditorShowcase() {
             Interactive app preview
           </span>
         </div>
-      </div>
+      </MatPanel>
     </Section>
   );
 }
