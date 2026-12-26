@@ -63,6 +63,17 @@ const POPULATED_DIGEST = {
     quarantined: 2,
     open_batches: 1,
   },
+  provenance: {
+    total_entities: 37,
+    user_authored: 20,
+    assistant_approved: 10,
+    imported: 4,
+    curator_approved: 1,
+    agent_direct: 2,
+    assistant_approvals_total: 14,
+    human_verified_entities: 35,
+    unverified_direct_writes: 2,
+  },
   recent_changes_7d: 14,
   last_curator_run: {
     id: "run_1",
@@ -151,7 +162,13 @@ describe("OverviewPage", () => {
     const strip = screen.getByLabelText("Persona provenance and trust summary");
     expect(strip).toHaveClass("mygist-provenance-strip");
     expect(strip).toHaveTextContent("You-authored");
+    expect(strip).toHaveTextContent("54%");
+    expect(strip).toHaveTextContent("20 written by you · 10 approved from assistants · 4 imported");
     expect(strip).toHaveTextContent("Human-verified");
+    expect(strip).toHaveTextContent("95%");
+    expect(strip).toHaveTextContent("35 reviewed · 2 direct assistant writes");
+    expect(strip).not.toHaveTextContent("100% Human-verified");
+    expect(strip).not.toHaveTextContent("0 unverified writes");
     expect(strip).toHaveTextContent("2 Assistants");
     expect(strip).toHaveTextContent("Zero egress");
 
@@ -175,6 +192,35 @@ describe("OverviewPage", () => {
     // Recent changes strips `import:` prefix
     expect(screen.getByText("Claude · 14 entries applied")).toBeInTheDocument();
     expect(screen.getByText("Persona Health check completed")).toBeInTheDocument();
+  });
+
+  it("shows assistant approvals total when historical approvals were updates, and zero direct writes copy", async () => {
+    setupPopulatedMocks();
+    getHealthDigest.mockResolvedValue({
+      ...POPULATED_DIGEST,
+      provenance: {
+        total_entities: 163,
+        user_authored: 163,
+        assistant_approved: 0,
+        imported: 0,
+        curator_approved: 0,
+        agent_direct: 0,
+        assistant_approvals_total: 45,
+        human_verified_entities: 163,
+        unverified_direct_writes: 0,
+      },
+    });
+    render(
+      <OverviewPage
+        packs={packsFixture.filter((p) => p.enabled)}
+        proposalCounts={{ entity: 2, note: 1, quarantined: 2, total: 3 }}
+        onNavigate={vi.fn()}
+      />,
+    );
+    const strip = await screen.findByLabelText("Persona provenance and trust summary");
+    expect(strip).toHaveTextContent("100%");
+    expect(strip).toHaveTextContent("163 written by you · 45 assistant edits approved");
+    expect(strip).toHaveTextContent("Every assistant edit reviewed · 0 direct writes");
   });
 
   it("hides the Quarantine attention row when quarantined count is 0", async () => {

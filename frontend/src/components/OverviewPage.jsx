@@ -462,22 +462,42 @@ export function OverviewPage({
                 </span>
               </div>
               <span className="text-xs leading-[1.35] text-[var(--on-inverse-muted)] tabular-nums">
-                {metrics.provenance.userAuthored} written by you ·{" "}
-                {metrics.provenance.assistantApproved} approved from assistants
+                {metrics.provenance.hasProvenance ? (
+                  <>
+                    {metrics.provenance.assistantApproved === 0 &&
+                    metrics.provenance.assistantApprovalsTotal > 0
+                      ? `${metrics.provenance.userAuthored} written by you · ${metrics.provenance.assistantApprovalsTotal} assistant edits approved`
+                      : `${metrics.provenance.userAuthored} written by you · ${metrics.provenance.assistantApproved} approved from assistants${
+                          metrics.provenance.imported > 0
+                            ? ` · ${metrics.provenance.imported} imported`
+                            : ""
+                        }`}
+                  </>
+                ) : (
+                  "0 written by you · 0 approved from assistants"
+                )}
               </span>
             </div>
 
             <div className="mygist-provenance-cell">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-lg font-semibold leading-tight tracking-tight text-on-inverse tabular-nums">
-                  100%
+                  {metrics.provenance.humanVerifiedPct}%
                 </span>
                 <span className="inline-flex items-center rounded-sm bg-primary px-[7px] py-0.5 text-[11px] font-semibold leading-[1.3] text-primary-foreground">
                   Human-verified
                 </span>
               </div>
               <span className="text-xs leading-[1.35] text-[var(--on-inverse-muted)] tabular-nums">
-                Every assistant edit reviewed · 0 unverified writes
+                {metrics.provenance.hasProvenance
+                  ? metrics.provenance.unverifiedDirectWrites === 0
+                    ? "Every assistant edit reviewed · 0 direct writes"
+                    : `${metrics.provenance.humanVerifiedEntities} reviewed · ${
+                        metrics.provenance.unverifiedDirectWrites
+                      } direct assistant ${
+                        metrics.provenance.unverifiedDirectWrites === 1 ? "write" : "writes"
+                      }`
+                  : "Loading provenance…"}
               </span>
             </div>
 

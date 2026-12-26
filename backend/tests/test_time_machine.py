@@ -14,6 +14,7 @@ import httpx
 import pytest
 
 import curator
+import curator_promote
 import db
 import integrity_guard
 import jwt_auth
@@ -255,35 +256,41 @@ def test_batch_undo_round_trip_import_and_curator(clean_database):
     assert r_reapply.status_code == 200
     assert len(c.get("/api/files/knowledge", headers=auth).json()["data"]["domains"]) == 1
 
-    # Curator batch round-trip: promote a Curator note -> undo its batch_id.
-    ctx_u = db.current_user_id.set(uid)
-    try:
-        curator_run = curator.run_for_user(uid, trigger="manual")
-        curator_batch_id = curator_run["run_id"]
-        note_id = ps.create(
-            "note",
-            client="curator",
-            origin="curator",
-            batch_id=curator_batch_id,
-            note="Curator test goal",
-            section_hint="goals",
-            rationale="Curator finding",
-            evidence="Target date passed",
-        )["id"]
-    finally:
-        db.current_user_id.reset(ctx_u)
-
-    r_prom = c.post(
-        f"/api/proposals/{note_id}/promote",
-        json={"entity": "goal", "data": {"title": "Renew passport", "status": "active"}},
+    # Curator batch round-trip: promote a Curator finding edit -> undo its batch_id.
+    long_notes = "Detailed goal notes with useful context. " * 160
+    c.put(
+        "/api/files/goals",
+        json={"data": {"goals": [{"title": "Renew passport", "status": "active", "notes": long_notes}]}},
         headers=auth,
     )
-    assert r_prom.status_code == 200
     assert len(c.get("/api/files/goals", headers=auth).json()["data"]["goals"]) == 1
+    r_run = c.post("/api/curator/run", json={}, headers=auth)
+    assert r_run.status_code == 200, r_run.text
+    curator_batch_id = r_run.json()["run_id"]
+    notes = c.get("/api/proposals?kind=note", headers=auth).json()["proposals"]
+    note = next(
+        n
+        for n in notes
+        if isinstance(n.get("data"), dict)
+        and n["data"].get("curator_check") == "field_hygiene"
+        and n["data"].get("subkind") == "overlong_field"
+    )
+    note_id = note["id"]
+    preview = c.get(f"/api/proposals/{note_id}/curator-preview", headers=auth).json()
+    r_prom = c.post(
+        f"/api/proposals/{note_id}/promote",
+        json={"mode": "edit_entity", "data": preview["suggested_values"]},
+        headers=auth,
+    )
+    assert r_prom.status_code == 200, r_prom.text
+    goal = c.get("/api/files/goals", headers=auth).json()["data"]["goals"][0]
+    assert len(goal["notes"]) <= curator_promote.OVERLONG_TARGET_CHARS
 
     r_cundo = c.post(f"/api/history/batches/{curator_batch_id}/undo", headers=auth)
     assert r_cundo.status_code == 200
-    assert c.get("/api/files/goals", headers=auth).json()["data"]["goals"] == []
+    restored = c.get("/api/files/goals", headers=auth).json()["data"]["goals"]
+    assert len(restored) == 1
+    assert restored[0]["notes"] == long_notes
 
 
 def test_batch_undo_conflict_detection_and_force_override(clean_database):

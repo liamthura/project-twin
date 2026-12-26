@@ -95,12 +95,15 @@ describe("TimeMachineView Timeline", () => {
   it("renders Today-first 4-milestone scrubber with default earlier snapshot and as-of diff preview", async () => {
     const { container } = render(<TimeMachineView packs={PACKS} />);
 
-    // Four milestones ordered Today first on the left.
-    const nodes = await screen.findAllByRole("radio");
-    expect(nodes).toHaveLength(4);
+    // Four milestones ordered Today first on the left, once history loads.
+    await waitFor(() => {
+      const loaded = screen.getAllByRole("radio");
+      expect(loaded).toHaveLength(4);
+      expect(loaded[1]).toHaveAccessibleName(/Dec 20/);
+    });
+    const nodes = screen.getAllByRole("radio");
     expect(nodes[0]).toHaveAccessibleName(/Today/);
     expect(nodes[0]).toHaveAttribute("aria-checked", "false");
-    expect(nodes[1]).toHaveAccessibleName(/Dec 20/);
     await waitFor(() => expect(nodes[1]).toHaveAttribute("aria-checked", "true"));
     expect(container.querySelector('[data-slot="timeline-scrubber"]')).toBeInTheDocument();
 

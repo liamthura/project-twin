@@ -178,6 +178,7 @@ async function api(endpoint, options = {}, { allowRetry = true } = {}) {
           if (parsed.detail) error.detail = parsed.detail;
           if (parsed.error) error.code = parsed.error;
           if (parsed.field) error.field = parsed.field;
+          if (Array.isArray(parsed.flags)) error.flags = parsed.flags;
           if (Array.isArray(parsed.conflicts)) error.conflicts = parsed.conflicts;
         }
       } catch {
@@ -744,13 +745,38 @@ async function rejectProposal(id) {
   return api(`/proposals/${id}/reject`, { method: "POST" });
 }
 
-async function promoteProposal(id, entity, data, { acknowledgeFlags = false } = {}) {
-  const payload = { entity, data };
-  if (acknowledgeFlags) payload.acknowledge_flags = true;
+async function promoteProposal(
+  id,
+  entityOrPayload,
+  data,
+  { acknowledgeFlags = false, mode, entityId, secondaryEntityId } = {},
+) {
+  let payload;
+  if (entityOrPayload && typeof entityOrPayload === "object") {
+    // Curator findings send a structured mode/data payload.
+    payload = { ...entityOrPayload };
+    if (payload.acknowledgeFlags !== undefined && payload.acknowledge_flags === undefined) {
+      payload.acknowledge_flags = payload.acknowledgeFlags;
+    }
+    delete payload.acknowledgeFlags;
+  } else {
+    payload = { entity: entityOrPayload, data };
+    if (mode) payload.mode = mode;
+    if (entityId) payload.entity_id = entityId;
+    if (secondaryEntityId) payload.secondary_entity_id = secondaryEntityId;
+    if (acknowledgeFlags) payload.acknowledge_flags = true;
+  }
   return api(`/proposals/${id}/promote`, {
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+async function getCuratorPreview(id, { primaryEntityId = null } = {}) {
+  const query = primaryEntityId
+    ? `?primary_entity_id=${encodeURIComponent(primaryEntityId)}`
+    : "";
+  return api(`/proposals/${id}/curator-preview${query}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -854,6 +880,7 @@ export {
   approveProposal,
   rejectProposal,
   promoteProposal,
+  getCuratorPreview,
   suggestDestinations,
   fillFields,
   getConfig,

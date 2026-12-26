@@ -118,6 +118,86 @@ def test_since_counts_only_what_happened_after_it():
     assert watchtower.after([old, new], None) == [old, new]
 
 
+def test_list_grant_status_reports_active_vs_expired_or_revoked(clean_database, as_user):
+    user_id = db.current_user_id.get()
+    with db.get_pool().connection() as conn:
+        _better_auth_user(conn, user_id)
+        for cid in ("cid-active", "cid-expired", "cid-revoked"):
+            conn.execute(
+                'insert into better_auth."oauthClient" ("id", "clientId", "name", "redirectUris")'
+                " values (%s, %s, %s, '[]')",
+                (cid, cid, cid),
+            )
+        # Active grant: unexpired access + refresh tokens.
+        conn.execute(
+            'insert into better_auth."oauthAccessToken"'
+            ' ("id", "token", "clientId", "userId", "scopes", "createdAt", "expiresAt")'
+            " values ('at-active', 'tok-a', 'cid-active', %s, '[]',"
+            " now() - interval '2 hours', now() + interval '1 hour')",
+            (user_id,),
+        )
+        conn.execute(
+            'insert into better_auth."oauthRefreshToken"'
+            ' ("id", "token", "clientId", "userId", "scopes", "createdAt", "expiresAt")'
+            " values ('rt-active', 'ref-a', 'cid-active', %s, '[]',"
+            " now() - interval '1 hour', now() + interval '30 days')",
+            (user_id,),
+        )
+        # Expired access + expired refresh -> not active, but last_token_at kept.
+        conn.execute(
+            'insert into better_auth."oauthAccessToken"'
+            ' ("id", "token", "clientId", "userId", "scopes", "createdAt", "expiresAt")'
+            " values ('at-expired', 'tok-e', 'cid-expired', %s, '[]',"
+            " now() - interval '2 days', now() - interval '1 day')",
+            (user_id,),
+        )
+        conn.execute(
+            'insert into better_auth."oauthRefreshToken"'
+            ' ("id", "token", "clientId", "userId", "scopes", "createdAt", "expiresAt")'
+            " values ('rt-expired', 'ref-e', 'cid-expired', %s, '[]',"
+            " now() - interval '2 days', now() - interval '1 day')",
+            (user_id,),
+        )
+        # Revoked refresh token, even with future expiry -> not active.
+        conn.execute(
+            'insert into better_auth."oauthAccessToken"'
+            ' ("id", "token", "clientId", "userId", "scopes", "createdAt", "expiresAt", "revoked")'
+            " values ('at-revoked', 'tok-r', 'cid-revoked', %s, '[]',"
+            " now() - interval '1 day', now() + interval '1 day', now())",
+            (user_id,),
+        )
+
+    status = db.list_grant_status(user_id)
+    assert status["cid-active"]["has_active_token"] is True
+    assert status["cid-active"]["last_token_at"] is not None
+    assert status["cid-expired"]["has_active_token"] is False
+    assert status["cid-expired"]["last_token_at"] is not None
+    assert status["cid-revoked"]["has_active_token"] is False
+    assert "cid-none" not in status
+
+
+def test_watchtower_endpoint_exposes_grant_status(clean_database):
+    client = TestClient(main.app)
+    r = client.post("/api/auth/register", json={"username": "watch-grant-status"})
+    user_id = r.json()["user_id"]
+    auth = {"Authorization": f"Bearer {r.json()['token']}"}
+    with db.get_pool().connection() as conn:
+        _better_auth_user(conn, user_id)
+        conn.execute(
+            'insert into better_auth."oauthClient" ("id", "clientId", "name", "redirectUris")'
+            " values ('c-live', 'cid-live', 'Claude Code', '[]')"
+        )
+        conn.execute(
+            'insert into better_auth."oauthAccessToken"'
+            ' ("id", "token", "clientId", "userId", "scopes", "createdAt", "expiresAt")'
+            " values ('at-live', 'tok-live', 'cid-live', %s, '[]', now(), now() + interval '1 hour')",
+            (user_id,),
+        )
+    body = client.get("/api/watchtower", headers=auth).json()
+    assert body["grant_status"]["cid-live"]["has_active_token"] is True
+    assert body["grant_status"]["cid-live"]["last_token_at"] is not None
+
+
 def test_the_endpoint_takes_since(clean_database):
     client = TestClient(main.app)
     token = client.post("/api/auth/register", json={"username": "watch-since"}).json()["token"]

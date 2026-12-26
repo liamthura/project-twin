@@ -25,13 +25,14 @@ const WARNING_BADGE_CLASS =
  */
 export default function ObservationCard({
   row, busy, canPromote, onPromote, onDelete, selected = false, onSelect, focusProps, place,
-  stacked = true,
+  stacked = true, deferQuarantineToDialog = false,
 }) {
   const [acknowledged, setAcknowledged] = useState(false);
   const flags = Array.isArray(row.integrity_flags) ? row.integrity_flags : [];
   const isQuarantined = row.status === "quarantined" || flags.length > 0;
   const hasSecret = flags.some((f) => f.category === "secret");
-  const promoteBlocked = isQuarantined && !hasSecret && !acknowledged;
+  const promoteBlocked =
+    isQuarantined && !hasSecret && !acknowledged && !deferQuarantineToDialog;
 
   return (
     <FocusDeckCard
