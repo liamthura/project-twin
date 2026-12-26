@@ -1,3 +1,4 @@
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { cn } from "@/lib/utils";
 
@@ -11,17 +12,79 @@ function Tabs({ className, ...props }) {
   );
 }
 
-function TabsList({ className, ref, ...props }) {
+function TabsList({ className, indicator = false, onKeyDown, ref, children, ...props }) {
+  const listRef = useRef(null);
+  const [box, setBox] = useState(null);
+  const [instant, setInstant] = useState(false);
+  const resetTimer = useRef(null);
+
+  const setListRef = useCallback((node) => {
+    listRef.current = node;
+    if (typeof ref === "function") ref(node);
+    else if (ref) ref.current = node;
+  }, [ref]);
+
+  useLayoutEffect(() => {
+    if (!indicator || !listRef.current) return undefined;
+    const list = listRef.current;
+    const measure = () => {
+      const active = list.querySelector('[role="tab"][data-state="active"]');
+      if (!active) return;
+      setBox((prev) => {
+        const next = { left: active.offsetLeft, width: active.offsetWidth };
+        if (prev && prev.left === next.left && prev.width === next.width) return prev;
+        return next;
+      });
+    };
+    measure();
+    const mo = new MutationObserver(measure);
+    mo.observe(list, { subtree: true, attributes: true, attributeFilter: ["data-state"] });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    ro?.observe(list);
+    window.addEventListener("resize", measure);
+    return () => {
+      mo.disconnect();
+      ro?.disconnect();
+      window.removeEventListener("resize", measure);
+      if (resetTimer.current) clearTimeout(resetTimer.current);
+    };
+  }, [indicator]);
+
   return (
     <TabsPrimitive.List
-      ref={ref}
+      ref={setListRef}
       data-slot="tabs-list"
+      data-sliding-indicator={indicator ? "true" : undefined}
       className={cn(
-        "inline-flex h-auto flex-wrap items-center justify-start gap-2 bg-transparent p-0 text-muted-foreground",
+        indicator
+          ? "relative inline-flex h-auto w-full flex-nowrap items-center justify-start gap-1 overflow-x-auto border-b border-border rounded-none bg-transparent p-0 text-muted-foreground scrollbar-none"
+          : "inline-flex h-auto flex-wrap items-center justify-start gap-2 bg-transparent p-0 text-muted-foreground",
         className,
       )}
+      onKeyDown={(e) => {
+        if (indicator && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
+          setInstant(true);
+          if (resetTimer.current) clearTimeout(resetTimer.current);
+          resetTimer.current = setTimeout(() => setInstant(false), 260);
+        }
+        onKeyDown?.(e);
+      }}
       {...props}
-    />
+    >
+      {children}
+      {indicator && box && (
+        <span
+          data-slot="tab-indicator"
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-[-1px] left-0 h-[2px] bg-primary"
+          style={{
+            width: `${box.width}px`,
+            transform: `translateX(${box.left}px)`,
+            transition: instant ? "none" : "transform 250ms var(--ease-out-quint)",
+          }}
+        />
+      )}
+    </TabsPrimitive.List>
   );
 }
 

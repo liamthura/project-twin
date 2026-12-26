@@ -16,7 +16,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Loader2 } from "lucide-react";
+import { CircleNotchIcon } from "@phosphor-icons/react";
 
 import { api } from "@/lib/api.js";
 import { INSTALLABLE_CLIENTS } from "@/lib/clients.js";
@@ -84,6 +84,8 @@ export default function OnboardingFlow({ step, onNavigate, onLeave }) {
 
   const [data, setData] = useState(null);
   const [packs, setPacks] = useState([]);
+  const [routingEnabled, setRoutingEnabled] = useState(false);
+  const [startImport, setStartImport] = useState(false);
   const [saveState, setSaveState] = useState(null);
   const loaded = useRef(null);
 
@@ -97,6 +99,7 @@ export default function OnboardingFlow({ step, onNavigate, onLeave }) {
       loaded.current = all?.data || {};
       setData(all?.data || {});
       setPacks(settings?.packs || []);
+      setRoutingEnabled(Boolean(settings?.routing_enabled));
     });
     return () => {
       cancelled = true;
@@ -185,6 +188,7 @@ export default function OnboardingFlow({ step, onNavigate, onLeave }) {
   // which the editor's next save would then have written back over it.
   const go = (to, leave) => {
     const landed = flush();
+    if (to && to !== "about-you") setStartImport(false);
     if (to) {
       onNavigate(to);
       return;
@@ -213,7 +217,7 @@ export default function OnboardingFlow({ step, onNavigate, onLeave }) {
   if (data === null) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden="true" />
+        <CircleNotchIcon className="h-6 w-6 animate-spin text-primary" aria-hidden="true" />
       </div>
     );
   }
@@ -262,7 +266,15 @@ export default function OnboardingFlow({ step, onNavigate, onLeave }) {
             transition={{ duration: reduce ? 0 : 0.2, ease: [0.2, 0, 0, 1] }}
           >
             {current === "assistant" && (
-              <StepAssistant onChoose={choose} onTypeMyself={() => go("about-you")} onSkip={() => go(null)} />
+              <StepAssistant
+                onChoose={choose}
+                onTypeMyself={() => go("about-you")}
+                onSkip={() => go(null)}
+                onImportMemory={() => {
+                  setStartImport(true);
+                  go("about-you");
+                }}
+              />
             )}
             {current === "connect" && (
               <StepConnect
@@ -298,6 +310,9 @@ export default function OnboardingFlow({ step, onNavigate, onLeave }) {
                   }
                   go("complete");
                 }}
+                routingEnabled={routingEnabled}
+                initialImportOpen={startImport}
+                onOpenReview={() => go(null, { to: "review" })}
               >
                 <StepHowYouLike
                   packs={packs}

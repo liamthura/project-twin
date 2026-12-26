@@ -1,4 +1,4 @@
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheckIcon } from "@phosphor-icons/react";
 
 import { PRIVACY_RECEIPT } from "./content";
 import { Section, SectionHeader } from "./primitives";
@@ -51,7 +51,7 @@ export function PrivacyReceipt() {
         </dl>
 
         <div className="flex items-start gap-3 border-t border-border bg-secondary/35 px-5 py-4 sm:px-6">
-          <ShieldCheck
+          <ShieldCheckIcon
             className="mt-0.5 h-4 w-4 shrink-0 text-primary"
             aria-hidden="true"
           />

@@ -1,4 +1,4 @@
-import { AlertTriangle } from "lucide-react";
+import { WarningIcon } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -145,7 +145,7 @@ export default function PromoteDialog({
                         : "gap-1 border-amber-300 bg-amber-50 text-xs font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
                     }
                   >
-                    <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <WarningIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
                     {CATEGORY_LABEL[f.category] || f.category}
                     {f.field ? ` · ${f.field}` : ""}
                   </Badge>

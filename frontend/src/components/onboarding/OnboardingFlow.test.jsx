@@ -8,6 +8,8 @@ const getOnboardingMock = vi.hoisted(() => vi.fn());
 const saveOnboardingMock = vi.hoisted(() => vi.fn());
 const listTokensMock = vi.hoisted(() => vi.fn());
 const listConnectedAppsMock = vi.hoisted(() => vi.fn());
+const importMemoryMock = vi.hoisted(() => vi.fn());
+const getImportPromptMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/api.js", async (importOriginal) => {
   const actual = await importOriginal();
@@ -16,6 +18,8 @@ vi.mock("@/lib/api.js", async (importOriginal) => {
     api: apiMock,
     listTokens: listTokensMock,
     listConnectedApps: listConnectedAppsMock,
+    importMemory: importMemoryMock,
+    getImportPrompt: getImportPromptMock,
     mcpUrl: () => "https://example.test/mcp",
     getInstance: () => Promise.resolve({ mcp_oauth: true }),
   };
@@ -51,6 +55,12 @@ beforeEach(() => {
   saveOnboardingMock.mockResolvedValue(undefined);
   listTokensMock.mockReset().mockResolvedValue([]);
   listConnectedAppsMock.mockReset().mockResolvedValue([]);
+  importMemoryMock.mockReset().mockResolvedValue({
+    source: "claude",
+    format: "markdown",
+    counts: { pending: 2, quarantined: 0, duplicate_pending: 0, previously_rejected: 0, skipped_existing: 0, truncated: 0 },
+  });
+  getImportPromptMock.mockReset().mockResolvedValue({ prompt: "Export your memories." });
   apiMock.mockImplementation((path) => {
     if (path === "/all") {
       return Promise.resolve({ data: { profile: {}, preferences: {} } });
@@ -248,5 +258,30 @@ describe("OnboardingFlow", () => {
     await screen.findByRole("heading", { name: "Which assistant do you use?" });
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     expect(screen.queryByRole("banner")).not.toBeInTheDocument();
+  });
+
+  it("offers Bring-Your-Memory import as a first-class first-run option and leaves imported items pending in Review", async () => {
+    const onLeave = vi.fn();
+    function Flow() {
+      const [step, setStep] = useState("assistant");
+      return <OnboardingFlow step={step} onNavigate={setStep} onLeave={onLeave} />;
+    }
+    const user = userEvent.setup();
+    render(<Flow />);
+    await user.click(await screen.findByRole("button", { name: "Import memory or MyGist Card" }));
+    expect(await screen.findByLabelText(/paste memory text/i)).toBeInTheDocument();
+    expect(screen.getByText("Step 3: Review before anything is saved")).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/paste memory text/i), "- I use Rust.");
+    await user.click(screen.getByRole("button", { name: /import pasted text/i }));
+    await waitFor(() =>
+      expect(importMemoryMock).toHaveBeenCalledWith({
+        text: "- I use Rust.",
+        file: null,
+        source: "claude",
+        autoClassify: false,
+      }),
+    );
+    expect(await screen.findByText(/2 pending/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /approve/i })).not.toBeInTheDocument();
   });
 });

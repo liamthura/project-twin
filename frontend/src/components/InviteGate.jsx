@@ -14,7 +14,7 @@
  * live codes, with rate limiting on top.
  */
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Ticket } from "lucide-react";
+import { CircleNotchIcon, TicketIcon } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -151,7 +151,7 @@ export function InviteGate({ initialCode, onAccepted, onBack }) {
 
 
         <Button type="submit" className="w-full" disabled={pending}>
-          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Continue"}
+          {pending ? <CircleNotchIcon className="h-4 w-4 animate-spin" /> : "Continue"}
         </Button>
       </form>
 
@@ -171,7 +171,7 @@ export function AcceptedInvite({ code, onChange }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/30 px-3 py-2 text-xs">
       <span className="flex min-w-0 items-center gap-2">
-        <Ticket className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <TicketIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="truncate">
           Invite <strong className="font-mono">{code}</strong>
         </span>

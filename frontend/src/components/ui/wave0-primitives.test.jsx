@@ -68,7 +68,7 @@ describe("Wave 0 UI craft & scaffold guards", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("enforces zero lucide-react imports inside ui/, shell/, mcp/, and Wave 1B/Wave 2 touched surfaces", () => {
+  it("enforces zero lucide-react imports inside ui/, shell/, mcp/, and Wave 1B–3 touched surfaces", () => {
     const dirs = [
       __dirname,
       path.resolve(__dirname, "../../shell"),
@@ -90,6 +90,17 @@ describe("Wave 0 UI craft & scaffold guards", () => {
       path.resolve(__dirname, "../settings/SectionsPanel.jsx"),
       path.resolve(__dirname, "../settings/ServerPanel.jsx"),
       path.resolve(__dirname, "../settings/DeleteAccount.jsx"),
+      path.resolve(__dirname, "../InboxRow.jsx"),
+      path.resolve(__dirname, "../ObservationCard.jsx"),
+      path.resolve(__dirname, "../TimelineScrubber.jsx"),
+      path.resolve(__dirname, "../ProvenanceDrawer.jsx"),
+      path.resolve(__dirname, "../../renderers/SectionRenderer.jsx"),
+      path.resolve(__dirname, "../../renderers/provenance.jsx"),
+      path.resolve(__dirname, "../../renderers/ListRenderer.jsx"),
+      path.resolve(__dirname, "../onboarding/OnboardingFlow.jsx"),
+      path.resolve(__dirname, "../onboarding/StepAboutYou.jsx"),
+      path.resolve(__dirname, "../onboarding/StepConnect.jsx"),
+      path.resolve(__dirname, "../onboarding/StepAssistant.jsx"),
     ];
     const offenders = [];
     for (const dir of dirs) {

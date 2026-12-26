@@ -16,11 +16,18 @@
  * mcp_oauth: false) has only the token route.
  */
 import { useEffect, useState } from "react";
-import { AlertTriangle, Check, ExternalLink, Loader2 } from "lucide-react";
+import {
+  ArrowSquareOutIcon,
+  CheckIcon,
+  CircleNotchIcon,
+  WarningIcon,
+} from "@phosphor-icons/react";
+
+import { Badge } from "@/components/ui/badge";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { createToken, docsUrl, getInstance, mcpUrl } from "@/lib/api.js";
+import { createToken, docsUrl, getInstance, getMcpCapabilities, mcpUrl } from "@/lib/api.js";
 import { startTour } from "@/lib/guide.js";
 import { cn } from "@/lib/utils";
 import { atStart } from "@/lib/watchtower.js";
@@ -39,7 +46,7 @@ const TOKEN_STEPS = [
   "Paste the token where it asks for one. Some assistants call it an API key.",
 ];
 
-const ICON = { done: Check, waiting: Loader2, warn: AlertTriangle };
+const ICON = { done: CheckIcon, waiting: CircleNotchIcon, warn: WarningIcon };
 
 /** One line that says where things stand, and fades when it changes. */
 export function StatusLine({ state, children }) {
@@ -86,12 +93,29 @@ export function StepConnect({ client, report, onBack, onContinue }) {
   const [copied, setCopied] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState(null);
+  const [capabilities, setCapabilities] = useState(null);
+  const [capabilitiesError, setCapabilitiesError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     getInstance()
       .then((i) => !cancelled && setTokenOnly(!i?.mcp_oauth))
       .catch(() => !cancelled && setTokenOnly(false));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => getMcpCapabilities?.())
+      .then((res) => {
+        if (!cancelled && res) setCapabilities(res);
+      })
+      .catch(() => {
+        if (!cancelled) setCapabilitiesError(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -116,7 +140,7 @@ export function StepConnect({ client, report, onBack, onContinue }) {
   if (tokenOnly === null) {
     return (
       <div className="flex justify-center py-12">
-        <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden="true" />
+        <CircleNotchIcon className="h-5 w-5 animate-spin text-primary" aria-hidden="true" />
       </div>
     );
   }
@@ -186,7 +210,7 @@ export function StepConnect({ client, report, onBack, onContinue }) {
           {!token ? (
             <>
               <Button onClick={generate} disabled={generating} aria-label={generating ? "Creating a token" : undefined}>
-                {generating ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : "Create a token"}
+                {generating ? <CircleNotchIcon className="h-4 w-4 animate-spin" aria-hidden="true" /> : "Create a token"}
               </Button>
               {error && <p className="text-sm text-destructive">{error}</p>}
             </>
@@ -197,7 +221,7 @@ export function StepConnect({ client, report, onBack, onContinue }) {
                 <CopyRow id="onboarding-token" label="Token" value={token} />
               </div>
               <div role="note" className="flex gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+                <WarningIcon className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
                 <div>
                   <p className="font-medium">Copy the token now</p>
                   <p className="text-muted-foreground">
@@ -210,6 +234,48 @@ export function StepConnect({ client, report, onBack, onContinue }) {
           )}
         </div>
       )}
+
+      <div
+        data-slot="connection-check"
+        aria-label="Connection check"
+        className="space-y-2 rounded-[var(--r-inset)] border border-border bg-card p-3"
+      >
+        <p className="text-xs font-semibold leading-[1.3] text-foreground">Connection check</p>
+        <ul className="space-y-1.5 text-xs leading-[1.35] text-muted-foreground">
+          <li className="flex flex-wrap items-center gap-1.5">
+            <Badge variant="verdigris" mark>
+              MCP
+            </Badge>
+            <span className="font-medium text-foreground">Ready</span>
+            <span className="break-all font-mono text-[11px] leading-[1.3]">{address}</span>
+          </li>
+          <li className="flex flex-wrap items-center gap-1.5">
+            <Badge variant={capabilitiesError ? "warning" : "verdigris"} mark>
+              Skills
+            </Badge>
+            <span className="font-medium text-foreground">
+              {capabilitiesError
+                ? "Not available"
+                : capabilities
+                  ? (() => {
+                      const count = Array.isArray(capabilities.skills) ? capabilities.skills.length : 0;
+                      return `${count} ${count === 1 ? "skill" : "skills"} ready`;
+                    })()
+                  : "Checking…"}
+            </span>
+          </li>
+          <li className="flex flex-wrap items-center gap-1.5">
+            <Badge variant={connected ? "verdigris" : "neutral"} mark>
+              Watchtower
+            </Badge>
+            <span>
+              {connected
+                ? `${atStart(name)} call observed — live activity confirmed`
+                : "Waiting for the first call from your assistant"}
+            </span>
+          </li>
+        </ul>
+      </div>
 
       {showStatus &&
         (connected && connection?.can_propose ? (
@@ -244,7 +310,7 @@ export function StepConnect({ client, report, onBack, onContinue }) {
         className="tap-target flex w-fit items-center gap-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
       >
         Need help connecting {name || "your assistant"}?
-        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+        <ArrowSquareOutIcon className="h-3 w-3" aria-hidden="true" />
       </a>
     </div>
   );

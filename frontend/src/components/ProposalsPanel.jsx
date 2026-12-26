@@ -22,7 +22,8 @@ import { formatDateLabel } from "@/renderers/isoDate";
 import { HINTS, TOURS, celebrateFirst, showHint, startTour } from "@/lib/guide.js";
 import { atStart, getWatchtower } from "@/lib/watchtower.js";
 import InboxRow from "./InboxRow";
-import { entityPlace, findEntitySpec, humanise, proposalSummary, renderValue, sectionsToCompare } from "./proposalSummary";
+import { entryDrift, entityPlace, findEntitySpec, humanise, proposalSummary, renderValue, sectionsToCompare } from "./proposalSummary";
+import { formatSourceLabel } from "@/lib/overviewMetrics.js";
 import ObservationCard from "./ObservationCard";
 import PromoteDialog, {
   defaultTarget, fillKey, missingRequired, promotedData, promotionTargets, startingValues,
@@ -680,26 +681,87 @@ export default function ProposalsPanel({
     }
   }
 
-  async function handleRejectBatch(batchId) {
-    if (typeof rejectProposalBatch !== "function") return;
-    setBatchBusy(batchId);
-    try {
-      const res = await rejectProposalBatch(batchId, { includeQuarantined: false });
-      setRows((current) => current.filter((r) => r.batch_id !== batchId));
-      refreshCounts();
-      refresh(kind);
-      toast({
-        title: `Rejected ${res?.rejected ?? 0} items in batch`,
-        variant: "success",
+  /**
+   * Reject a whole import batch behind an 8-second Undo toast. Rows leave the
+   * queue immediately, but the batch rejection is only sent when the toast
+   * closes (or Review is left) -- Undo restores the rows without a request.
+   */
+  function rejectBatchLater(batchId, batchRows, label) {
+    if (typeof rejectProposalBatch !== "function" || batchRows.length === 0) return;
+    const ids = new Set(batchRows.map((r) => r.id));
+    const batchKind = batchRows[0].kind;
+    const at = batchRows
+      .map((row) => [row, rows.findIndex((r) => r.id === row.id)])
+      .sort((a, b) => a[1] - b[1]);
+    const bump = (delta) =>
+      setCounts((c) => {
+        const next = {
+          ...c,
+          [batchKind]: Math.max(0, (c[batchKind] ?? 0) + delta),
+          total: Math.max(0, c.total + delta),
+        };
+        onCountsRef.current?.(next.total);
+        onCountsDetailRef.current?.(next);
+        return next;
       });
-    } catch {
-      toast({
-        title: "Batch reject failed",
-        variant: "destructive",
+    const restore = (only = ids) =>
+      setRows((current) => {
+        const next = [...current];
+        for (const [row, i] of at) {
+          if (only.has(row.id)) next.splice(Math.max(0, Math.min(i, next.length)), 0, row);
+        }
+        return next;
       });
-    } finally {
-      setBatchBusy(null);
-    }
+    bump(-batchRows.length);
+    setRows((current) => current.filter((r) => !ids.has(r.id)));
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const id of ids) next.delete(id);
+      return next;
+    });
+
+    const pending = { kind: batchKind, sent: false, undone: false };
+    pending.fire = () => {
+      if (pending.sent || pending.undone) return;
+      pending.sent = true;
+      const send = async () => {
+        try {
+          await rejectProposalBatch(batchId, { includeQuarantined: false });
+          refresh(kind);
+        } catch {
+          restore();
+          bump(batchRows.length);
+          toast({
+            title: "Batch reject failed",
+            description: "The items are back in the queue.",
+            variant: "destructive",
+          });
+        } finally {
+          for (const id of ids) pendingRef.current.delete(id);
+          refreshCounts();
+        }
+      };
+      sending = sending.then(send, send);
+    };
+    const undo = () => {
+      if (pending.sent || pending.undone) return;
+      pending.undone = true;
+      for (const id of ids) pendingRef.current.delete(id);
+      restore();
+      bump(batchRows.length);
+    };
+    const shown = toast({
+      title: `Rejected ${batchRows.length} ${batchRows.length === 1 ? "item" : "items"} from ${label}`,
+      duration: UNDO_MS,
+      action: (
+        <ToastAction altText="Undo" onClick={undo}>
+          Undo
+        </ToastAction>
+      ),
+      onClose: pending.fire,
+    });
+    pending.dismiss = shown.dismiss;
+    for (const id of ids) pendingRef.current.set(id, pending);
   }
 
   const visibleKinds = (counts.quarantined > 0 || kind === "quarantined")
@@ -729,32 +791,30 @@ export default function ProposalsPanel({
       />
 
       <div className="flex items-center justify-between gap-2">
-      <Tabs value={kind} onValueChange={handleKindChange}>
-        <TabsList>
+      <Tabs value={kind} onValueChange={handleKindChange} className="min-w-0 flex-1">
+        <TabsList indicator data-slot="review-tabs" className="max-[360px]:gap-0">
           {visibleKinds.map((k) => {
             const isQuarantinedTab = k.key === "quarantined";
             return (
-              <TabsTrigger key={k.key} value={k.key} className="px-3 max-md:min-h-[44px] sm:px-4">
+              <TabsTrigger
+                key={k.key}
+                value={k.key}
+                className="h-11 min-w-11 shrink-0 gap-1 rounded-none bg-transparent px-2.5 text-[12.5px] text-muted-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground max-[360px]:gap-0 max-[360px]:px-1 max-[360px]:text-[11px] sm:px-4"
+              >
                 {isQuarantinedTab && (
                   <WarningIcon
                     size={14}
                     weight="regular"
-                    className="mr-1.5 shrink-0 text-warning-ink"
+                    className="shrink-0 text-warning-ink"
                     aria-hidden="true"
                   />
                 )}
                 {k.label}
-                {/* Both the space and the margin are needed, at different
-                    layers. The whitespace text node is what makes the accessible
-                    name "Inbox 3" rather than "Inbox3" -- but TabsTrigger is
-                    inline-flex, and a whitespace-only text node never becomes a
-                    flex item, so on screen it contributes nothing. The margin is
-                    what you actually see. */}
                 {counts[k.key] > 0 && (
                   <>
                     {" "}
                     <span
-                      className={`ml-1.5 text-xs tabular-nums ${
+                      className={`text-xs leading-[1.3] tabular-nums ${
                         isQuarantinedTab
                           ? "font-semibold text-warning-ink"
                           : "text-muted-foreground"
@@ -821,7 +881,7 @@ export default function ProposalsPanel({
             checked={chosen.length === 0 ? false : chosen.length === rows.length ? true : "indeterminate"}
             onCheckedChange={(v) => setSelected(v === true ? new Set(rows.map((r) => r.id)) : new Set())}
           />
-          <Label htmlFor="review-select-all" className="font-normal">Select all</Label>
+          <Label htmlFor="review-select-all" className="font-normal leading-[1.3]">Select all</Label>
         </div>
       )}
 
@@ -882,6 +942,8 @@ export default function ProposalsPanel({
             const isQuarantinedTab = kind === "quarantined";
             const common = {
               row,
+              stacked: index === 0,
+              drift: row.kind === "entity" ? entryDrift(row, packs, packData) : null,
               busy: busy === row.id || bulkBusy || (!!row.batch_id && batchBusy === row.batch_id),
               selected: isQuarantinedTab ? false : selected.has(row.id),
               onSelect: isQuarantinedTab ? undefined : (on) => choose(row.id, on),
@@ -966,18 +1028,26 @@ export default function ProposalsPanel({
           return groups.map((g) => {
             if (g.type === "single") return renderRow(g.row, g.index);
             const meta = batchById.get(g.batchId);
-            const label = meta?.proposed_by || g.items[0]?.row?.proposed_by || "import";
+            const rawLabel =
+              meta?.written_by || meta?.proposed_by || g.items[0]?.row?.proposed_by || meta?.origin || "import";
+            const label = formatSourceLabel(rawLabel);
+            const batchRows = g.items.map((item) => item.row);
+            const totalCount = meta
+              ? Number(meta.pending_entity ?? 0) + Number(meta.pending_note ?? 0) + Number(meta.quarantined ?? 0)
+              : batchRows.length;
             const busyHere = batchBusy === g.batchId || bulkBusy;
             return (
               <div
                 key={`batch-${g.batchId}`}
                 role="region"
                 aria-label={`Import batch from ${label}`}
-                className="space-y-2.5 rounded-lg border bg-muted/20 p-3"
+                className="space-y-2.5 rounded-lg border border-border bg-muted/20 p-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0 break-words text-xs">
-                    <span className="font-medium text-foreground">Import batch · {label}</span>
+                  <div className="min-w-0 break-words text-xs leading-[1.35]">
+                    <span className="font-medium text-foreground">
+                      {label} · {totalCount} {totalCount === 1 ? "item" : "items"} imported
+                    </span>
                     {meta && (
                       <span className="ml-2 tabular-nums text-muted-foreground">
                         {meta.pending_entity} {meta.pending_entity === 1 ? "entity" : "entities"} ·{" "}
@@ -985,7 +1055,7 @@ export default function ProposalsPanel({
                         {meta.quarantined > 0 && (
                           <>
                             {" · "}
-                            <span className="whitespace-nowrap font-medium text-amber-800 dark:text-amber-300">
+                            <span className="whitespace-nowrap font-medium text-warning-ink">
                               {meta.quarantined} quarantined
                             </span>
                           </>
@@ -993,7 +1063,7 @@ export default function ProposalsPanel({
                       </span>
                     )}
                   </div>
-                  <div className="flex shrink-0 flex-wrap gap-1.5">
+                  <div className="flex shrink-0 flex-wrap gap-2">
                     {kind === "entity" && (
                       <Button
                         size="sm"
@@ -1009,7 +1079,7 @@ export default function ProposalsPanel({
                       variant="ghost"
                       className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                       disabled={busyHere}
-                      onClick={() => handleRejectBatch(g.batchId)}
+                      onClick={() => rejectBatchLater(g.batchId, batchRows, label)}
                     >
                       Reject batch
                     </Button>

@@ -4,12 +4,65 @@ description: What changed in each release, and what you have to do about it.
 ---
 
 Versions here are the app version, shown at the foot of Settings → Account as
-`v0.5.0 (a1b2c3d)` with the commit it was built from. Releases before 0.2.1
+`v0.6.0 (a1b2c3d)` with the commit it was built from. Releases before 0.2.1
 predate this page.
 
 MyGist is pre-1.0, and its versions say so. Until 0.2.4 they were numbered one
 place higher, so 0.2.3 was released as 2.3.0, 0.2.2 as 2.2.0, 0.2.1 as 2.1.0,
 0.2.0 as 2.0.0 and 0.1.0 as 1.0.0. Nothing else about those releases changed.
+
+## 0.6.0
+
+The web app has been redesigned around Option A+ ("Context Workbench"), with a
+new three-pillar shell, a warmer editorial chart system, and a review-first
+workflow. The API gains small read-only MCP parity endpoints so the app and
+connected assistants stay in sync.
+
+- **New design system (`project-blueprint` / `radix-mira`).** Warm landing
+  tokens and Editorial Bands (`ground-inverse` provenance strip, Clay
+  Quarantine band, Verdigris Watchtower band, 5px OKLab edge strip), consistent
+  whisper-shadow buttons across all states, and zero pill/capsule shapes —
+  micro-rectangular 4px tags and status dots only.
+- **3-pillar navigation and Overview.** Desktop rail plus mobile 4-tab bar,
+  non-empty `⌘K` command/search palette, and a persona-health-first Overview
+  with section concentration, freshness, and integrity charts. Token receipts
+  and context efficiency are demoted to MCP Control Room and the on-demand
+  drawer.
+- **MCP Control Room and Preview as Assistant drawer.** `DataPanel` is split
+  into Assistants, Skills & Cards (Portability), and Trust & Privacy panels;
+  Settings is slimmed to Account, Sections, and Server. A `5px` mat-framed
+  Preview as Assistant slide-over shows payload receipts, scopes, and exact
+  delivered context on demand.
+- **Review Stacked Focus Deck.** Pending proposals use an evidence-first
+  stacked card with stale-row drift warnings, clean source labels, and an
+  8-second Undo toast on batch rejects. Web-only Quarantine secret hard-blocks
+  remain enforced.
+- **Time Machine.** Plain `Timeline` and `Imports & runs` tabs replace raw
+  identifiers; the Today-first visual scrubber previews point-in-time (`as_of`)
+  snapshots, restores sections and single entries, and undoes batches with a
+  409 subsequent-edits conflict prompt.
+- **Persona provenance drawer.** `SectionRenderer` entries open a
+  non-destructive Provenance & history drawer with field diffs and reversible
+  restores, and a lightweight **Highlight AI & imported** toggle marks
+  assistant/import provenance.
+- **Onboarding import merge.** Bring-Your-Memory import is available from
+  onboarding, Overview's waiting state, and MCP Skills & Cards. Imports queue
+  in Review for explicit approval — never auto-approved.
+- **Read-only MCP parity.** `GET /api/mcp/capabilities` and
+  `GET /api/mcp/preview` expose published tools, prompts, skills, scopes, and
+  exact scoped previews; `whoami` includes pending counts, egress summary, and
+  skills count.
+- **Craft and accessibility.** All mobile buttons and icon targets meet
+  `>=44px` proportionate touch sizing with `>=8px` gaps; `lucide-react` is
+  removed in favour of `@phosphor-icons/react`; semantic tokens only and
+  WCAG 2.2 AA contrast (33/33 Light and Dark pairs) verified.
+
+### Upgrading
+
+Pull the image and restart. No database migration. Waves 2 and 3 are
+frontend-focused; the new `/api/mcp/capabilities` and `/api/mcp/preview` routes
+and enriched `whoami` are read-only and additive. No existing routes or data
+formats changed.
 
 ## 0.5.0
 

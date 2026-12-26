@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, X } from "lucide-react";
+import { PlusIcon, XIcon } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -72,7 +72,7 @@ export function ArrayInput({ items = [], onChange, placeholder }) {
                 // tap-target: the glyph stays 12px, an invisible pad takes the tap.
                 className="tap-target ml-1 hover:text-destructive transition-colors"
               >
-                <X className="h-3 w-3" />
+                <XIcon className="h-3 w-3" />
               </button>
             </Badge>
           ))}
@@ -100,7 +100,7 @@ export function ArrayInput({ items = [], onChange, placeholder }) {
           className="flex-1"
         />
         <Button onClick={addItem} size="sm" variant="secondary">
-          <Plus className="h-4 w-4" />
+          <PlusIcon className="h-4 w-4" />
         </Button>
       </div>
     </div>

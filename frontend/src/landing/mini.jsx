@@ -6,22 +6,7 @@
  * every demo stays legible, plain-spoken and operable from 320px to 1440px.
  */
 import { useId, useState } from "react";
-import {
-  ArrowUp,
-  Check,
-  ChevronDown,
-  Copy,
-  FolderKanban,
-  Inbox,
-  Pencil,
-  Plus,
-  RotateCcw,
-  Search,
-  Settings,
-  Target,
-  User,
-  X,
-} from "lucide-react";
+import { ArrowUpIcon, CheckIcon, CaretDownIcon, CopyIcon, FolderSimpleIcon, TrayIcon, PencilSimpleIcon, PlusIcon, ArrowCounterClockwiseIcon, MagnifyingGlassIcon, GearIcon, TargetIcon, UserIcon, XIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { Mark } from "./Brand";
 
@@ -399,7 +384,7 @@ export function SearchResults() {
           Search Maya&rsquo;s context
         </label>
         <div className="flex items-center gap-2 border-b border-input pb-2">
-          <Search
+          <MagnifyingGlassIcon
             className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
@@ -424,7 +409,7 @@ export function SearchResults() {
               aria-label="Clear search query"
               className="rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <XIcon className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           ) : null}
         </div>
@@ -479,7 +464,7 @@ export function SearchResults() {
                       {r.snippet}
                     </p>
                   </div>
-                  <ChevronDown
+                  <CaretDownIcon
                     aria-hidden="true"
                     className={cn(
                       "mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-fast",
@@ -575,7 +560,7 @@ export function ProposalCard() {
             onClick={reset}
             className="landing-press inline-flex items-center gap-1.5 rounded-full border border-input bg-background px-3 py-1 text-xs font-medium leading-normal text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            <ArrowCounterClockwiseIcon className="h-3 w-3" aria-hidden="true" />
             <span>Replay queue</span>
           </button>
         </div>
@@ -643,7 +628,7 @@ export function ProposalCard() {
               }}
               className="landing-press inline-flex items-center gap-1 rounded-md border border-input bg-background px-2.5 py-1 text-xs font-medium leading-normal text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Pencil className="h-3 w-3" aria-hidden="true" />
+              <PencilSimpleIcon className="h-3 w-3" aria-hidden="true" />
               <span>Edit</span>
             </button>
             <button
@@ -898,7 +883,7 @@ export function SkillsList() {
       <ul className="space-y-1.5 border-t border-border pt-2.5 text-xs leading-relaxed text-foreground">
         {active.rules.map((rule) => (
           <li key={rule} className="flex items-start gap-2">
-            <Check
+            <CheckIcon
               className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary"
               aria-hidden="true"
             />
@@ -989,7 +974,7 @@ export function SectionChips() {
                   : "bg-background/60 text-muted-foreground line-through",
               )}
             >
-              {on ? <Check className="h-3 w-3 text-link" aria-hidden="true" /> : null}
+              {on ? <CheckIcon className="h-3 w-3 text-link" aria-hidden="true" /> : null}
               <span>{name}</span>
             </button>
           );
@@ -1011,9 +996,9 @@ export function SectionChips() {
               )}
             >
               {added ? (
-                <Check className="h-3 w-3" aria-hidden="true" />
+                <CheckIcon className="h-3 w-3" aria-hidden="true" />
               ) : (
-                <Plus className="h-3 w-3" aria-hidden="true" />
+                <PlusIcon className="h-3 w-3" aria-hidden="true" />
               )}
               <span>{pack.title}</span>
             </button>
@@ -1116,12 +1101,12 @@ export function Terminal() {
         >
           {copied ? (
             <>
-              <Check className="h-3 w-3" aria-hidden="true" />
+              <CheckIcon className="h-3 w-3" aria-hidden="true" />
               <span>Copied</span>
             </>
           ) : (
             <>
-              <Copy className="h-3 w-3" aria-hidden="true" />
+              <CopyIcon className="h-3 w-3" aria-hidden="true" />
               <span>Copy</span>
             </>
           )}
@@ -1154,11 +1139,11 @@ export function Terminal() {
 /* -------------------------------------------------------------------------- */
 
 const MINI_RAIL_ICONS = [
-  { id: "review", Icon: Inbox, active: false },
-  { id: "profile", Icon: User, active: false },
-  { id: "preferences", Icon: Settings, active: true },
-  { id: "projects", Icon: FolderKanban, active: false },
-  { id: "goals", Icon: Target, active: false },
+  { id: "review", Icon: TrayIcon, active: false },
+  { id: "profile", Icon: UserIcon, active: false },
+  { id: "preferences", Icon: GearIcon, active: true },
+  { id: "projects", Icon: FolderSimpleIcon, active: false },
+  { id: "goals", Icon: TargetIcon, active: false },
 ];
 
 export function PreferencesMock({
@@ -1185,7 +1170,7 @@ export function PreferencesMock({
         </span>
 
         <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium leading-normal text-muted-foreground">
-          <Check className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+          <CheckIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
           <span>Saved</span>
         </span>
       </div>
@@ -1308,7 +1293,7 @@ export function AssistantMock({
         {/* Assistant response with context read pill */}
         <div className="space-y-3">
           <div className="inline-flex flex-wrap items-center gap-2 rounded-lg bg-secondary/60 px-3 py-1.5 text-xs leading-normal text-muted-foreground">
-            <Check
+            <CheckIcon
               className="h-3.5 w-3.5 shrink-0 text-primary"
               aria-hidden="true"
             />
@@ -1337,7 +1322,7 @@ export function AssistantMock({
                 key={rule}
                 className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-medium leading-normal text-muted-foreground"
               >
-                <Check
+                <CheckIcon
                   className="h-3 w-3 shrink-0 text-primary"
                   aria-hidden="true"
                 />
@@ -1351,7 +1336,7 @@ export function AssistantMock({
         <div className="mt-auto flex items-center justify-between border-t border-border pt-3 text-xs leading-normal text-muted-foreground">
           <span>Ask a follow-up…</span>
           <span className="flex h-7 w-7 items-center justify-center rounded-full bg-secondary text-muted-foreground">
-            <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+            <ArrowUpIcon className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
         </div>
       </div>

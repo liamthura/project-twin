@@ -1,13 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  Check,
-  Copy,
-  Download,
-  FileText,
-  Lock,
-  ShieldCheck,
-} from "lucide-react";
+import { WarningIcon, CheckIcon, CopyIcon, DownloadSimpleIcon, FileTextIcon, LockIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 
 import { cn } from "@/lib/utils";
 import { EXPORT_SHOWCASE, WORKFLOW_CHAPTERS } from "./content";
@@ -196,12 +188,12 @@ function PromptCard({ prompt, chapterNumber }) {
         >
           {copied ? (
             <>
-              <Check className="h-3 w-3 text-success" aria-hidden="true" />
+              <CheckIcon className="h-3 w-3 text-success" aria-hidden="true" />
               <span>Copied</span>
             </>
           ) : (
             <>
-              <Copy className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+              <CopyIcon className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
               <span>Copy</span>
             </>
           )}
@@ -238,7 +230,7 @@ function SkipIntroProof({ proof }) {
         <ul className="space-y-2 border-y border-border py-3.5 text-sm leading-relaxed text-foreground">
           {proof.points.map((point) => (
             <li key={point} className="flex items-start gap-2.5">
-              <Check
+              <CheckIcon
                 className="mt-1 h-3.5 w-3.5 shrink-0 text-primary"
                 aria-hidden="true"
               />
@@ -273,7 +265,7 @@ function ScopedPrivacyProof({ proof }) {
       {/* Included work slice */}
       <div className="px-5 py-4 sm:px-6">
         <p className="flex items-center gap-2 text-xs font-semibold text-foreground">
-          <Check className="h-3.5 w-3.5 shrink-0 text-verdigris" aria-hidden="true" />
+          <CheckIcon className="h-3.5 w-3.5 shrink-0 text-verdigris" aria-hidden="true" />
           <span>{proof.includedLabel}</span>
         </p>
         <ul className="mt-3 divide-y divide-border">
@@ -301,7 +293,7 @@ function ScopedPrivacyProof({ proof }) {
       {/* Excluded private groups */}
       <div className="border-t border-border bg-secondary/30 px-5 py-4 sm:px-6">
         <p className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-          <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <LockIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{proof.excludedLabel}</span>
         </p>
         <ul className="mt-3 divide-y divide-border">
@@ -475,7 +467,7 @@ function ExportProof({
               : "border border-input bg-background text-foreground hover:bg-secondary",
           )}
         >
-          <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <ShieldCheckIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>
             {simulateSecret ? "Clear test secret" : "Test credential guard"}
           </span>
@@ -485,7 +477,7 @@ function ExportProof({
       {/* File toolbar: filename + live name input + Copy / Download */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-secondary/25 px-4 py-3 sm:px-5">
         <span className="flex min-w-0 items-center gap-2 font-mono text-sm font-medium text-foreground">
-          <FileText
+          <FileTextIcon
             className="h-4 w-4 shrink-0 text-primary"
             aria-hidden="true"
           />
@@ -514,7 +506,7 @@ function ExportProof({
           >
             {copied ? (
               <>
-                <Check
+                <CheckIcon
                   className="h-3.5 w-3.5 text-success"
                   aria-hidden="true"
                 />
@@ -522,7 +514,7 @@ function ExportProof({
               </>
             ) : (
               <>
-                <Copy
+                <CopyIcon
                   className="h-3.5 w-3.5 text-muted-foreground"
                   aria-hidden="true"
                 />
@@ -536,7 +528,7 @@ function ExportProof({
             onClick={handleDownload}
             className="landing-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <DownloadSimpleIcon className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Download</span>
           </button>
         </div>
@@ -552,7 +544,7 @@ function ExportProof({
         {simulateSecret ? (
           <div role="alert" className="py-4">
             <div className="flex items-start gap-3">
-              <AlertTriangle
+              <WarningIcon
                 className="mt-0.5 h-5 w-5 shrink-0 text-destructive"
                 aria-hidden="true"
               />

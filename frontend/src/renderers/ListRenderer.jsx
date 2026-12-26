@@ -28,7 +28,15 @@
 // renderNode.threading.test.jsx.
 import { Fragment, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Plus, Trash2, ChevronDown, Star, MoreHorizontal, Clock, ListFilter } from "lucide-react";
+import {
+  CaretDownIcon,
+  ClockIcon,
+  DotsThreeIcon,
+  FunnelIcon,
+  PlusIcon,
+  StarIcon,
+  TrashIcon,
+} from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,7 +64,7 @@ import { getAt } from "./paths";
 import { useListItems } from "./useListItems";
 import { AddEntryDialog } from "./AddEntryDialog";
 import { HeaderActionSlotContext, useHeaderActionSlot } from "./headerActionSlot";
-import { EntryOrigin, ProvenanceContext } from "./provenance";
+import { EntryOrigin, ProvenanceContext, isAiOrImported, provenanceTag } from "./provenance";
 import { FocusEntryContext } from "./focusEntry";
 import { formatDateLabel, formatIsoDate } from "./isoDate";
 // Circular by construction: renderNode imports ListRenderer to dispatch a
@@ -367,7 +375,7 @@ export default function ListRenderer({
           className="h-7 gap-1 px-2 text-xs"
           aria-label={`Add ${addLabel}`}
         >
-          <Plus className="h-3.5 w-3.5" />Add
+          <PlusIcon className="h-3.5 w-3.5" />Add
         </Button>
       }
     />
@@ -455,7 +463,7 @@ export default function ListRenderer({
                     : "text-muted-foreground"
                 }`}
               >
-                <ListFilter className="h-4 w-4" />
+                <FunnelIcon className="h-4 w-4" />
                 {facetsActive && (
                   <span aria-hidden="true" className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-primary" />
                 )}
@@ -591,7 +599,7 @@ export default function ListRenderer({
                   : "Nothing here yet."}
               </p>
               <Button size="sm" onClick={openAdd}>
-                <Plus className="h-4 w-4" />
+                <PlusIcon className="h-4 w-4" />
                 Add {addLabel}
               </Button>
             </div>
@@ -617,6 +625,10 @@ export default function ListRenderer({
     // and centres like one.
     const present = (f) => item[f] != null && item[f] !== "";
     const stale = isStale(item);
+    const record = item.id ? provenance?.entries?.[item.id] : undefined;
+    const highlightOn = Boolean(provenance?.highlight);
+    const aiHighlight = highlightOn && isAiOrImported(record);
+    const provTag = highlightOn && record ? provenanceTag(record) : null;
     const hasMeta =
       stale ||
       displayFields.some((f) => f !== sortField && present(f)) ||
@@ -648,9 +660,10 @@ export default function ListRenderer({
             // DOM node) on every keystroke of a title edit, since the key
             // changed along with the value being typed.
             <div key={idx} data-row-idx={idx}
+              data-provenance={aiHighlight ? "ai" : undefined}
               className={`border-b border-border transition-colors duration-medium last:border-b-0 ${
                 idx === flashIdx ? "bg-primary/5" : ""
-              }`}>
+              } ${aiHighlight ? "bg-clay-tint shadow-[inset_2px_0_0_var(--clay)]" : ""}`}>
               {/* items-start, not items-center: on a phone the title and the
                   badges are two stacked lines, and centring would float the
                   chevron and the buttons against the middle of a two-line
@@ -667,7 +680,7 @@ export default function ListRenderer({
                     and their own stopPropagation keeps them from toggling. */}
                 <button type="button" aria-expanded={!!expanded[idx]}
                   className={`flex min-w-0 flex-1 ${hasMeta ? "items-start" : "items-center"} gap-2 rounded-sm text-left sm:items-center ${FOCUS_RING}`}>
-                <ChevronDown className={`${hasMeta ? "mt-0.5" : ""} h-4 w-4 shrink-0 text-muted-foreground transition-transform sm:mt-0 ${expanded[idx] ? "" : "-rotate-90"}`} />
+                <CaretDownIcon className={`${hasMeta ? "mt-0.5" : ""} h-4 w-4 shrink-0 text-muted-foreground transition-transform sm:mt-0 ${expanded[idx] ? "" : "-rotate-90"}`} />
                 {/* The badges used to sit beside the title in one row, and on a
                     375px screen a source chip plus a timestamp chip left the
                     title nothing to truncate into -- entries were unreadable,
@@ -679,11 +692,16 @@ export default function ListRenderer({
                     row had no other way to read it short of opening it. */}
                 <span className="block break-words text-sm font-medium sm:truncate">{item[titleField]}</span>
                 <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden sm:mt-0 sm:flex-1 sm:flex-nowrap">
+                  {provTag && (
+                    <Badge variant={provTag.variant} mark className="gap-1 text-[11px] leading-[1.3]">
+                      {provTag.label}
+                    </Badge>
+                  )}
                   {stale && (
                     // Dashed and with a clock, so it never reads as the
                     // amber Paused chip it can sit beside.
                     <Badge variant="outline" className="gap-1 border-dashed border-amber-300 text-xs font-medium text-amber-800 dark:border-amber-800 dark:text-amber-300">
-                      <Clock className="h-2.5 w-2.5" aria-hidden="true" />
+                      <ClockIcon className="h-2.5 w-2.5" aria-hidden="true" />
                       Stale
                     </Badge>
                   )}
@@ -780,7 +798,7 @@ export default function ListRenderer({
                     aria-pressed={idx === pinnedIdx}
                     disabled={idx === pinnedIdx}
                     onClick={(e) => { e.stopPropagation(); promote(idx); }}>
-                    <Star className={`h-3.5 w-3.5 ${idx === pinnedIdx ? "fill-current" : ""}`} />
+                    <StarIcon className={`h-3.5 w-3.5 ${idx === pinnedIdx ? "fill-current" : ""}`} />
                   </Button>
                 )}
                 <DropdownMenu>
@@ -792,14 +810,14 @@ export default function ListRenderer({
                     <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0"
                       aria-label={`More actions for ${item[titleField] || "Untitled entry"}`}
                       onClick={(e) => e.stopPropagation()}>
-                      <MoreHorizontal className="h-3.5 w-3.5" />
+                      <DotsThreeIcon className="h-3.5 w-3.5" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem
                       variant="destructive"
                       onSelect={() => removeItem(idx)}>
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <TrashIcon className="h-3.5 w-3.5" />
                       Remove
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -924,7 +942,7 @@ export default function ListRenderer({
                   );
                 })}
                 </HeaderActionSlotContext.Provider>
-                <EntryOrigin id={item.id} />
+                <EntryOrigin id={item.id} title={item[titleField]} />
                 </>
               )}
             </div>

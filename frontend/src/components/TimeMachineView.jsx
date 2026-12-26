@@ -1,39 +1,350 @@
-import { useEffect, useState } from "react";
-import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ArrowCounterClockwiseIcon,
+  CircleNotchIcon,
+  ClockCounterClockwiseIcon,
+} from "@phosphor-icons/react";
 
+import { EntityHistoryList } from "@/components/ProvenanceDrawer";
+import { TimelineScrubber, buildMilestones } from "@/components/TimelineScrubber";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { HistoryPanel } from "@/components/settings/HistoryPanel";
-import { listHistoryBatches } from "@/lib/api.js";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useToast } from "@/components/ui/use-toast";
+import {
+  getFileAsOf,
+  listHistory,
+  listHistoryBatches,
+  revertHistory,
+  undoHistoryBatch,
+} from "@/lib/api.js";
 import { formatShortDate, formatSourceLabel } from "@/lib/overviewMetrics.js";
+import { getAt, normalizeUi } from "@/renderers/paths";
+import { restoreChanges } from "@/components/settings/historyDiff";
+import { humanise, renderValue } from "@/components/proposalSummary";
+
+const showValue = (value) => renderValue(value ?? "") || "(empty)";
+const fieldLabel = (field) => {
+  const words = humanise(field);
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/** Flatten indexed entries from a section so single-entry history is reachable. */
+export function collectSectionEntries(pack, data) {
+  if (!pack || !data) return [];
+  const out = [];
+  const seen = new Set();
+  const visit = (nodes) => {
+    for (const node of nodes || []) {
+      if (node?.kind === "group") {
+        visit(node.sections);
+        continue;
+      }
+      if (node?.kind !== "list" || !Array.isArray(node.path)) continue;
+      const value = getAt(data, node.path);
+      if (!Array.isArray(value)) continue;
+      const titleField =
+        node.element?.fields?.find((f) => f.role === "title")?.name ||
+        node.element?.fields?.find((f) => f.identifier)?.name ||
+        "title";
+      for (const item of value) {
+        if (!item || typeof item !== "object" || !item.id || seen.has(item.id)) continue;
+        seen.add(item.id);
+        out.push({
+          id: String(item.id),
+          title: String(item[titleField] ?? item.title ?? item.name ?? item.id),
+          nodeTitle: node.title || "",
+        });
+      }
+    }
+  };
+  visit(normalizeUi(pack).sections);
+  return out;
+}
+
+/** Clean batch labels — no raw import: prefix, batch IDs or internal jargon. */
+export function describeBatch(batch, sectionTitles = {}) {
+  const origin = String(batch?.origin || "");
+  const written = String(batch?.written_by || batch?.proposed_by || batch?.source || "");
+  const isImport = origin === "imported" || origin === "import" || /^import:/i.test(written);
+  const isCurator = origin === "curator" || /curator/i.test(written);
+  const count = Number(batch?.entity_count ?? batch?.count ?? 0);
+  const sections = Array.isArray(batch?.sections)
+    ? batch.sections.map((s) => sectionTitles[s] || formatSourceLabel(s)).join(", ")
+    : "";
+  const stamp = formatShortDate(batch?.applied_at || batch?.created_at);
+  const meta = [
+    `${count} ${count === 1 ? "entry" : "entries"}`,
+    sections,
+    stamp ? `Saved ${stamp}` : "",
+    batch?.has_conflicts ? "Has later edits" : "Can be undone cleanly",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  if (isImport) {
+    const source = formatSourceLabel(written || batch?.source || "import");
+    return {
+      tag: "Import",
+      variant: "neutral",
+      title: `${source} import`,
+      actionLabel: "Undo import",
+      meta,
+    };
+  }
+  if (isCurator) {
+    return { tag: "Curator", variant: "clay", title: "Curator run", actionLabel: "Undo run", meta };
+  }
+  const clean = formatSourceLabel(written || origin || "assistant");
+  return { tag: "Assistant", variant: "verdigris", title: `${clean} run`, actionLabel: "Undo run", meta };
+}
+
+function summarizeDiff(groups) {
+  let bringBack = 0;
+  let changed = 0;
+  let removed = 0;
+  for (const group of groups || []) {
+    bringBack += group.back?.length || 0;
+    removed += group.removed?.length || 0;
+    for (const change of group.changed || []) changed += change.fields?.length || 0;
+  }
+  return { bringBack, changed, removed, total: bringBack + changed + removed };
+}
 
 /**
- * Wave 1B Time Machine workspace shell (#/history).
- * Full left-to-right Today-first visual timeline scrubber lands in Wave 3.
+ * Time Machine (#/history) — MYGIST-28 Wave 3.
+ *
+ * Timeline: Today-first visual milestone scrubber + as-of diff preview and
+ * reversible section/entry restore. Imports & runs: applied batches with
+ * 1-click undo and a 409 subsequent-edits conflict prompt.
  */
 export function TimeMachineView({ packs = [], onRestored }) {
-  const enabledPacks = packs.filter((p) => p.enabled !== false);
-  const [selectedSection, setSelectedSection] = useState(
-    () => enabledPacks[0]?.key || "profile",
+  const { toast } = useToast();
+  const enabledPacks = useMemo(
+    () => (packs || []).filter((p) => p.enabled !== false),
+    [packs],
   );
+  const preferredSection = useCallback(
+    (list) => list.find((p) => p.key === "projects")?.key || list[0]?.key || "profile",
+    [],
+  );
+  const [section, setSection] = useState(() => preferredSection(enabledPacks));
+  const [tab, setTab] = useState("timeline");
+
+  const [history, setHistory] = useState([]);
+  const [currentData, setCurrentData] = useState({});
+  const [timelineLoading, setTimelineLoading] = useState(true);
+  const [timelineError, setTimelineError] = useState(null);
+  const [selectedIndex, setSelectedIndex] = useState(1);
+  const [previewData, setPreviewData] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState(null);
+  const [restoring, setRestoring] = useState(false);
+
   const [batches, setBatches] = useState([]);
+  const [batchesLoading, setBatchesLoading] = useState(true);
+  const [batchesError, setBatchesError] = useState(null);
+  const [batchBusy, setBatchBusy] = useState(null);
+  const [conflict, setConflict] = useState(null);
+  const [forcing, setForcing] = useState(false);
+  const [entityId, setEntityId] = useState("");
+
+  const pack = useMemo(
+    () => (packs || []).find((p) => p.key === section),
+    [packs, section],
+  );
+  const sectionTitles = useMemo(
+    () => Object.fromEntries((packs || []).map((p) => [p.key, p.title || p.key])),
+    [packs],
+  );
+  const activePack = enabledPacks.find((p) => p.key === section) || enabledPacks[0];
+
+  const loadTimeline = useCallback(async () => {
+    setTimelineLoading(true);
+    setTimelineError(null);
+    try {
+      const [rows, current] = await Promise.all([
+        listHistory(section).catch(() => []),
+        getFileAsOf(section).catch(() => null),
+      ]);
+      setHistory(Array.isArray(rows) ? rows : []);
+      setCurrentData(current?.data && typeof current.data === "object" ? current.data : {});
+    } catch (err) {
+      setTimelineError(err?.detail || err?.message || "Could not load timeline.");
+      setHistory([]);
+      setCurrentData({});
+    } finally {
+      setTimelineLoading(false);
+    }
+  }, [section]);
+
+  const loadBatches = useCallback(async () => {
+    setBatchesLoading(true);
+    setBatchesError(null);
+    try {
+      const rows = await listHistoryBatches(25);
+      setBatches(Array.isArray(rows) ? rows : []);
+    } catch (err) {
+      setBatchesError(err?.detail || err?.message || "Could not load imports and runs.");
+      setBatches([]);
+    } finally {
+      setBatchesLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
+    loadTimeline();
+  }, [loadTimeline]);
+
+  useEffect(() => {
+    loadBatches();
+  }, [loadBatches]);
+
+  useEffect(() => {
+    if (enabledPacks.length && !enabledPacks.some((p) => p.key === section)) {
+      setSection(preferredSection(enabledPacks));
+    }
+  }, [enabledPacks, section, preferredSection]);
+
+  useEffect(() => {
+    setSelectedIndex(1);
+    setPreviewData(null);
+    setPreviewError(null);
+  }, [section]);
+
+  const milestones = useMemo(() => buildMilestones(history), [history]);
+  const activeIndex = Math.max(0, Math.min(milestones.length - 1, selectedIndex));
+  const activeMilestone = milestones[activeIndex] || milestones[0];
+  const isLive = activeMilestone?.kind === "live";
+
+  useEffect(() => {
+    if (!activeMilestone || isLive) {
+      setPreviewData(null);
+      setPreviewError(null);
+      setPreviewLoading(false);
+      return undefined;
+    }
     let cancelled = false;
-    listHistoryBatches(10)
-      .then((rows) => {
-        if (!cancelled) setBatches(Array.isArray(rows) ? rows : []);
+    setPreviewLoading(true);
+    setPreviewError(null);
+    getFileAsOf(section, activeMilestone.asOf)
+      .then((res) => {
+        if (cancelled) return;
+        setPreviewData(res?.data && typeof res.data === "object" ? res.data : {});
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (cancelled) return;
+        setPreviewData(null);
+        setPreviewError(err?.detail || err?.message || "Could not load this snapshot.");
+      })
+      .finally(() => {
+        if (!cancelled) setPreviewLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [activeMilestone?.key, isLive, section, activeMilestone?.asOf]);
 
-  const activePack = enabledPacks.find((p) => p.key === selectedSection) || enabledPacks[0];
+  const snapshotData = isLive ? currentData : previewData;
+  const diffGroups = useMemo(() => {
+    if (isLive || !snapshotData || !pack) return [];
+    try {
+      return restoreChanges(pack, currentData || {}, snapshotData || {});
+    } catch {
+      return [];
+    }
+  }, [isLive, snapshotData, pack, currentData]);
+  const diffSummary = useMemo(() => summarizeDiff(diffGroups), [diffGroups]);
+
+  const entries = useMemo(() => collectSectionEntries(pack, currentData), [pack, currentData]);
+  useEffect(() => {
+    if (!entries.some((e) => e.id === entityId)) {
+      setEntityId(entries[0]?.id || "");
+    }
+  }, [entries, entityId]);
+  const activeEntity = entries.find((e) => e.id === entityId) || null;
+
+  const restoreSnapshot = async () => {
+    if (!activeMilestone?.historyId) return;
+    setRestoring(true);
+    try {
+      await revertHistory(section, activeMilestone.historyId);
+      toast({
+        title: "Snapshot restored",
+        description: `${sectionTitles[section] || activePack?.title || section} is back to ${activeMilestone.title}. This is itself undoable.`,
+        variant: "success",
+      });
+      onRestored?.(section);
+      setSelectedIndex(0);
+      await loadTimeline();
+    } catch (err) {
+      toast({
+        title: "Restore failed",
+        description: err?.detail || err?.message || "Nothing was changed. Try again in a moment.",
+        variant: "destructive",
+      });
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  const finishBatchUndo = async (batch, result) => {
+    const touched = Array.isArray(batch?.sections) ? batch.sections : [];
+    touched.forEach((s) => onRestored?.(s));
+    toast({
+      title: batch?.origin === "curator" ? "Run undone" : "Import undone",
+      description: `Restored ${result?.reverted_entities?.length ?? batch?.entity_count ?? 0} entries.`,
+      variant: "success",
+    });
+    await Promise.all([loadBatches(), loadTimeline()]);
+  };
+
+  const undoBatch = async (batch, { force = false } = {}) => {
+    const batchId = batch?.batch_id || batch?.id;
+    if (!batchId) return;
+    if (force) setForcing(true);
+    else setBatchBusy(batchId);
+    try {
+      const result = await undoHistoryBatch(batchId, { force });
+      setConflict(null);
+      await finishBatchUndo(batch, result);
+    } catch (err) {
+      if ((err?.status === 409 || err?.code === "subsequent_edits_conflict") && !force) {
+        setConflict({
+          batch,
+          conflicts: Array.isArray(err.conflicts) ? err.conflicts : [],
+        });
+      } else {
+        toast({
+          title: force ? "Force undo failed" : "Undo failed",
+          description: err?.detail || err?.message || "Nothing was changed. Try again in a moment.",
+          variant: "destructive",
+        });
+      }
+    } finally {
+      setBatchBusy(null);
+      setForcing(false);
+    }
+  };
 
   return (
-    <div data-slot="time-machine-page" className="space-y-5">
+    <div data-slot="time-machine-page" className="space-y-4">
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <ClockCounterClockwiseIcon
@@ -46,68 +357,341 @@ export function TimeMachineView({ packs = [], onRestored }) {
             Time Machine
           </h1>
         </div>
-        <p className="max-w-prose text-[13.5px] text-muted-foreground">
-          Browse section snapshots and recent imports. Restoring a snapshot is always reversible.
+        <p className="max-w-prose text-[13.5px] leading-[1.4] text-muted-foreground">
+          Browse earlier snapshots of your persona or undo a past import cleanly.
         </p>
       </div>
 
-      {batches.length > 0 && (
-        <section
-          aria-label="Recent imports and runs"
-          className="rounded-lg border border-border bg-card"
-        >
-          <div className="border-b border-border px-4 py-3">
-            <h2 className="text-sm font-semibold text-foreground">Recent imports &amp; runs</h2>
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList indicator data-slot="timemachine-tabs">
+          <TabsTrigger
+            value="timeline"
+            className="h-11 min-w-11 shrink-0 gap-1.5 rounded-none bg-transparent px-3 text-[12.5px] text-muted-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground sm:px-4"
+          >
+            Timeline
+          </TabsTrigger>
+          <TabsTrigger
+            value="batches"
+            className="h-11 min-w-11 shrink-0 gap-1.5 rounded-none bg-transparent px-3 text-[12.5px] text-muted-foreground data-[state=active]:bg-transparent data-[state=active]:text-foreground sm:px-4"
+          >
+            Imports &amp; runs
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {tab === "timeline" && (
+        <div data-slot="timeline-panel" className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="tm-section" className="text-xs font-medium">
+                Section
+              </Label>
+              <Select value={section} onValueChange={setSection}>
+                <SelectTrigger id="tm-section" className="w-full min-w-[180px] sm:w-auto">
+                  <SelectValue placeholder="Choose a section" />
+                </SelectTrigger>
+                <SelectContent>
+                  {enabledPacks.map((p) => (
+                    <SelectItem key={p.key} value={p.key}>
+                      {p.title || p.key}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {timelineLoading && (
+              <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
+                <CircleNotchIcon size={14} weight="regular" className="animate-spin" aria-hidden="true" />
+                Loading snapshots…
+              </p>
+            )}
           </div>
-          <ul className="divide-y divide-border">
-            {batches.map((b, idx) => (
-              <li
-                key={b.batch_id || b.id || idx}
-                className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-[13px]"
+
+          {timelineError && (
+            <p role="alert" className="text-sm text-destructive">
+              {timelineError}
+            </p>
+          )}
+
+          <TimelineScrubber
+            milestones={milestones}
+            selectedIndex={activeIndex}
+            onSelect={setSelectedIndex}
+          />
+
+          <section
+            data-slot="snapshot-diff-card"
+            aria-label="Snapshot comparison"
+            className="space-y-3 rounded-lg border border-border bg-card p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p
+                role="status"
+                aria-live="polite"
+                className="text-xs font-medium leading-[1.35] text-foreground tabular-nums"
               >
-                <div className="flex items-center gap-2.5">
-                  <Badge variant="neutral">Import</Badge>
-                  <span className="font-medium text-foreground">
-                    {formatSourceLabel(b.source || b.client)}
-                  </span>
+                Comparing {isLive ? "Today" : activeMilestone?.title || "snapshot"} with Today ·{" "}
+                {isLive ? 0 : diffSummary.total}{" "}
+                {!isLive && diffSummary.total === 1 ? "difference" : "differences"}
+              </p>
+              {!isLive && !previewLoading && !previewError && (
+                <Badge variant="neutral" className="tabular-nums">
+                  {diffSummary.bringBack} bring back · {diffSummary.changed} change · {diffSummary.removed} remove
+                </Badge>
+              )}
+            </div>
+
+            {previewLoading && (
+              <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+                <CircleNotchIcon size={15} weight="regular" className="animate-spin" aria-hidden="true" />
+                Loading snapshot…
+              </p>
+            )}
+            {previewError && (
+              <p role="alert" className="text-sm text-destructive">
+                {previewError}
+              </p>
+            )}
+
+            {!previewLoading && !previewError && isLive && (
+              <p className="text-sm text-muted-foreground">
+                This is your live persona. Choose an earlier milestone to preview differences before restoring.
+              </p>
+            )}
+
+            {!previewLoading && !previewError && !isLive && diffGroups.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                This snapshot matches your live persona. Nothing would change.
+              </p>
+            )}
+
+            {!previewLoading && !previewError && !isLive && diffGroups.length > 0 && (
+              <div className="space-y-3 rounded-[var(--r-inset)] bg-secondary px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--border)]">
+                {diffGroups.map((group, gi) => (
+                  <div key={`${group.title}-${gi}`} className="space-y-1.5">
+                    <p className="text-xs font-medium leading-[1.35] text-foreground">{group.title}</p>
+                    <div className="space-y-1">
+                      {group.back.map((name) => (
+                        <p key={`b:${name}`} className="flex flex-wrap items-center gap-2 text-xs leading-[1.35] text-muted-foreground">
+                          <Badge variant="success">Bring back</Badge>
+                          <span className="break-words [overflow-wrap:anywhere] text-foreground">{name}</span>
+                        </p>
+                      ))}
+                      {group.removed.map((name) => (
+                        <p key={`r:${name}`} className="flex flex-wrap items-center gap-2 text-xs leading-[1.35] text-muted-foreground">
+                          <Badge variant="destructive">Remove</Badge>
+                          <span className="break-words [overflow-wrap:anywhere] text-foreground">{name}</span>
+                        </p>
+                      ))}
+                      {group.changed.map((change, ci) => (
+                        <div key={`c:${change.name || ci}`} className="space-y-1">
+                          {change.name && (
+                            <p className="text-xs font-medium leading-[1.35] text-foreground">{change.name}</p>
+                          )}
+                          {change.fields.map((field) => (
+                            <p key={`${field.field}`} className="flex flex-wrap items-center gap-2 text-xs leading-[1.35] text-muted-foreground">
+                              <Badge variant="warning">Change</Badge>
+                              <span className="break-words [overflow-wrap:anywhere]">
+                                <span className="font-medium text-foreground">{fieldLabel(field.field)}:</span>{" "}
+                                <span className="line-through">{showValue(field.from)}</span>{" "}
+                                <span aria-hidden="true">→</span>{" "}
+                                <span className="sr-only">becomes</span>{" "}
+                                <span className="font-medium text-foreground">{showValue(field.to)}</span>
+                              </span>
+                            </p>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+              <p className="text-xs leading-[1.35] text-muted-foreground">
+                {isLive
+                  ? "Live view · nothing to restore"
+                  : activeMilestone?.historyId
+                    ? "Preview only · Nothing changes until you restore."
+                    : "Point-in-time preview · no saved version to restore here."}
+              </p>
+              {!isLive && activeMilestone?.historyId && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={restoring || previewLoading || diffSummary.total === 0}
+                  onClick={restoreSnapshot}
+                >
+                  {restoring ? (
+                    <CircleNotchIcon size={14} weight="regular" className="animate-spin" aria-hidden="true" />
+                  ) : (
+                    <ArrowCounterClockwiseIcon size={14} weight="regular" aria-hidden="true" />
+                  )}
+                  Restore this snapshot
+                </Button>
+              )}
+            </div>
+          </section>
+
+          <section
+            data-slot="timeline-entry-history"
+            aria-labelledby="tm-entry-history-heading"
+            className="space-y-3 rounded-lg border border-border bg-card p-4"
+          >
+            <div className="space-y-1">
+              <h2 id="tm-entry-history-heading" className="text-[14.5px] font-semibold leading-[1.3] text-foreground">
+                Entry history
+              </h2>
+              <p className="text-xs leading-[1.4] text-muted-foreground">
+                Inspect one entry&apos;s revisions, field differences, and restore it individually.
+              </p>
+            </div>
+            {entries.length > 0 ? (
+              <>
+                <div className="max-w-sm space-y-1.5">
+                  <Label htmlFor="tm-entry" className="text-xs font-medium">
+                    Entry
+                  </Label>
+                  <Select value={entityId} onValueChange={setEntityId}>
+                    <SelectTrigger id="tm-entry" className="w-full">
+                      <SelectValue placeholder="Choose an entry" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {entries.map((entry) => (
+                        <SelectItem key={entry.id} value={entry.id}>
+                          {entry.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-                <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                  {b.entity_count ?? b.count ?? 0} entries
-                  {b.applied_at ? ` · ${formatShortDate(b.applied_at)}` : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+                {entityId && (
+                  <EntityHistoryList
+                    entityId={entityId}
+                    title={activeEntity?.title || null}
+                    onReverted={(fileType) => {
+                      onRestored?.(fileType || section);
+                      loadTimeline();
+                    }}
+                  />
+                )}
+              </>
+            ) : (
+              <EmptyState>
+                No indexed entries in this section yet. Entries appear here once they have been saved.
+              </EmptyState>
+            )}
+          </section>
+        </div>
       )}
 
-      {enabledPacks.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Choose section history">
-            {enabledPacks.map((pack) => (
-              <Button
-                key={pack.key}
-                variant={pack.key === activePack?.key ? "default" : "secondary"}
-                size="sm"
-                onClick={() => setSelectedSection(pack.key)}
-              >
-                {pack.title || pack.key}
+      {tab === "batches" && (
+        <div data-slot="batches-panel" className="space-y-3">
+          {batchesLoading && (
+            <p role="status" className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+              <CircleNotchIcon size={15} weight="regular" className="animate-spin" aria-hidden="true" />
+              Loading imports and runs…
+            </p>
+          )}
+          {batchesError && (
+            <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+              <span>{batchesError}</span>
+              <Button variant="secondary" size="sm" onClick={loadBatches}>
+                Try again
               </Button>
-            ))}
-          </div>
-
-          {activePack && (
-            <div className="rounded-lg border border-border bg-card p-4">
-              <HistoryPanel
-                fixedSection={activePack.key}
-                sectionTitle={activePack.title || activePack.key}
-                pack={activePack}
-                onRestored={onRestored}
-              />
+            </div>
+          )}
+          {!batchesLoading && !batchesError && batches.length === 0 && (
+            <EmptyState>
+              No imports or runs yet. Applied imports and Curator runs appear here so you can undo them cleanly.
+            </EmptyState>
+          )}
+          {!batchesLoading && batches.length > 0 && (
+            <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+              {batches.map((batch) => {
+                const described = describeBatch(batch, sectionTitles);
+                const batchId = batch.batch_id || batch.id;
+                const busy = batchBusy === batchId;
+                return (
+                  <div
+                    key={batchId}
+                    data-slot="batch-row"
+                    className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:flex-nowrap"
+                  >
+                    <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                      <Badge variant={described.variant} mark className="mt-0.5 shrink-0">
+                        {described.tag}
+                      </Badge>
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="break-words text-[13.5px] font-medium leading-[1.35] text-foreground">
+                          {described.title}
+                        </p>
+                        <p className="break-words text-xs leading-[1.35] text-muted-foreground tabular-nums">
+                          {described.meta}
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={busy || forcing}
+                      onClick={() => undoBatch(batch)}
+                      className="w-full shrink-0 sm:w-auto"
+                    >
+                      {busy ? (
+                        <CircleNotchIcon size={14} weight="regular" className="animate-spin" aria-hidden="true" />
+                      ) : (
+                        <ArrowCounterClockwiseIcon size={14} weight="regular" aria-hidden="true" />
+                      )}
+                      {described.actionLabel}
+                    </Button>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
       )}
+
+      <Dialog open={conflict !== null} onOpenChange={(open) => !open && !forcing && setConflict(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Some entries changed after this run</DialogTitle>
+            <DialogDescription>
+              Later edits exist for entries this batch touched. Undoing anyway will overwrite those later changes.
+            </DialogDescription>
+          </DialogHeader>
+          {conflict?.conflicts?.length > 0 && (
+            <ul className="space-y-1.5 rounded-[var(--r-inset)] bg-warning-tint px-3 py-2.5 text-xs leading-[1.4] text-warning-ink">
+              {conflict.conflicts.map((item, idx) => (
+                <li key={`${item.entity_id || idx}`} className="flex flex-wrap items-center gap-1.5">
+                  <Badge variant="warning">Later edit</Badge>
+                  <span>
+                    {sectionTitles[item.file_type] || formatSourceLabel(item.file_type)}
+                    {item.latest_at ? ` · changed ${formatShortDate(item.latest_at)}` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <DialogFooter className="gap-2">
+            <Button variant="secondary" disabled={forcing} onClick={() => setConflict(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={forcing}
+              onClick={() => conflict?.batch && undoBatch(conflict.batch, { force: true })}
+            >
+              {forcing ? (
+                <CircleNotchIcon size={14} weight="regular" className="animate-spin" aria-hidden="true" />
+              ) : null}
+              Force undo
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

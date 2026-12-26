@@ -10,7 +10,7 @@
  * something copyable: the command, the deeplink, or the address.
  */
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, ExternalLink } from "lucide-react";
+import { CheckIcon, CopyIcon, ArrowSquareOutIcon } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -69,9 +69,9 @@ export function CopyButton({ value, label, children, variant = "outline" }) {
       }}
     >
       {copied ? (
-        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+        <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
       ) : (
-        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+        <CopyIcon className="h-3.5 w-3.5" aria-hidden="true" />
       )}
       {children && <span className="ml-1.5">{copied ? "Copied" : children}</span>}
     </Button>
@@ -110,7 +110,7 @@ export function Steps({ items }) {
     <ol className="space-y-2 text-sm">
       {items.map((item, i) => (
         <li key={i} className="flex gap-3">
-          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium">
+          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm bg-muted text-xs font-medium">
             {i + 1}
           </span>
           <span className="leading-relaxed text-muted-foreground">{item}</span>
@@ -135,7 +135,7 @@ export function InstallCard({ client, url }) {
           <Button asChild>
             <a href={payload}>
               Add to {client.name}
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              <ArrowSquareOutIcon className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           </Button>
           {/* Some browsers refuse to hand a custom scheme to an application

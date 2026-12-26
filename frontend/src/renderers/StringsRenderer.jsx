@@ -25,7 +25,7 @@
 // `item_control` and its default "tag"; v2 spells the default "chips", which is
 // what ArrayInput actually renders, and no shipped pack declares it (all five
 // declarations are "input"), so nothing depends on the old spelling.
-import { Plus, Trash2 } from "lucide-react";
+import { PlusIcon, TrashIcon } from "@phosphor-icons/react";
 
 import { ArrayInput } from "@/components/ArrayInput";
 import { Button } from "@/components/ui/button";
@@ -82,7 +82,7 @@ export function StringsRenderer({ node, items, onItems }) {
             aria-label={`Remove ${singular(node)} ${i + 1}`}
             onClick={() => removeAt(i)}
           >
-            <Trash2 className="h-4 w-4" />
+            <TrashIcon className="h-4 w-4" />
           </Button>
         </div>
       ))}
@@ -95,7 +95,7 @@ export function StringsRenderer({ node, items, onItems }) {
         className="h-8 w-full border-dashed"
         onClick={() => onItems([...list, ""])}
       >
-        <Plus className="h-3.5 w-3.5" />
+        <PlusIcon className="h-3.5 w-3.5" />
         Add {singular(node)}
       </Button>
     </div>

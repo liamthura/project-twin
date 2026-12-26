@@ -8,8 +8,16 @@ import {
 } from "@phosphor-icons/react";
 
 import { FOCUS_RING } from "@/components/controls";
+import { BringYourMemory } from "@/components/BringYourMemory";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { StatTile } from "@/components/ui/stat-tile";
 import { SwapActionButton } from "@/components/ui/swap-action-button";
 import {
@@ -43,6 +51,8 @@ export function OverviewPage({
   onDataLoaded,
   onPreviewAssistant,
   initialMode,
+  routingEnabled = false,
+  onImported,
 }) {
   const [digest, setDigest] = useState(null);
   const [quarantinedRows, setQuarantinedRows] = useState([]);
@@ -55,6 +65,7 @@ export function OverviewPage({
 
   const [modeOverride, setModeOverride] = useState(initialMode ?? null);
   const [curatorDoneText, setCuratorDoneText] = useState("All clean");
+  const [importOpen, setImportOpen] = useState(false);
 
   const loadOverview = useCallback(async () => {
     const [
@@ -262,7 +273,7 @@ export function OverviewPage({
           <div className="mt-4 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
             <Button
               variant="default"
-              onClick={() => onNavigate?.("mcp", "portability")}
+              onClick={() => setImportOpen(true)}
               className="w-full sm:w-auto"
             >
               <UploadSimpleIcon size={15} weight="regular" aria-hidden="true" />
@@ -285,6 +296,37 @@ export function OverviewPage({
               Build profile
             </Button>
           </div>
+          <p
+            data-slot="overview-connection-check"
+            className="mt-3 text-xs leading-[1.4] text-muted-foreground"
+          >
+            Connection check ·{" "}
+            {watchtower?.connection?.state === "connected"
+              ? `Watchtower sees ${watchtower.connection.name || "an assistant"} connected.`
+              : watchtower?.connection?.state === "waiting"
+                ? `Watchtower sees ${watchtower.connection.name || "a connection"} waiting for its first call.`
+                : "Watchtower sees no assistant calls yet."}
+          </p>
+          <Dialog open={importOpen} onOpenChange={setImportOpen}>
+            <DialogContent className="max-h-[86dvh] overflow-y-auto sm:max-w-xl">
+              <DialogHeader>
+                <DialogTitle>Import memory or MyGist Card</DialogTitle>
+                <DialogDescription>
+                  Bring saved memories into Review. Nothing is approved or saved to your persona automatically.
+                </DialogDescription>
+              </DialogHeader>
+              <BringYourMemory
+                routingEnabled={routingEnabled}
+                onImported={onImported}
+                onOpenReview={() => {
+                  setImportOpen(false);
+                  onNavigate?.("review", null);
+                }}
+                hideHeading
+                embedded
+              />
+            </DialogContent>
+          </Dialog>
         </section>
       ) : (
         <div data-slot="overview-active" className="space-y-3.5">

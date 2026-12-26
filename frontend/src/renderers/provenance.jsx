@@ -10,6 +10,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { Button } from "@/components/ui/button";
 import { getProvenance, keepEntry, proposalsFor } from "@/lib/api.js";
 import { formatDateLabel } from "./isoDate";
+import { formatSourceLabel } from "@/lib/overviewMetrics.js";
 
 export const ProvenanceContext = createContext(null);
 
@@ -60,13 +61,39 @@ function who({ by, via }) {
   return via === "review" ? `${name} via Review` : name;
 }
 
+export function isAiOrImported(record) {
+  if (!record) return false;
+  if (["imported", "agent_proposed", "curator"].includes(record.origin)) return true;
+  return record.added?.via === "review" || record.changed?.via === "review";
+}
+
+export function provenanceTag(record) {
+  if (!record) return null;
+  const who = record.added?.by || record.changed?.by || "";
+  const clean = who ? formatSourceLabel(who) : "";
+  if (record.origin === "imported") {
+    return { label: clean ? `Imported · ${clean}` : "Imported", variant: "clay" };
+  }
+  if (record.origin === "curator") return { label: "Curator", variant: "clay" };
+  if (
+    record.origin === "agent_proposed" ||
+    record.added?.via === "review" ||
+    record.changed?.via === "review"
+  ) {
+    return { label: clean ? `Proposed · ${clean}` : "Proposed", variant: "clay" };
+  }
+  return { label: "You", variant: "neutral" };
+}
+
 // The line under an opened entry's fields.
-export function EntryOrigin({ id }) {
+export function EntryOrigin({ id, title = null }) {
   const { record, keep } = useEntryProvenance(id);
+  const ctx = useContext(ProvenanceContext);
+  const openHistory = ctx?.openEntryHistory;
   const [why, setWhy] = useState(null); // null closed, [] loading/empty, [...]
   const [keeping, setKeeping] = useState(false);
-  if (!record) return null;
-  const { added, changed, updated_at: updated, kept_at: kept, checked, stale } = record;
+  if (!record && !openHistory) return null;
+  const { added, changed, updated_at: updated, kept_at: kept, checked, stale } = record || {};
 
   const parts = [];
   if (added) parts.push(`Added by ${who(added)}, ${formatDateLabel(added.at)}`);
@@ -85,7 +112,20 @@ export function EntryOrigin({ id }) {
 
   return (
     <div data-entry-origin className="space-y-2 px-4 pb-3 text-xs text-muted-foreground sm:px-9">
-      {stale && (
+      {openHistory && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            data-entry-history-trigger=""
+            aria-label={`History for ${title || id}`}
+            onClick={() => openHistory(id, title)}
+          >
+            History
+          </Button>
+        </div>
+      )}
+      {record && stale && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="text-foreground">Unchanged since {formatDateLabel(checked)}.</span>
           <Button

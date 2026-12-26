@@ -19,7 +19,7 @@
  * server-side, and `useListItems.addItem` appends bare objects too.
  */
 import { useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircleIcon } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -83,7 +83,7 @@ export function StepComplete({ added, report, onAdd, onDone }) {
     <div className="space-y-8">
       <div className="space-y-2">
         <div className="flex items-center gap-2">
-          <CheckCircle2 className="h-5 w-5 text-success" aria-hidden="true" />
+          <CheckCircleIcon className="h-5 w-5 text-success" aria-hidden="true" />
           <h1 className="text-2xl font-semibold tracking-tight">That&apos;s the basics</h1>
         </div>
         <p className="max-w-prose text-muted-foreground">{line}</p>

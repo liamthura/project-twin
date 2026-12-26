@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { CaretDownIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { FAQ } from "./content";
 import { Section, SectionHeader } from "./primitives";
@@ -55,7 +55,7 @@ function FaqItem({ item }) {
           <span className="text-[17px] font-medium text-foreground">
             {item.q}
           </span>
-          <ChevronDown
+          <CaretDownIcon
             aria-hidden="true"
             className={cn(
               "mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-medium [transition-timing-function:var(--ease-out-strong)] motion-reduce:transition-none",

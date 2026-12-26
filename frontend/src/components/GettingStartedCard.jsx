@@ -23,7 +23,7 @@
  * it was.
  */
 import { useEffect, useState } from "react";
-import { Check, Clock, Copy, X } from "lucide-react";
+import { CheckIcon, ClockIcon, CopyIcon, XIcon } from "@phosphor-icons/react";
 
 import { DISMISSED_KEY } from "@/components/AddEmailBanner";
 import { Button } from "@/components/ui/button";
@@ -43,13 +43,13 @@ const BASICS = ["name", "preferred_name", "current_role", "organisation", "locat
 // A tick when done, a clock while waiting, else the step's number: ringed in
 // the primary colour when it is the next one.
 function Mark({ done, waiting, next, n }) {
-  if (done) return <Check className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />;
-  if (waiting) return <Clock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />;
+  if (done) return <CheckIcon className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />;
+  if (waiting) return <ClockIcon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />;
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-medium tabular-nums ring-1",
+        "flex h-4 w-4 shrink-0 items-center justify-center rounded-sm text-[11px] font-medium leading-[1.3] tabular-nums ring-1",
         next ? "text-primary ring-primary" : "text-muted-foreground ring-border",
       )}
     >
@@ -137,7 +137,7 @@ export function GettingStartedCard({
       action: readOnly
         ? { label: "Change access", run: () => onOpenSettings?.("connections") }
         : connected
-          ? { label: copied ? "Copied" : "Copy prompt", icon: copied ? Check : Copy, run: copyPrompt, guide: "copy-prompt" }
+          ? { label: copied ? "Copied" : "Copy prompt", icon: copied ? CheckIcon : CopyIcon, run: copyPrompt, guide: "copy-prompt" }
           : null,
     },
   ];
@@ -169,7 +169,7 @@ export function GettingStartedCard({
       <Card className="mb-6">
         <CardContent className="space-y-3 p-4">
           <div className="flex items-start gap-3">
-            <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+            <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
             <div className="min-w-0 flex-1 space-y-0.5">
               <p className="text-sm font-medium">You&apos;re set up</p>
               <p className="text-sm text-muted-foreground">
@@ -220,7 +220,7 @@ export function GettingStartedCard({
             aria-label="Hide getting started"
             onClick={dismiss}
           >
-            <X className="h-4 w-4" />
+            <XIcon className="h-4 w-4" />
           </Button>
         </div>
 

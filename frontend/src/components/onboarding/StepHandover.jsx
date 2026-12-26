@@ -9,7 +9,7 @@
  * returning reader may already have some, then reading, then the paste hint.
  */
 import { useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 import { atStart } from "@/lib/watchtower.js";
@@ -71,7 +71,7 @@ export function StepHandover({ client, report, onReview, onTypeMyself, onLater }
               // status does not ask for a paste of nothing.
               onClick={async () => setCopied(await copyText(AUTOFILL_PROMPT))}
             >
-              {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+              {copied ? <CheckIcon className="h-4 w-4" aria-hidden="true" /> : <CopyIcon className="h-4 w-4" aria-hidden="true" />}
               {copied ? "Copied" : "Copy prompt"}
             </Button>
           )}

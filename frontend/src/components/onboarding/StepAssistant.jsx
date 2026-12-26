@@ -19,7 +19,7 @@ export const OTHER_CLIENT = { id: "other", name: "Something else", kind: "other"
 // so a phone is told so rather than left to find out on the next screen.
 const onPhone = () => !!globalThis.matchMedia?.("(pointer: coarse) and (max-width: 639px)")?.matches;
 
-export function StepAssistant({ onChoose, onTypeMyself, onSkip }) {
+export function StepAssistant({ onChoose, onTypeMyself, onSkip, onImportMemory }) {
   return (
     <div className="space-y-6">
       <div className="space-y-2">
@@ -35,7 +35,12 @@ export function StepAssistant({ onChoose, onTypeMyself, onSkip }) {
         </p>
       )}
       <ClientPicker clients={[...INSTALLABLE_CLIENTS, OTHER_CLIENT]} onChoose={onChoose} />
-      <div className="flex flex-wrap gap-x-6 gap-y-2">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        {onImportMemory && (
+          <Button variant="secondary" size="sm" onClick={onImportMemory}>
+            Import memory or MyGist Card
+          </Button>
+        )}
         <Button variant="link" className="tap-target h-auto p-0 text-muted-foreground" onClick={onTypeMyself}>
           I'll type it myself
         </Button>

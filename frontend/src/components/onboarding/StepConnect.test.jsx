@@ -4,11 +4,13 @@ import userEvent from "@testing-library/user-event";
 
 const getInstanceMock = vi.hoisted(() => vi.fn());
 const createTokenMock = vi.hoisted(() => vi.fn());
+const getMcpCapabilitiesMock = vi.hoisted(() => vi.fn());
 const startTourMock = vi.hoisted(() => vi.fn(async () => false));
 vi.mock("@/lib/api.js", async (importOriginal) => ({
   ...(await importOriginal()),
   getInstance: getInstanceMock,
   createToken: createTokenMock,
+  getMcpCapabilities: getMcpCapabilitiesMock,
   mcpUrl: () => "https://example.test/mcp",
 }));
 vi.mock("@/lib/guide.js", () => ({ startTour: startTourMock }));
@@ -31,6 +33,9 @@ const renderStep = (props = {}) =>
 beforeEach(() => {
   getInstanceMock.mockReset().mockResolvedValue({ mcp_oauth: true });
   createTokenMock.mockReset().mockResolvedValue({ token: "mg_secret_value" });
+  getMcpCapabilitiesMock.mockReset().mockResolvedValue({
+    skills: [{ name: "prime" }, { name: "propose" }, { name: "review" }],
+  });
   startTourMock.mockClear();
 });
 
@@ -112,5 +117,14 @@ describe("StepConnect", () => {
     expect(screen.queryByText("Waiting for your assistant to connect…")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "I've copied it" }));
     expect(screen.getByText("Waiting for your assistant to connect…")).toBeInTheDocument();
+  });
+
+  it("shows a plain connection check with MCP, Skills ready and live Watchtower activity, without protocol dates", async () => {
+    renderStep({ report: report("connected", { name: "my assistant" }) });
+    expect(await screen.findByText("Connection check")).toBeInTheDocument();
+    expect(await screen.findByText("3 skills ready")).toBeInTheDocument();
+    expect(screen.getByText("MCP")).toBeInTheDocument();
+    expect(screen.getByText(/live activity confirmed/i)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/2026-07-28|2025-11-25/);
   });
 });

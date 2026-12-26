@@ -13,7 +13,7 @@
  * change their mind.
  */
 import { useEffect, useState } from "react";
-import { Mail, X } from "lucide-react";
+import { EnvelopeSimpleIcon, XIcon } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 import { getSession, isPlaceholderEmail } from "@/lib/session.js";
@@ -61,7 +61,7 @@ export function AddEmailBanner({ onAddEmail }) {
     // a choice, which is what it was. Centring is also what every other
     // row-with-a-button in the app does (see settings/AccountPanel).
     <div className="flex items-center gap-3 rounded-lg border bg-muted/40 px-3 py-2 text-sm">
-      <Mail className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <EnvelopeSimpleIcon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         {/* One line on a phone, where the sentence took three and pushed the
             page's first field below the fold. */}
@@ -83,7 +83,7 @@ export function AddEmailBanner({ onAddEmail }) {
           aria-label="Dismiss"
           className="text-muted-foreground hover:text-foreground"
         >
-          <X className="h-4 w-4" aria-hidden="true" />
+          <XIcon className="h-4 w-4" aria-hidden="true" />
         </Button>
       </div>
     </div>
