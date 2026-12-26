@@ -7,7 +7,6 @@ import {
   UserIcon,
 } from "@phosphor-icons/react";
 
-import { FOCUS_RING } from "@/components/controls";
 import { BringYourMemory } from "@/components/BringYourMemory";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -63,7 +62,6 @@ export function OverviewPage({
   const [watchtower, setWatchtower] = useState(null);
   const [loaded, setLoaded] = useState(false);
 
-  const [modeOverride, setModeOverride] = useState(initialMode ?? null);
   const [curatorDoneText, setCuratorDoneText] = useState("All clean");
   const [importOpen, setImportOpen] = useState(false);
 
@@ -150,7 +148,7 @@ export function OverviewPage({
 
   // Honest Waiting default when account is genuinely empty (never fake 0% charts)
   const effectiveMode =
-    modeOverride ?? (loaded && metrics.isEmptyAccount ? "waiting" : "active");
+    initialMode ?? (loaded && metrics.isEmptyAccount ? "waiting" : "active");
   const isWaiting = effectiveMode === "waiting";
 
   const handleRunCurator = async () => {
@@ -228,30 +226,6 @@ export function OverviewPage({
               data-slot="overview-curator-btn"
               className="w-full md:w-[136px]"
             />
-          </div>
-
-          <div
-            role="group"
-            aria-label="Overview activity state"
-            data-slot="overview-state-toggle"
-            className="mygist-seg-track grid w-full grid-cols-2 items-center md:inline-flex md:w-auto"
-          >
-            <button
-              type="button"
-              aria-pressed={!isWaiting}
-              onClick={() => setModeOverride("active")}
-              className={`mygist-seg-thumb inline-flex h-[30px] items-center justify-center px-2.5 text-[12.5px] font-medium leading-[1.3] transition-colors max-md:h-11 max-md:min-h-[44px] max-md:text-sm md:w-[68px] ${FOCUS_RING}`}
-            >
-              Active
-            </button>
-            <button
-              type="button"
-              aria-pressed={isWaiting}
-              onClick={() => setModeOverride("waiting")}
-              className={`mygist-seg-thumb inline-flex h-[30px] items-center justify-center px-2.5 text-[12.5px] font-medium leading-[1.3] transition-colors max-md:h-11 max-md:min-h-[44px] max-md:text-sm md:w-[68px] ${FOCUS_RING}`}
-            >
-              Waiting
-            </button>
           </div>
         </div>
       </div>

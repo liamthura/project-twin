@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { Rail } from "./Rail";
@@ -27,15 +27,18 @@ function renderRail(props = {}) {
   );
 }
 
+afterEach(() => {
+  localStorage.clear();
+  vi.useRealTimers();
+});
+
 describe("Rail", () => {
   it("lists Workspace (Overview, Review, Time Machine), Persona packs, and MCP Control", () => {
     renderRail();
-    const names = within(rail())
-      .getAllByRole("button")
-      .map((b) => b.textContent.trim());
-    expect(names[0]).toBe("Overview");
-    expect(names[1]).toMatch(/^Review/);
-    expect(names[2]).toBe("Time Machine");
+    const workspaceNames = within(rail())
+      .getAllByRole("button", { name: /^(Overview|Review|Time Machine)$/ })
+      .map((b) => b.getAttribute("aria-label"));
+    expect(workspaceNames).toEqual(["Overview", "Review", "Time Machine"]);
     for (const p of PACKS) expect(item(p.title)).toBeInTheDocument();
     expect(item("Assistants")).toBeInTheDocument();
     expect(item("Skills & Cards")).toBeInTheDocument();
@@ -169,8 +172,147 @@ describe("Rail", () => {
   it("sticks below the header rather than scrolling away with the page", () => {
     renderRail();
     expect(rail().className).toContain("sticky");
-    expect(rail().className).toContain("top-[60px]");
-    expect(rail().className).toContain("w-60");
+    expect(rail().className).toContain("top-[74px]");
+    expect(rail().className).toContain("mygist-sidebar");
+    expect(rail()).toHaveAttribute("data-collapsed", "false");
+    expect(rail()).toHaveAttribute("data-guide", "sections");
+    expect(rail()).toHaveAttribute("data-slot", "sidebar");
+  });
+});
+
+describe("Phase 13 MYGIST-34 sidebar container & floating icon tray", () => {
+  const toggle = () => within(rail()).getByRole("button", { name: /sidebar$/i });
+
+  it("renders an expanded 248px card container with a collapse control by default", () => {
+    renderRail();
+    expect(rail()).toHaveAttribute("data-collapsed", "false");
+    const btn = within(rail()).getByRole("button", { name: "Collapse sidebar" });
+    expect(btn).toHaveAttribute("aria-expanded", "true");
+    expect(btn).toHaveAttribute("aria-controls", "mygist-sidebar-body");
+    expect(document.getElementById("mygist-sidebar-body")).toBeInTheDocument();
+  });
+
+  it("collapses to the floating tray, persists to localStorage, and restores on remount", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderRail();
+    const btn = within(rail()).getByRole("button", { name: "Collapse sidebar" });
+    await user.click(btn);
+
+    expect(rail()).toHaveAttribute("data-collapsed", "true");
+    expect(btn).toHaveAttribute("aria-expanded", "false");
+    expect(btn).toHaveAttribute("aria-label", "Expand sidebar");
+    expect(localStorage.getItem("mygist.sidebar.collapsed")).toBe("true");
+
+    unmount();
+    renderRail();
+    expect(rail()).toHaveAttribute("data-collapsed", "true");
+    expect(within(rail()).getByRole("button", { name: "Expand sidebar" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+
+  it("toggles via the [ shortcut, but ignores it while focus is in a form field", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Rail packs={PACKS} activeSection="preferences" onNavigate={vi.fn()} />
+        <input aria-label="Search" />
+        <textarea aria-label="Notes" />
+        <div contentEditable aria-label="Rich note" suppressContentEditableWarning />
+      </>,
+    );
+
+    await user.click(screen.getByLabelText("Search"));
+    fireEvent.keyDown(screen.getByLabelText("Search"), { key: "[" });
+    expect(rail()).toHaveAttribute("data-collapsed", "false");
+
+    await user.click(screen.getByLabelText("Notes"));
+    fireEvent.keyDown(screen.getByLabelText("Notes"), { key: "[" });
+    expect(rail()).toHaveAttribute("data-collapsed", "false");
+
+    const richNote = screen.getByLabelText("Rich note");
+    fireEvent.keyDown(richNote, { key: "[" });
+    expect(rail()).toHaveAttribute("data-collapsed", "false");
+
+    // Ctrl/Cmd-modified brackets are not the sidebar shortcut either.
+    fireEvent.keyDown(document.body, { key: "[", ctrlKey: true });
+    expect(rail()).toHaveAttribute("data-collapsed", "false");
+
+    fireEvent.keyDown(document.body, { key: "[" });
+    expect(rail()).toHaveAttribute("data-collapsed", "true");
+    expect(localStorage.getItem("mygist.sidebar.collapsed")).toBe("true");
+    fireEvent.keyDown(document.body, { key: "[" });
+    expect(rail()).toHaveAttribute("data-collapsed", "false");
+    expect(localStorage.getItem("mygist.sidebar.collapsed")).toBe("false");
+  });
+
+  it("retains every nav button's accessible name when collapsed and disambiguates Preferences from Settings", async () => {
+    const user = userEvent.setup();
+    renderRail();
+    await user.click(toggle());
+
+    for (const name of [
+      "Overview",
+      "Review",
+      "Time Machine",
+      "Profile",
+      "Preferences",
+      "Learning log",
+      "Assistants",
+      "Skills & Cards",
+      "Trust & Privacy",
+      "Settings",
+    ]) {
+      expect(within(rail()).getByRole("button", { name })).toBeInTheDocument();
+    }
+    expect(item("Preferences")).toHaveAttribute("aria-current", "page");
+    expect(item("Preferences").querySelector('[data-pack-icon="faders"]')).not.toBeNull();
+    expect(item("Settings").querySelector('[data-pack-icon="gear"]')).not.toBeNull();
+  });
+
+  it("caps collapsed tray count badges at 99+ and uses a quarantine micro-rect", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderRail({ pendingCount: 130, assistantCount: 120 });
+    await user.click(toggle());
+    expect(within(item("Review")).getByText("99+")).toBeInTheDocument();
+    expect(within(item("Assistants")).getByText("99+")).toBeInTheDocument();
+    unmount();
+    localStorage.clear();
+
+    renderRail({ pendingCount: 0, quarantinedCount: 2 });
+    await user.click(toggle());
+    const review = item("Review");
+    const badge = within(review).getByText("!2");
+    expect(badge.className).toContain("mygist-tray-badge");
+    expect(badge.className).toContain("tone-destructive");
+    expect(within(review).getByLabelText("2 quarantined")).toBeInTheDocument();
+  });
+
+  it("shows an unclipped role=tooltip popover on keyboard focus and dismisses it with Escape", async () => {
+    const user = userEvent.setup();
+    renderRail({ assistantCount: 35 });
+    await user.click(toggle());
+
+    const assistantBtn = item("Assistants");
+    fireEvent.focus(assistantBtn);
+    const tooltip = screen.getByRole("tooltip");
+    expect(tooltip).toHaveTextContent("Assistants");
+    expect(tooltip).toHaveTextContent("35 connected");
+    expect(assistantBtn).toHaveAttribute("aria-describedby", "mygist-tray-tooltip");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    expect(assistantBtn).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("shows the collapse shortcut tooltip on the toggle while expanded", () => {
+    renderRail();
+    const btn = within(rail()).getByRole("button", { name: "Collapse sidebar" });
+    fireEvent.focus(btn);
+    const tooltip = screen.getByRole("tooltip");
+    expect(tooltip).toHaveTextContent("Collapse sidebar");
+    expect(tooltip).toHaveTextContent("[");
   });
 });
 
