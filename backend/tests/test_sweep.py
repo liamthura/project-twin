@@ -208,7 +208,7 @@ def test_near_duplicate_pair_is_proposed(clean_database, as_user, monkeypatch):
     result = sweep_mod.sweep_user(db.current_user_id.get())
     assert result["filed"] == 1
     note = _notes()[0]
-    assert "look like the same thing" in note
+    assert "Similar entries" in note
     assert "Ledger" in note and "Ledger rewrite" in note
 
 
@@ -226,9 +226,9 @@ def test_near_duplicates_reports_each_pair_once(clean_database, as_user, monkeyp
     monkeypatch.setattr(embeddings, "get_provider", lambda: VocabProvider())
     persona_store.save("projects", {
         "projects": [
-            {"name": "A", "description": "A js dashboard"},
-            {"name": "B", "description": "A javascript dashboard"},
-            {"name": "C", "description": "A rust parser"},
+            {"name": "Ledger", "description": "A js dashboard"},
+            {"name": "Ledger dashboard", "description": "A javascript dashboard"},
+            {"name": "Coral", "description": "A rust parser"},
         ],
         "current_learning": [], "top_of_mind": [],
     })
@@ -236,5 +236,5 @@ def test_near_duplicates_reports_each_pair_once(clean_database, as_user, monkeyp
     search_index.sync_index(db.current_user_id.get(), "projects",
                             persona_store.load("projects"), embed_sync=True)
 
-    # One pair (A/B), not two rows for it, and C pairs with nothing.
+    # One pair (Ledger/Ledger dashboard), not two rows for it, and Coral pairs with nothing.
     assert sweep_mod.sweep_user(db.current_user_id.get())["filed"] == 1
