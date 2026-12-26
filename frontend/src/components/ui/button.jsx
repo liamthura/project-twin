@@ -14,6 +14,7 @@ const buttonVariants = cva(
         outline: "mygist-btn-secondary",
         secondary: "mygist-btn-secondary",
         ghost: "mygist-btn-ghost",
+        inverse: "mygist-btn-inverse",
         link: "border-transparent bg-transparent text-link shadow-none underline-offset-4 hover:underline active:translate-y-0 max-md:h-auto max-md:min-h-0 max-md:text-[13px]",
       },
       size: {

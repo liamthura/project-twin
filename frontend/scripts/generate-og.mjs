@@ -79,14 +79,14 @@ await page.evaluate(() => {
     width: "1200px",
     height: "630px",
     overflow: "hidden",
-    background: "hsl(var(--background))",
+    background: "var(--background)",
   });
 
   const strip = document.createElement("div");
   Object.assign(strip.style, {
-    height: "12px",
+    height: "5px",
     flexShrink: "0",
-    background: "url('/landing/edge-strip-light.webp') center / cover no-repeat",
+    background: "var(--edge-strip)",
   });
 
   const head = document.createElement("div");
@@ -100,7 +100,7 @@ await page.evaluate(() => {
     fontSize: "15px",
     letterSpacing: "0.14em",
     textTransform: "uppercase",
-    color: "hsl(var(--muted-foreground))",
+    color: "var(--muted-foreground)",
   });
 
   const h1 = document.createElement("h1");
@@ -112,7 +112,7 @@ await page.evaluate(() => {
     fontWeight: "600",
     lineHeight: "1.02",
     letterSpacing: "-0.02em",
-    color: "hsl(var(--foreground))",
+    color: "var(--foreground)",
   });
 
   // The page's own opening sentence, verbatim from HERO.body. The card had
@@ -123,7 +123,7 @@ await page.evaluate(() => {
   Object.assign(sub.style, {
     margin: "20px 0 0",
     fontSize: "26px",
-    color: "hsl(var(--muted-foreground))",
+    color: "var(--muted-foreground)",
   });
 
   head.append(eyebrow, h1, sub);

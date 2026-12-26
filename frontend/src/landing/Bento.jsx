@@ -48,19 +48,19 @@ function Tile({ tile }) {
         tile.span === 2 && "md:col-span-2",
       )}
     >
-      <div className="p-6 sm:p-8">
+      <div className="p-5 sm:p-8">
         {/* Uses `text-link` rather than `text-primary` so headings clear WCAG AA
-            (5.55 Light / 4.93 Dark) against card ground. */}
+            (5.55 Light / 4.91 Dark) against card ground. */}
         <h3 className="text-lg font-semibold tracking-tight text-link">
           {tile.title}
         </h3>
-        <p className="mt-2.5 max-w-[54ch] text-[15px] leading-relaxed text-muted-foreground">
+        <p className="mt-2.5 max-w-[56ch] text-[15px] leading-relaxed text-muted-foreground">
           {tile.body}
         </p>
       </div>
 
       {Media ? (
-        <div className="mt-auto border-t border-border bg-secondary/45 px-6 py-5 sm:px-8">
+        <div className="mt-auto border-t border-border bg-secondary/45 px-5 py-5 sm:px-8">
           <Media />
         </div>
       ) : null}

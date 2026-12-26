@@ -50,15 +50,15 @@ function FaqItem({ item }) {
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-controls={id}
-          className="flex w-full items-start justify-between gap-6 border-t border-foreground/15 py-5 text-left transition-colors duration-fast hover:text-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-verdigris-tint"
+          className="flex min-h-[44px] w-full items-start justify-between gap-6 border-t border-foreground/15 py-5 text-left transition-colors duration-fast hover:text-link"
         >
-          <span className="text-[17px] font-medium text-foreground">
+          <span className="text-[17px] font-medium leading-[1.35] text-foreground">
             {item.q}
           </span>
           <CaretDownIcon
             aria-hidden="true"
             className={cn(
-              "mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-medium [transition-timing-function:var(--ease-out-strong)] motion-reduce:transition-none",
+              "mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-medium [transition-timing-function:var(--ease-out-quint)] motion-reduce:transition-none",
               open && "rotate-180 text-foreground",
             )}
           />
@@ -67,7 +67,7 @@ function FaqItem({ item }) {
       <div
         id={id}
         className={cn(
-          "grid transition-[grid-template-rows] duration-medium [transition-timing-function:var(--ease-out-strong)] motion-reduce:transition-none",
+          "grid transition-[grid-template-rows] duration-medium [transition-timing-function:var(--ease-out-quint)] motion-reduce:transition-none",
           open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
         )}
       >
@@ -75,7 +75,7 @@ function FaqItem({ item }) {
           <p
             data-motion="fade"
             className={cn(
-              "max-w-[56ch] pb-6 text-[15px] leading-relaxed text-muted-foreground transition-opacity duration-medium",
+              "max-w-[60ch] pb-6 text-[15px] leading-relaxed text-muted-foreground transition-opacity duration-medium",
               open ? "opacity-100" : "opacity-0",
             )}
             aria-hidden={!open}
@@ -90,23 +90,20 @@ function FaqItem({ item }) {
 
 function ContactCard() {
   return (
-    <div className="mt-14 flex flex-col gap-6 rounded-xl border border-border bg-card px-6 py-6 sm:px-8 md:flex-row md:items-center md:justify-between">
+    <div className="mt-14 flex flex-col gap-6 rounded-xl border border-border bg-card px-5 py-6 sm:px-8 md:flex-row md:items-center md:justify-between">
       <div>
         <h3 className="text-lg font-semibold text-foreground">
           {FAQ.contact.title}
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">{FAQ.contact.sub}</p>
       </div>
-      <div className="flex flex-col gap-3 sm:flex-row">
+      <div className="flex flex-col gap-2.5 sm:flex-row">
         {FAQ.contact.options.map((option) => (
           <Button
             key={option.label}
             asChild
-            variant={option.primary ? "default" : "outline"}
-            className={cn(
-              "landing-press rounded-full px-5",
-              !option.primary && "hover:bg-secondary hover:text-foreground",
-            )}
+            variant={option.primary ? "default" : "secondary"}
+            className="px-4"
           >
             <a href={option.href}>{option.label}</a>
           </Button>

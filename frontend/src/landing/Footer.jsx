@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { MoonIcon, SunIcon } from "@phosphor-icons/react";
 
+import { Button } from "@/components/ui/button";
 import { FOOTER } from "./content";
 import { Lockup } from "./Brand";
 import { Column } from "./primitives";
@@ -8,7 +9,7 @@ import { Column } from "./primitives";
 /**
  * The footer, on ground-inverse.
  *
- * All inverse text sits at >= 70% opacity so every label, heading and status
+ * All inverse text sits at >= 74% opacity so every label, heading and status
  * note clears WCAG AA in both light and dark modes. Destinationless entries
  * (such as the private GitHub repository) render as plain text rather than
  * dead anchors.
@@ -32,9 +33,9 @@ export function Footer() {
   };
 
   return (
-    <footer className="bg-ground-inverse px-6 pb-12 pt-4 md:px-16 lg:px-20">
+    <footer className="bg-ground-inverse px-4 pb-12 pt-4 sm:px-6 md:px-16 lg:px-20">
       <Column gutter={false}>
-        <div className="flex flex-col gap-12 border-t border-on-inverse/15 pt-12 lg:flex-row lg:justify-between">
+        <div className="flex flex-col gap-12 border-t border-ground-inverse-border pt-12 lg:flex-row lg:justify-between">
           <div className="max-w-[340px]">
             <Lockup tone="inverse" />
             <p className="mt-4 text-sm leading-relaxed text-on-inverse/80">
@@ -48,18 +49,18 @@ export function Footer() {
                 <h2 className="text-sm font-semibold text-on-inverse">
                   {group.label}
                 </h2>
-                <ul className="mt-3 space-y-2.5">
+                <ul className="mt-3 space-y-2">
                   {group.links.map((link) => (
                     <li key={link.label}>
                       {link.href ? (
                         <a
                           href={link.href}
-                          className="rounded text-sm text-on-inverse/80 transition-colors duration-fast hover:text-on-inverse focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ground-inverse"
+                          className="inline-block rounded-sm py-0.5 text-sm text-on-inverse/80 transition-colors duration-fast hover:text-on-inverse"
                         >
                           {link.label}
                         </a>
                       ) : (
-                        <span className="text-sm text-on-inverse/70">
+                        <span className="inline-block py-0.5 text-sm text-on-inverse/75">
                           {link.label}
                         </span>
                       )}
@@ -71,17 +72,19 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col gap-4 border-t border-on-inverse/15 pt-6 text-xs text-on-inverse/75 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <div className="mt-12 flex flex-col gap-4 border-t border-ground-inverse-border pt-6 text-xs leading-[1.3] text-on-inverse/75 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 tabular-nums">
             <p>© {new Date().getFullYear()} MyGist</p>
             <p>{FOOTER.status}</p>
           </div>
 
-          <button
+          <Button
             type="button"
+            variant="inverse"
+            size="sm"
             onClick={toggleTheme}
             aria-pressed={dark}
-            className="landing-press inline-flex w-fit items-center gap-2 rounded-full border border-on-inverse/25 px-3.5 py-1.5 text-xs font-medium text-on-inverse transition-colors duration-fast hover:bg-on-inverse/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ground-inverse"
+            className="w-fit px-3"
           >
             {dark ? (
               <>
@@ -94,7 +97,7 @@ export function Footer() {
                 <span>Dark theme</span>
               </>
             )}
-          </button>
+          </Button>
         </div>
       </Column>
     </footer>

@@ -6,9 +6,30 @@
  * every demo stays legible, plain-spoken and operable from 320px to 1440px.
  */
 import { useId, useState } from "react";
-import { ArrowUpIcon, CheckIcon, CaretDownIcon, CopyIcon, FolderSimpleIcon, TrayIcon, PencilSimpleIcon, PlusIcon, ArrowCounterClockwiseIcon, MagnifyingGlassIcon, GearIcon, TargetIcon, UserIcon, XIcon } from "@phosphor-icons/react";
+import {
+  ArrowCounterClockwiseIcon,
+  ArrowUpIcon,
+  CaretDownIcon,
+  CheckIcon,
+  CopyIcon,
+  FolderSimpleIcon,
+  GearIcon,
+  MagnifyingGlassIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  TargetIcon,
+  TrayIcon,
+  UserIcon,
+  XIcon,
+} from "@phosphor-icons/react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { MatPanel } from "@/components/ui/mat-panel";
+import { SwapActionButton } from "@/components/ui/swap-action-button";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { Mark } from "./Brand";
+import { copyToClipboard } from "./primitives";
 
 /* -------------------------------------------------------------------------- */
 /* Hero interactive presets & scenarios                                       */
@@ -214,43 +235,40 @@ export function ScopePayload() {
         <div
           role="group"
           aria-label="Choose context slice"
-          className="flex flex-wrap items-center gap-1.5"
+          className="flex flex-wrap items-center gap-2"
         >
           {Object.entries(SCOPE_SAMPLES).map(([key, item]) => {
             const active = scope === key;
             return (
-              <button
+              <Button
                 key={key}
                 type="button"
+                size="sm"
+                variant={active ? "default" : "secondary"}
                 aria-pressed={active}
                 onClick={() => setScope(key)}
-                className={cn(
-                  "landing-press rounded-full px-3 py-1 text-xs font-medium leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card",
-                  active
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-background text-foreground hover:bg-secondary",
-                )}
               >
                 {item.label}
-              </button>
+              </Button>
             );
           })}
         </div>
 
-        <button
+        <Button
           type="button"
+          size="sm"
+          variant="secondary"
           disabled={current.alwaysFull}
           aria-pressed={effectiveDetail === "full"}
           onClick={() =>
             setDetail((d) => (d === "overview" ? "full" : "overview"))
           }
-          className="landing-press rounded-full border border-input bg-background px-3 py-1 text-xs font-medium leading-normal text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
         >
           {effectiveDetail === "full" ? "Full detail" : "Overview only"}
-        </button>
+        </Button>
       </div>
 
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border py-2.5 text-xs leading-normal">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border py-2.5 text-xs leading-[1.3]">
         <span className="font-medium text-foreground">
           {current.label} slice ·{" "}
           {effectiveDetail === "full" ? "Full entries" : "Compact summaries"}
@@ -274,9 +292,9 @@ export function ScopePayload() {
                 {effectiveDetail === "full" ? row.full : row.overview}
               </p>
             </div>
-            <span className="shrink-0 text-xs font-medium leading-normal text-link">
+            <Badge variant="cobalt" className="shrink-0">
               {row.meta}
-            </span>
+            </Badge>
           </div>
         ))}
       </div>
@@ -400,38 +418,35 @@ export function SearchResults() {
             className="min-w-0 flex-1 bg-transparent text-xs leading-normal text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
           {query ? (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="icon"
               onClick={() => {
                 setQuery("");
                 setExpandedId(null);
               }}
               aria-label="Clear search query"
-              className="rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <XIcon className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            </Button>
           ) : null}
         </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
           {QUICK_QUERIES.map((sample) => (
-            <button
+            <Button
               key={sample}
               type="button"
+              size="sm"
+              variant={query.trim().toLowerCase() === sample ? "default" : "secondary"}
               onClick={() => {
                 setQuery(sample);
                 setExpandedId(null);
               }}
-              className={cn(
-                "landing-press rounded-full px-2.5 py-0.5 text-xs leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                query.trim().toLowerCase() === sample
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-background text-muted-foreground hover:text-foreground",
-              )}
             >
               {sample}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -450,17 +465,19 @@ export function SearchResults() {
                   type="button"
                   aria-expanded={isOpen}
                   onClick={() => setExpandedId(isOpen ? null : r.id)}
-                  className="flex w-full items-start justify-between gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-h-[44px] w-full items-start justify-between gap-2 rounded-md py-1 text-left md:min-h-0"
                 >
                   <div className="min-w-0">
-                    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs leading-normal">
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-[1.3]">
                       <span className="font-medium text-foreground">
                         {r.title}
                       </span>
                       <span className="text-muted-foreground">{r.section}</span>
-                      <span className="font-medium text-link">{r.badge}</span>
+                      <Badge variant={r.badge === "Top match" ? "cobalt" : "neutral"}>
+                        {r.badge}
+                      </Badge>
                     </p>
-                    <p className="mt-0.5 truncate text-xs leading-normal text-muted-foreground">
+                    <p className="mt-1 truncate text-xs leading-normal text-muted-foreground">
                       {r.snippet}
                     </p>
                   </div>
@@ -552,17 +569,13 @@ export function ProposalCard() {
     return (
       <div className="min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
-          <p className="text-[13px] font-medium leading-normal text-foreground">
+          <p className="text-[13px] font-medium leading-normal text-foreground tabular-nums">
             Review queue clear · {approvedCount} approved, {rejectedCount} rejected
           </p>
-          <button
-            type="button"
-            onClick={reset}
-            className="landing-press inline-flex items-center gap-1.5 rounded-full border border-input bg-background px-3 py-1 text-xs font-medium leading-normal text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ArrowCounterClockwiseIcon className="h-3 w-3" aria-hidden="true" />
+          <Button type="button" variant="secondary" size="sm" onClick={reset}>
+            <ArrowCounterClockwiseIcon className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Replay queue</span>
-          </button>
+          </Button>
         </div>
 
         <ul className="divide-y divide-border border-t border-border">
@@ -604,7 +617,7 @@ export function ProposalCard() {
   return (
     <div className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
-        <p className="text-[13px] leading-normal text-foreground">
+        <p className="text-[13px] leading-normal text-foreground tabular-nums">
           <span className="font-semibold">{active.action}</span>{" "}
           <span className="text-muted-foreground">
             · suggested by {active.client} ({pending.length} pending)
@@ -612,32 +625,35 @@ export function ProposalCard() {
         </p>
 
         {!isEditing ? (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
               type="button"
+              variant="default"
+              size="sm"
               onClick={() => decide(active.id, "approved", active.value)}
-              className="landing-press rounded-md bg-primary px-2.5 py-1 text-xs font-medium leading-normal text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Approve
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 setEditingId(active.id);
                 setDraftValue(active.value);
               }}
-              className="landing-press inline-flex items-center gap-1 rounded-md border border-input bg-background px-2.5 py-1 text-xs font-medium leading-normal text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <PencilSimpleIcon className="h-3 w-3" aria-hidden="true" />
+              <PencilSimpleIcon className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Edit</span>
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => decide(active.id, "rejected", null)}
-              className="landing-press rounded-md border border-input bg-background px-2.5 py-1 text-xs font-medium leading-normal text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Reject
-            </button>
+            </Button>
           </div>
         ) : null}
       </div>
@@ -662,25 +678,27 @@ export function ProposalCard() {
                   type="text"
                   value={draftValue}
                   onChange={(e) => setDraftValue(e.target.value)}
-                  className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-[34px] min-w-0 flex-1 rounded-md border border-input bg-card px-2.5 text-[13px] leading-[1.3] text-foreground max-md:h-11 max-md:text-sm"
                 />
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <button
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button
                     type="button"
+                    variant="default"
+                    size="sm"
                     onClick={() =>
                       decide(active.id, "approved", draftValue.trim() || active.value)
                     }
-                    className="landing-press rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground"
                   >
                     Save &amp; approve
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => setEditingId(null)}
-                    className="landing-press rounded-md border border-input bg-background px-2.5 py-1 text-xs font-medium text-foreground"
                   >
                     Cancel
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
@@ -765,26 +783,13 @@ export function ConsentPanel() {
                 {scope.help}
               </p>
             </div>
-            <button
-              type="button"
-              role="switch"
+            <Switch
               aria-label={scope.label}
-              aria-checked={scope.checked}
+              checked={scope.checked}
               disabled={scope.locked}
-              onClick={scope.onToggle ?? undefined}
-              className={cn(
-                "mt-0.5 flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
-                scope.checked ? "bg-link" : "bg-muted-foreground/30",
-                scope.locked ? "cursor-not-allowed opacity-60" : "cursor-pointer",
-              )}
-            >
-              <span
-                className={cn(
-                  "h-4 w-4 rounded-full bg-white transition-transform duration-fast [transition-timing-function:var(--ease-out-strong)]",
-                  scope.checked && "translate-x-4",
-                )}
-              />
-            </button>
+              onCheckedChange={() => scope.onToggle?.()}
+              className="mt-0.5"
+            />
           </div>
         ))}
       </div>
@@ -853,25 +858,21 @@ export function SkillsList() {
       <div
         role="group"
         aria-label="Inspect Agent Skills"
-        className="flex flex-wrap gap-1.5 pb-3"
+        className="flex flex-wrap gap-2 pb-3"
       >
         {SKILLS.map((skill) => {
           const isSelected = skill.id === active.id;
           return (
-            <button
+            <Button
               key={skill.id}
               type="button"
+              size="sm"
+              variant={isSelected ? "default" : "secondary"}
               aria-pressed={isSelected}
               onClick={() => setSelectedId(skill.id)}
-              className={cn(
-                "landing-press rounded-full px-3 py-1 text-xs font-medium leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                isSelected
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-background text-foreground hover:bg-secondary",
-              )}
             >
               {skill.label}
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -949,59 +950,49 @@ export function SectionChips() {
         <span className="text-muted-foreground">Toggle optional or add one</span>
       </div>
 
-      <div className="flex flex-wrap gap-1.5 border-t border-border pt-3">
+      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
         {CORE_SECTIONS.map((name) => (
-          <span
-            key={name}
-            className="rounded-md bg-background px-2 py-1 text-xs leading-normal text-foreground"
-          >
+          <Badge key={name} variant="neutral" className="bg-card text-foreground">
             {name}
-          </span>
+          </Badge>
         ))}
 
         {OPTIONAL_SECTIONS.map((name) => {
           const on = enabledOptional.includes(name);
           return (
-            <button
+            <Button
               key={name}
               type="button"
+              size="sm"
+              variant="secondary"
               aria-pressed={on}
               onClick={() => toggleOptional(name)}
-              className={cn(
-                "landing-press inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                on
-                  ? "bg-background font-medium text-foreground"
-                  : "bg-background/60 text-muted-foreground line-through",
-              )}
+              className={cn(!on && "text-muted-foreground line-through")}
             >
-              {on ? <CheckIcon className="h-3 w-3 text-link" aria-hidden="true" /> : null}
+              {on ? <CheckIcon className="h-3.5 w-3.5 text-link" aria-hidden="true" /> : null}
               <span>{name}</span>
-            </button>
+            </Button>
           );
         })}
 
         {CUSTOM_PACKS.map((pack) => {
           const added = addedCustom.includes(pack.key);
           return (
-            <button
+            <Button
               key={pack.key}
               type="button"
+              size="sm"
+              variant={added ? "default" : "secondary"}
               aria-pressed={added}
               onClick={() => toggleCustom(pack)}
-              className={cn(
-                "landing-press inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                added
-                  ? "bg-primary font-medium text-primary-foreground"
-                  : "border border-dashed border-input bg-background text-foreground hover:bg-secondary",
-              )}
             >
               {added ? (
-                <CheckIcon className="h-3 w-3" aria-hidden="true" />
+                <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
               ) : (
-                <PlusIcon className="h-3 w-3" aria-hidden="true" />
+                <PlusIcon className="h-3.5 w-3.5" aria-hidden="true" />
               )}
               <span>{pack.title}</span>
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -1048,26 +1039,19 @@ const TERMINAL_TABS = [
 
 export function Terminal() {
   const [tabId, setTabId] = useState("docker");
-  const [copied, setCopied] = useState(false);
   const active = TERMINAL_TABS.find((t) => t.id === tabId) ?? TERMINAL_TABS[0];
 
   const copyCommand = async () => {
-    try {
-      await navigator.clipboard?.writeText(active.command);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      // Clipboard may be unavailable.
-    }
+    await copyToClipboard(active.command);
   };
 
   return (
-    <div className="-mx-6 -my-5 bg-ground-inverse px-6 py-5 text-on-inverse sm:-mx-8 sm:px-8">
+    <div className="-mx-5 -my-5 bg-ground-inverse px-5 py-5 text-on-inverse sm:-mx-8 sm:px-8">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
         <div
           role="group"
           aria-label="Self-hosting command examples"
-          className="flex flex-wrap items-center gap-1.5"
+          className="mygist-seg-track-inverse inline-flex flex-wrap items-center gap-1"
         >
           {TERMINAL_TABS.map((tab) => {
             const selected = tab.id === active.id;
@@ -1076,16 +1060,8 @@ export function Terminal() {
                 key={tab.id}
                 type="button"
                 aria-pressed={selected}
-                onClick={() => {
-                  setTabId(tab.id);
-                  setCopied(false);
-                }}
-                className={cn(
-                  "landing-press rounded-full px-2.5 py-1 font-mono text-xs leading-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-ground-inverse",
-                  selected
-                    ? "bg-on-inverse font-medium text-ground-inverse"
-                    : "bg-on-inverse/10 text-on-inverse/80 hover:text-on-inverse",
-                )}
+                onClick={() => setTabId(tab.id)}
+                className="mygist-seg-thumb-inverse inline-flex h-[30px] items-center justify-center px-2.5 font-mono text-xs font-medium leading-[1.3] max-md:min-h-[44px]"
               >
                 {tab.label}
               </button>
@@ -1093,27 +1069,25 @@ export function Terminal() {
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={copyCommand}
+        <SwapActionButton
+          key={active.id}
+          variant="inverse"
+          size="sm"
+          onAction={copyCommand}
+          resetMs={1600}
           aria-label={`Copy ${active.label} command`}
-          className="landing-press inline-flex items-center gap-1 rounded-full border border-on-inverse/25 px-2.5 py-1 font-mono text-xs leading-normal text-on-inverse hover:bg-on-inverse/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {copied ? (
+          idleLabel={
             <>
-              <CheckIcon className="h-3 w-3" aria-hidden="true" />
-              <span>Copied</span>
-            </>
-          ) : (
-            <>
-              <CopyIcon className="h-3 w-3" aria-hidden="true" />
+              <CopyIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Copy</span>
             </>
-          )}
-        </button>
+          }
+          doneLabel="Copied"
+          className="font-mono text-xs"
+        />
       </div>
 
-      <p className="border-t border-on-inverse/15 pt-2.5 font-mono text-xs leading-normal text-on-inverse/75">
+      <p className="border-t border-ground-inverse-border pt-2.5 font-mono text-xs leading-[1.3] text-on-inverse/75">
         {active.caption}
       </p>
       <pre className="mt-2.5 overflow-x-auto font-mono text-xs leading-relaxed text-on-inverse">
@@ -1157,19 +1131,22 @@ export function PreferencesMock({
   ];
 
   return (
-    <div className="flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-[0_24px_60px_-24px_hsl(24_10%_10%/0.26)]">
+    <MatPanel
+      className="h-full min-w-0"
+      stageClassName="flex h-full min-w-0 flex-col text-left"
+    >
       {/* Realistic MyGist app bar (no fake OS window traffic-light dots) */}
       <div className="flex items-center justify-between gap-3 border-b border-border bg-secondary/50 px-4 py-2.5">
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold leading-normal text-foreground">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold leading-[1.3] text-foreground">
           <Mark className="h-3.5 w-3.5 text-primary" />
-          <span>MyGist</span>
+          <span className="font-display">MyGist</span>
         </span>
 
-        <span className="truncate font-mono text-[11px] leading-normal text-muted-foreground">
+        <span className="truncate font-mono text-[11px] leading-[1.3] text-muted-foreground">
           preferences
         </span>
 
-        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium leading-normal text-muted-foreground">
+        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium leading-[1.3] text-muted-foreground">
           <CheckIcon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
           <span>Saved</span>
         </span>
@@ -1178,16 +1155,16 @@ export function PreferencesMock({
       {/* App body: compact mini icon strip + editor fields */}
       <div className="flex flex-1 flex-col p-5">
         <div className="flex items-center justify-between gap-3 pb-4">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex items-center gap-1">
               {MINI_RAIL_ICONS.map(({ id, Icon, active }) => (
                 <span
                   key={id}
                   className={cn(
-                    "flex h-6 w-6 items-center justify-center rounded-md",
+                    "flex h-6 w-6 items-center justify-center rounded-md border",
                     active
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-secondary/60 text-muted-foreground",
+                      ? "border-border-strong bg-card text-primary"
+                      : "border-transparent bg-secondary/60 text-muted-foreground",
                   )}
                 >
                   <Icon className="h-3 w-3" aria-hidden="true" />
@@ -1195,16 +1172,16 @@ export function PreferencesMock({
               ))}
             </div>
           </div>
-          <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium leading-normal text-foreground">
+          <Badge variant="verdigris" mark className="shrink-0">
             Always on
-          </span>
+          </Badge>
         </div>
 
         <div className="pb-4">
-          <p className="text-sm font-semibold leading-normal text-foreground">
+          <p className="text-sm font-semibold leading-[1.3] text-foreground">
             Preferences
           </p>
-          <p className="text-xs leading-normal text-muted-foreground">
+          <p className="mt-0.5 text-xs leading-[1.3] text-muted-foreground">
             Maya Ellis · Communication
           </p>
         </div>
@@ -1212,7 +1189,7 @@ export function PreferencesMock({
         <dl className="space-y-3 border-t border-border pt-4">
           {fields.map(([label, value, dynamic]) => (
             <div key={label}>
-              <dt className="flex items-center justify-between text-xs leading-normal text-muted-foreground">
+              <dt className="flex items-center justify-between text-xs leading-[1.3] text-muted-foreground">
                 <span>{label}</span>
                 {dynamic && label === "Tone" ? (
                   <span className="font-medium text-link">Live</span>
@@ -1222,7 +1199,7 @@ export function PreferencesMock({
                 key={dynamic ? `${label}-${preset.id}` : label}
                 data-motion="fade"
                 className={cn(
-                  "mt-1 rounded-lg px-3 py-2 text-[13px] font-medium leading-normal text-foreground",
+                  "mt-1 rounded-md px-3 py-2 text-[13px] font-medium leading-[1.35] text-foreground",
                   dynamic
                     ? "bg-accent/70 dark:bg-secondary"
                     : "bg-secondary/60",
@@ -1235,22 +1212,19 @@ export function PreferencesMock({
         </dl>
 
         <div className="mt-auto border-t border-border pt-4">
-          <p className="text-[11px] font-medium leading-normal text-muted-foreground">
+          <p className="text-[11px] font-medium leading-[1.3] text-muted-foreground">
             Active context shared with assistant
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {scenario.activeTags.map((tag) => (
-              <span
-                key={tag}
-                className="rounded-md bg-secondary px-2.5 py-1 text-xs font-medium leading-normal text-foreground"
-              >
+              <Badge key={tag} variant="neutral" className="text-foreground">
                 {tag}
-              </span>
+              </Badge>
             ))}
           </div>
         </div>
       </div>
-    </div>
+    </MatPanel>
   );
 }
 
@@ -1266,16 +1240,20 @@ export function AssistantMock({
     preset.replies[scenario.id] ?? preset.replies.newsletter;
 
   return (
-    <div className="flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-left shadow-xl">
+    <MatPanel
+      data-hero-frame="assistant"
+      className="h-full min-w-0"
+      stageClassName="flex h-full min-w-0 flex-col text-left"
+    >
       {/* Chat header */}
       <div className="flex items-center justify-between border-b border-border bg-secondary/50 px-5 py-2.5">
-        <span className="text-xs font-medium leading-normal text-muted-foreground">
+        <span className="text-xs font-medium leading-[1.3] text-muted-foreground">
           New chat
         </span>
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium leading-normal text-foreground">
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium leading-[1.3] text-foreground">
           <span
             aria-hidden="true"
-            className="h-2 w-2 rounded-full bg-verdigris"
+            className="h-1.5 w-1.5 rounded-full bg-verdigris"
           />
           <span>MyGist connected</span>
         </span>
@@ -1283,16 +1261,16 @@ export function AssistantMock({
 
       {/* Realistic conversation thread */}
       <div className="flex flex-1 flex-col gap-4 p-5">
-        {/* User message bubble */}
+        {/* User message block */}
         <div className="flex justify-end">
-          <div className="max-w-[88%] rounded-2xl rounded-br-sm bg-secondary px-4 py-2.5 text-sm leading-relaxed text-foreground">
+          <div className="max-w-[88%] rounded-xl bg-secondary px-4 py-2.5 text-sm leading-relaxed text-foreground">
             {scenario.prompt}
           </div>
         </div>
 
-        {/* Assistant response with context read pill */}
+        {/* Assistant response with context read receipt */}
         <div className="space-y-3">
-          <div className="inline-flex flex-wrap items-center gap-2 rounded-lg bg-secondary/60 px-3 py-1.5 text-xs leading-normal text-muted-foreground">
+          <div className="inline-flex flex-wrap items-center gap-2 rounded-md border border-border bg-secondary/60 px-3 py-1.5 text-xs leading-[1.3] text-muted-foreground">
             <CheckIcon
               className="h-3.5 w-3.5 shrink-0 text-primary"
               aria-hidden="true"
@@ -1308,39 +1286,36 @@ export function AssistantMock({
           <div
             key={`${preset.id}-${scenario.id}`}
             data-motion="fade"
-            className="space-y-2.5 text-sm leading-[1.68] text-foreground"
+            className="space-y-2.5 text-sm leading-[1.65] text-foreground"
           >
             {paragraphs.map((paragraph, idx) => (
               <p key={idx}>{paragraph}</p>
             ))}
           </div>
 
-          {/* Applied rules summary pills */}
+          {/* Applied rules summary micro-rect tags */}
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
             {preset.appliedRules.map((rule) => (
-              <span
-                key={rule}
-                className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-medium leading-normal text-muted-foreground"
-              >
+              <Badge key={rule} variant="neutral">
                 <CheckIcon
                   className="h-3 w-3 shrink-0 text-primary"
                   aria-hidden="true"
                 />
                 <span>{rule}</span>
-              </span>
+              </Badge>
             ))}
           </div>
         </div>
 
         {/* Quiet composer bar at the foot of the chat pane */}
-        <div className="mt-auto flex items-center justify-between border-t border-border pt-3 text-xs leading-normal text-muted-foreground">
+        <div className="mt-auto flex items-center justify-between border-t border-border pt-3 text-xs leading-[1.3] text-muted-foreground">
           <span>Ask a follow-up…</span>
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-secondary text-muted-foreground">
+          <span className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-secondary text-muted-foreground">
             <ArrowUpIcon className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
         </div>
       </div>
-    </div>
+    </MatPanel>
   );
 }
 

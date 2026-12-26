@@ -8,7 +8,7 @@
 
 export const HERO = {
   headline: "Explain yourself once.",
-  body: "Every new chat starts from nothing. MyGist keeps your role, stack, projects and writing style in one personal place — connected live to your AI assistants over MCP, or exported as a clean Markdown file for anywhere else.",
+  body: "Every new chat starts from nothing. MyGist keeps your role, stack, projects and writing style in one personal place — connected live to your AI assistants over MCP, imported from memories you already have, or exported as a personal MYGIST-PRIME.md card or clean Markdown file.",
   cta: "Join the waitlist",
   emailPlaceholder: "you@email.com",
   note: "Invite-only while it's small. One email when your invite lands.",
@@ -20,7 +20,7 @@ export const HERO = {
       "Connect to my MyGist MCP server, read my preferences with get_context(minimal), and queue updates for my approval.",
   },
   source:
-    "PRODUCT.md, README.md, frontend/src/components/onboarding/installPrompt.js, docs/superpowers/specs/2026-12-11-persona-export-design.md",
+    "PRODUCT.md, README.md, backend/persona_export.py, backend/memory_import.py, backend/persona_prime.py",
 };
 
 /**
@@ -129,10 +129,11 @@ export const WORKFLOW_CHAPTERS = {
       number: "03",
       title: "Take your gist anywhere as a Markdown file.",
       explanation:
-        "Using ChatGPT Custom Instructions, Claude Projects or any tool without MCP? Export a clean Markdown file at the exact level of detail you want.",
+        "Using ChatGPT Custom Instructions, Claude Projects or any tool without MCP? Export a clean Markdown file, a personal MYGIST-PRIME.md card, or a MyGist Card at the exact level of detail you want.",
       prompt:
         "Export my standard Markdown profile so I can paste it into a new assistant.",
-      source: "backend/persona_export.py, docs-site/content/docs/use/export.mdx",
+      source:
+        "backend/persona_export.py, backend/persona_prime.py, docs-site/content/docs/use/export.mdx",
     },
   ],
 };
@@ -272,7 +273,7 @@ level. It is a copy, so it can be out of date.
  */
 export const PRIVACY_RECEIPT = {
   headline: "Four clear levels. Zero surprises.",
-  sub: "Every export and scoped read follows a fixed budget — built directly from what you saved, with no AI rewriting or hidden uploads.",
+  sub: "Every export and scoped read follows a fixed budget with read-only receipts — built locally with zero external egress by default, no AI rewriting, and no hidden uploads.",
   rows: [
     {
       level: "Minimal",
@@ -301,7 +302,8 @@ export const PRIVACY_RECEIPT = {
   footnoteLead: "Always private:",
   footnote:
     "circle, contact details, and nationality are never exported; credentials and API keys are automatically blocked.",
-  source: "backend/persona_export.py, backend/secret_patterns.py, docs-site/content/docs/use/export.mdx",
+  source:
+    "backend/persona_export.py, backend/secret_patterns.py, backend/context_receipts.py, docs-site/content/docs/use/export.mdx",
 };
 
 /**
@@ -311,9 +313,9 @@ export const PRIVACY_RECEIPT = {
  */
 export const EDITOR_SHOWCASE = {
   headline: "Two doors, one store. Edit in the app anytime.",
-  sub: "Assistants connect over MCP first, and the web editor gives you direct control over every word. Try editing fields, adding tools, or approving a suggestion in the live app preview below.",
+  sub: "Assistants connect over MCP first, and the web workbench gives you direct control over every word — with browser-only Quarantine for risky edits, Curator health checks, and Time Machine rollback. Try editing fields, adding tools, or approving a suggestion below.",
   source:
-    "PRODUCT.md, frontend/src/shell/Rail.jsx, frontend/src/shell/Header.jsx, frontend/src/renderers/SubsectionCard.jsx",
+    "PRODUCT.md, frontend/src/shell/Rail.jsx, frontend/src/shell/Header.jsx, frontend/src/components/OverviewPage.jsx, frontend/src/components/TimeMachineView.jsx",
 };
 
 /**
@@ -334,8 +336,9 @@ export const BENTO = {
       group: "read",
       span: 2,
       title: "Scoped reads",
-      body: "Assistants ask for only the slice they need: your name and tone for a quick question, or your stack and projects for deeper work, so a long profile never bloats the chat.",
-      source: "backend/server.py, backend/section_packs/*/manifest.json",
+      body: "Assistants ask for only the slice they need with read-only token receipts: your name and tone for a quick question, or your stack and projects for deeper work, so a long profile never bloats the chat.",
+      source:
+        "backend/server.py, backend/context_receipts.py, backend/section_packs/*/manifest.json",
     },
     {
       id: "search",
@@ -350,40 +353,44 @@ export const BENTO = {
       group: "read",
       span: 2,
       title: "Approval-gated suggestions",
-      body: "Nothing saves behind your back. When an assistant spots something worth keeping, it proposes an update with its reason and your exact words. You approve, edit, or reject it for good.",
-      source: "backend/proposals_store.py, backend/scopes.py",
+      body: "Nothing saves behind your back. Assistant suggestions wait in Review with a reason and your exact words, while Integrity Guard quarantines secrets and risky instructions in the browser until you edit or reject them.",
+      source:
+        "backend/proposals_store.py, backend/integrity_guard.py, backend/scopes.py",
     },
     {
       id: "consent",
       group: "read",
       span: 1,
       title: "Permissions per assistant",
-      body: "Connect with one link and choose what each tool may do: read your context, suggest updates for your review, or edit directly.",
-      source: "frontend/src/components/Consent.jsx",
+      body: "Connect with one link, bring existing memories in from other tools, and choose what each assistant may do: read only, suggest for review, or edit directly.",
+      source: "frontend/src/components/Consent.jsx, backend/memory_import.py",
     },
     {
       id: "skills",
       group: "extend",
       span: 1,
       title: "Open Agent Skills",
-      body: "Four short guides follow the open Agent Skills standard so every connected assistant handles reading, writing and suggestions the same way.",
-      source: "backend/skills/*/SKILL.md, backend/skill_resources.py",
+      body: "Four read-only Agent Skills are served directly over MCP alongside portable MYGIST-PRIME.md and MyGist Card exports, so every assistant handles your context the same way.",
+      source:
+        "backend/skills/*/SKILL.md, backend/skill_resources.py, backend/persona_prime.py, backend/persona_export.py",
     },
     {
       id: "sections",
       group: "extend",
       span: 1,
       title: "Customisable sections",
-      body: "Start with ten built-in sections for work, preferences and projects, and turn optional ones on or add your own custom sections anytime.",
-      source: "backend/section_packs/*/manifest.json",
+      body: "Start with ten built-in sections, turn optional ones on or add custom sections anytime, and roll back any import or edit with Time Machine snapshots and batch undo.",
+      source:
+        "backend/section_packs/*/manifest.json, backend/persona_store.py, frontend/src/components/TimeMachineView.jsx",
     },
     {
       id: "self-host",
       group: "extend",
       span: 1,
       title: "Your own database, erasable",
-      body: "Run MyGist yourself with one container and your own Postgres database, export everything anytime, or erase your account completely.",
-      source: "README.md, Dockerfile, frontend/src/components/settings/DeleteAccount.jsx",
+      body: "Run MyGist yourself with one container and your own Postgres database, zero external egress by default with a live egress ledger, full backup export, or complete erasure.",
+      source:
+        "README.md, Dockerfile, backend/embeddings.py, backend/main.py, frontend/src/components/mcp/TrustPanel.jsx",
     },
   ],
 };
@@ -404,7 +411,7 @@ export const FAQ = {
         },
         {
           q: "How is this different from my client's built-in memory?",
-          a: "Built-in memory stays locked inside one app when you switch tools. MyGist keeps your context in a readable database you control, shared live over MCP with open Agent Skills and exportable as clean Markdown or a full backup.",
+          a: "Built-in memory stays locked inside one app when you switch tools. MyGist lets you bring existing memories in, keeps your context in a readable database you control, serves it live over MCP with read-only Agent Skills, and exports it as a personal MYGIST-PRIME.md card, MyGist Card, clean Markdown file, or full backup.",
         },
         {
           q: "Can I use it from more than one client?",
@@ -421,7 +428,7 @@ export const FAQ = {
         },
         {
           q: "Can an assistant change my gist without asking?",
-          a: "Only if you allow it. Each connection gets read-only, suggest-for-approval, or direct editing. Suggestions wait in your review queue with a reason and your quote until you approve them, and anything you reject is never raised again.",
+          a: "Only if you allow it. Each connection gets read-only, suggest-for-approval, or direct editing. Suggestions wait in your review queue with a reason and your quote, Integrity Guard quarantines secrets and risky instructions in the browser, rejected items are never raised again, and Time Machine lets you undo any edit or import.",
         },
         {
           q: "Can other users or shared repos see my persona?",
@@ -434,11 +441,11 @@ export const FAQ = {
       items: [
         {
           q: "Where does my data actually live?",
-          a: "In a Postgres database as readable JSON, one record per section. Self-host and the database is yours; on the hosted beta it lives on our server, and you can export or delete it whenever you want.",
+          a: "In a Postgres database as readable JSON, one record per section, with zero external egress by default and a live egress ledger in Trust & Privacy. Self-host and the database is yours; on the hosted beta it lives on our server, and you can export or delete it whenever you want.",
         },
         {
           q: "Can I get everything back out?",
-          a: "Yes. Download a complete backup archive from Settings anytime, or export a clean Markdown file at Minimal, Standard, Professional or Full detail.",
+          a: "Yes. Download a complete backup archive anytime, or export a personal MYGIST-PRIME.md card, MyGist Card, or clean Markdown file at Minimal, Standard, Professional or Full detail.",
         },
         {
           q: "Can I run it myself?",

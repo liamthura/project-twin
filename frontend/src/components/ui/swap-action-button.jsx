@@ -191,7 +191,7 @@ function SwapActionButton({
           </span>
         )}
       </button>
-      <span role="status" aria-live="polite" className="sr-only">
+      <span role={liveMessage ? "status" : undefined} aria-live="polite" className="sr-only">
         {liveMessage}
       </span>
     </>
