@@ -535,7 +535,7 @@ function ExportProof({
           <pre
             key={`${active.key}-${fileStem}`}
             data-motion="fade"
-            className="max-h-[270px] overflow-auto whitespace-pre-wrap font-mono text-[12.5px] leading-[1.58] text-foreground [overflow-wrap:anywhere]"
+            className="max-h-[292px] overflow-auto whitespace-pre-wrap pb-1 font-mono text-[12.5px] leading-[20px] text-foreground [overflow-wrap:anywhere]"
           >
             {renderedMarkdown}
           </pre>

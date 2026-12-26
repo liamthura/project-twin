@@ -5,7 +5,7 @@
 @custom-variant coarse (@media (pointer: coarse));
 
 /* Stack Sans Notch, the display face (brand lockup and marketing hero), is
- * loaded from Google Fonts alongside Geist, IBM Plex Sans, and IBM Plex Mono --
+ * loaded from Google Fonts alongside Geist, Geist Mono, and IBM Plex Mono --
  * see the <link> in index.html. Requested as `wght@200..700`, its full variable
  * range.
  */

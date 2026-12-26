@@ -20,7 +20,7 @@ export const HERO = {
       "Connect to my MyGist MCP server, read my preferences with get_context(minimal), and queue updates for my approval.",
   },
   source:
-    "PRODUCT.md, README.md, backend/persona_export.py, backend/memory_import.py, backend/prime_export.py",
+    "PRODUCT.md, README.md, backend/persona_export.py, backend/memory_import.py, backend/persona_prime.py",
 };
 
 /**
@@ -133,7 +133,7 @@ export const WORKFLOW_CHAPTERS = {
       prompt:
         "Export my standard Markdown profile so I can paste it into a new assistant.",
       source:
-        "backend/persona_export.py, backend/prime_export.py, backend/mygist_card.py, docs-site/content/docs/use/export.mdx",
+        "backend/persona_export.py, backend/persona_prime.py, docs-site/content/docs/use/export.mdx",
     },
   ],
 };
@@ -372,7 +372,7 @@ export const BENTO = {
       title: "Open Agent Skills",
       body: "Four read-only Agent Skills are served directly over MCP alongside portable MYGIST-PRIME.md and MyGist Card exports, so every assistant handles your context the same way.",
       source:
-        "backend/skills/*/SKILL.md, backend/skill_resources.py, backend/prime_export.py, backend/mygist_card.py",
+        "backend/skills/*/SKILL.md, backend/skill_resources.py, backend/persona_prime.py, backend/persona_export.py",
     },
     {
       id: "sections",
@@ -381,7 +381,7 @@ export const BENTO = {
       title: "Customisable sections",
       body: "Start with ten built-in sections, turn optional ones on or add custom sections anytime, and roll back any import or edit with Time Machine snapshots and batch undo.",
       source:
-        "backend/section_packs/*/manifest.json, backend/history_store.py, frontend/src/components/TimeMachineView.jsx",
+        "backend/section_packs/*/manifest.json, backend/persona_store.py, frontend/src/components/TimeMachineView.jsx",
     },
     {
       id: "self-host",
@@ -390,7 +390,7 @@ export const BENTO = {
       title: "Your own database, erasable",
       body: "Run MyGist yourself with one container and your own Postgres database, zero external egress by default with a live egress ledger, full backup export, or complete erasure.",
       source:
-        "README.md, Dockerfile, backend/egress.py, frontend/src/components/mcp/TrustPanel.jsx",
+        "README.md, Dockerfile, backend/embeddings.py, backend/main.py, frontend/src/components/mcp/TrustPanel.jsx",
     },
   ],
 };
