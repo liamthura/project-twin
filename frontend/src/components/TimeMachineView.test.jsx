@@ -95,9 +95,14 @@ describe("TimeMachineView Timeline", () => {
   it("renders Today-first 4-milestone scrubber with default earlier snapshot and as-of diff preview", async () => {
     const { container } = render(<TimeMachineView packs={PACKS} />);
 
-    // Four milestones ordered Today first on the left.
-    const nodes = await screen.findAllByRole("radio");
-    expect(nodes).toHaveLength(4);
+    // Four milestones ordered Today first on the left. History arrives after
+    // the first paint (fallback lookback dates), so wait for the real snapshot
+    // label before asserting the milestone order — otherwise a run on a date
+    // whose lookback happens to differ becomes flaky.
+    const initialNodes = await screen.findAllByRole("radio");
+    expect(initialNodes).toHaveLength(4);
+    await waitFor(() => expect(screen.getAllByRole("radio")[1]).toHaveAccessibleName(/Dec 20/));
+    const nodes = screen.getAllByRole("radio");
     expect(nodes[0]).toHaveAccessibleName(/Today/);
     expect(nodes[0]).toHaveAttribute("aria-checked", "false");
     expect(nodes[1]).toHaveAccessibleName(/Dec 20/);

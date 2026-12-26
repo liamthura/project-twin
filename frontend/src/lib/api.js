@@ -598,6 +598,9 @@ async function listConnectedApps() {
     clientName: nameByClientId[c.clientId] || c.clientId,
     scopes: c.scopes || [],
     createdAt: c.createdAt,
+    // MYGIST-35: optional protocol metadata, when the auth row carries it, so
+    // Assistants can label Legacy (2025-11-25) clients truthfully.
+    protocolVersion: c.protocolVersion ?? c.protocol_version ?? null,
   }));
 }
 

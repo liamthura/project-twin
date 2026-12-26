@@ -218,7 +218,7 @@ describe("OverviewPage", () => {
     await waitFor(() => expect(curatorBtn).toHaveAttribute("data-state", "done"));
   });
 
-  it("switches honestly between Active and Waiting states and defaults to Waiting on empty accounts", async () => {
+  it("auto-renders the empty-account launchpad without any Active/Waiting toggle", async () => {
     getHealthDigest.mockResolvedValue({
       tokens: {
         minimal: 0,
@@ -238,7 +238,6 @@ describe("OverviewPage", () => {
     getInstanceEgress.mockResolvedValue({ embeddings: "none", routing_fill: "none" });
     getWatchtower.mockResolvedValue({ clients: [] });
 
-    const user = userEvent.setup();
     render(
       <OverviewPage
         packs={packsFixture.filter((p) => p.enabled)}
@@ -254,8 +253,29 @@ describe("OverviewPage", () => {
     expect(screen.getByRole("button", { name: "Connect an assistant" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Build profile" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Active" }));
-    expect(screen.getByText("Persona coverage")).toBeInTheDocument();
+    // MYGIST-31: the leftover prototype Active | Waiting toggle is gone.
+    expect(document.querySelector('[data-slot="overview-state-toggle"]')).toBeNull();
+    expect(screen.queryByRole("group", { name: "Overview activity state" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Waiting" })).not.toBeInTheDocument();
+    expect(document.querySelector('[data-slot="overview-waiting"]')).not.toBeNull();
+  });
+
+  it("never renders the waiting launchpad or state toggle for a populated account", async () => {
+    setupPopulatedMocks();
+
+    render(
+      <OverviewPage
+        packs={packsFixture.filter((p) => p.enabled)}
+        proposalCounts={{ entity: 2, note: 1, quarantined: 2, total: 3 }}
+        onNavigate={vi.fn()}
+      />,
+    );
+
+    await screen.findByText("Persona coverage");
+    expect(document.querySelector('[data-slot="overview-state-toggle"]')).toBeNull();
+    expect(document.querySelector('[data-slot="overview-waiting"]')).toBeNull();
+    expect(screen.queryByRole("button", { name: "Active" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Waiting" })).not.toBeInTheDocument();
   });
 
   it("classifies multiple backend integrity_flags secrets with plural copy and exact Secret blocked count", async () => {
