@@ -1,5 +1,6 @@
 """Tests for MYGIST-18: Curator runs, Persona Health digest, and safe email digest."""
 from datetime import date, timedelta
+import math
 import uuid
 
 import pytest
@@ -44,6 +45,27 @@ def _age_search(entity_id: str, days: int) -> None:
 
 def _notes():
     return proposals_store.list_pending("note", mark_seen=False)
+
+
+def _set_embedding(entity_id: str, vector: list[float]) -> None:
+    with db.get_pool().connection() as conn:
+        conn.execute(
+            "update persona_search set embedding = %s"
+            " where user_id = %s and entity_id = %s",
+            (str(vector), db.current_user_id.get(), entity_id),
+        )
+
+
+def _set_pair_distance(entity_a: str, entity_b: str, distance: float) -> None:
+    cos = 1.0 - distance
+    perp = math.sqrt(max(0.0, 1.0 - cos * cos))
+    va = [0.0] * db.EMBEDDING_DIM
+    vb = [0.0] * db.EMBEDDING_DIM
+    va[0] = 1.0
+    vb[0] = cos
+    vb[1] = perp
+    _set_embedding(entity_a, va)
+    _set_embedding(entity_b, vb)
 
 
 # ---------------------------------------------------------------------------
@@ -268,6 +290,510 @@ def test_dangling_links_and_field_hygiene_checks(clean_database, as_user):
 
 
 # ---------------------------------------------------------------------------
+# 2b. MYGIST-30 precision-first duplicates
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("distance", [0.186, 0.05])
+def test_people_never_flag_brendan_vs_jo_starling(
+    clean_database, as_user, monkeypatch, distance
+):
+    if not db.VECTOR_AVAILABLE:
+        pytest.skip("no pgvector")
+
+    import embeddings
+
+    monkeypatch.setattr(embeddings, "get_provider", lambda: None)
+    uid = db.current_user_id.get()
+    persona_store.save(
+        "circle",
+        {
+            "connections": [
+                {
+                    "name": "Brendan",
+                    "relationship": "Friend",
+                    "notes": "Met at the climbing gym",
+                },
+                {
+                    "name": "Jo Starling",
+                    "relationship": "Friend",
+                    "notes": "Met at the climbing gym",
+                },
+            ]
+        },
+    )
+    by_name = {
+        c["name"]: c["id"] for c in persona_store.load("circle")["connections"]
+    }
+    _set_pair_distance(by_name["Brendan"], by_name["Jo Starling"], distance)
+
+    res = curator.run_for_user(uid)
+    assert res["checks_summary"]["duplicates"] == 0
+    assert res["found"] == 0
+    assert _notes() == []
+    assert curator.health_digest(uid)["hygiene"]["duplicate_candidates"] == 0
+
+
+@pytest.mark.parametrize("distance", [0.182, 0.02])
+def test_people_never_flag_elle_vs_ivy(
+    clean_database, as_user, monkeypatch, distance
+):
+    if not db.VECTOR_AVAILABLE:
+        pytest.skip("no pgvector")
+
+    import embeddings
+
+    monkeypatch.setattr(embeddings, "get_provider", lambda: None)
+    uid = db.current_user_id.get()
+    persona_store.save(
+        "circle",
+        {
+            "connections": [
+                {"name": "Elle", "relationship": "Friend", "notes": "Neighbour"},
+                {"name": "Ivy", "relationship": "Friend", "notes": "Neighbour"},
+            ]
+        },
+    )
+    by_name = {
+        c["name"]: c["id"] for c in persona_store.load("circle")["connections"]
+    }
+    _set_pair_distance(by_name["Elle"], by_name["Ivy"], distance)
+
+    res = curator.run_for_user(uid)
+    assert res["checks_summary"]["duplicates"] == 0
+    assert res["found"] == 0
+    assert _notes() == []
+    assert curator.health_digest(uid)["hygiene"]["duplicate_candidates"] == 0
+
+
+def test_people_conflicting_surnames_not_flagged(
+    clean_database, as_user, monkeypatch
+):
+    if not db.VECTOR_AVAILABLE:
+        pytest.skip("no pgvector")
+
+    import embeddings
+
+    monkeypatch.setattr(embeddings, "get_provider", lambda: None)
+    uid = db.current_user_id.get()
+    persona_store.save(
+        "circle",
+        {
+            "connections": [
+                {"name": "Alex Chen", "relationship": "Friend"},
+                {"name": "Alex Rivera", "relationship": "Friend"},
+            ]
+        },
+    )
+    by_name = {
+        c["name"]: c["id"] for c in persona_store.load("circle")["connections"]
+    }
+    _set_pair_distance(by_name["Alex Chen"], by_name["Alex Rivera"], 0.10)
+
+    res = curator.run_for_user(uid)
+    assert res["checks_summary"]["duplicates"] == 0
+    assert res["found"] == 0
+    assert curator.health_digest(uid)["hygiene"]["duplicate_candidates"] == 0
+
+
+def test_cross_list_key_pairs_are_never_compared(
+    clean_database, as_user, monkeypatch
+):
+    if not db.VECTOR_AVAILABLE:
+        pytest.skip("no pgvector")
+
+    import embeddings
+
+    monkeypatch.setattr(embeddings, "get_provider", lambda: None)
+    uid = db.current_user_id.get()
+    persona_store.save(
+        "projects",
+        {
+            "projects": [{"name": "Ledger", "description": "A js dashboard"}],
+            "top_of_mind": [{"idea": "Ledger", "note": "A js dashboard"}],
+        },
+    )
+    loaded = persona_store.load("projects")
+    same_vector = [0.0] * db.EMBEDDING_DIM
+    same_vector[0] = 1.0
+    _set_embedding(loaded["projects"][0]["id"], same_vector)
+    _set_embedding(loaded["top_of_mind"][0]["id"], same_vector)
+
+    res = curator.run_for_user(uid)
+    assert res["checks_summary"]["duplicates"] == 0
+    assert res["found"] == 0
+    assert _notes() == []
+
+
+def test_already_linked_duplicates_are_skipped(clean_database, as_user):
+    uid = db.current_user_id.get()
+    persona_store.save(
+        "projects",
+        {
+            "projects": [
+                {
+                    "id": "project_aaaaaaaa",
+                    "name": "Ledger",
+                    "description": "One",
+                },
+                {
+                    "id": "project_bbbbbbbb",
+                    "name": "Ledger",
+                    "description": "Two",
+                    "related": [{"id": "project_aaaaaaaa"}],
+                },
+            ],
+            "top_of_mind": [],
+        },
+    )
+
+    res = curator.run_for_user(uid)
+    assert res["checks_summary"]["duplicates"] == 0
+    assert res["found"] == 0
+    assert _notes() == []
+
+
+def test_generic_numeric_and_single_char_titles_are_skipped(
+    clean_database, as_user
+):
+    uid = db.current_user_id.get()
+    persona_store.save(
+        "projects",
+        {
+            "projects": [
+                {"name": "Notes", "description": "One"},
+                {"name": "Notes", "description": "Two"},
+                {"name": "Untitled", "description": "Three"},
+                {"name": "Untitled", "description": "Four"},
+                {"name": "A", "description": "Five"},
+                {"name": "B", "description": "Six"},
+                {"name": "123", "description": "Seven"},
+                {"name": "456", "description": "Eight"},
+            ],
+            "top_of_mind": [],
+        },
+    )
+
+    res = curator.run_for_user(uid)
+    assert res["checks_summary"]["duplicates"] == 0
+    assert res["found"] == 0
+    assert _notes() == []
+
+
+def test_loose_semantic_distance_without_lexical_overlap_is_not_flagged(
+    clean_database, as_user, monkeypatch
+):
+    if not db.VECTOR_AVAILABLE:
+        pytest.skip("no pgvector")
+
+    import embeddings
+
+    monkeypatch.setattr(embeddings, "get_provider", lambda: None)
+    uid = db.current_user_id.get()
+    persona_store.save(
+        "projects",
+        {
+            "projects": [
+                {"name": "Ledger", "description": "A js dashboard"},
+                {"name": "Garden", "description": "Plant watering schedule"},
+            ],
+            "top_of_mind": [],
+        },
+    )
+    loaded = persona_store.load("projects")["projects"]
+    by_name = {p["name"]: p["id"] for p in loaded}
+    _set_pair_distance(by_name["Ledger"], by_name["Garden"], 0.25)
+
+    res = curator.run_for_user(uid)
+    assert res["checks_summary"]["duplicates"] == 0
+    assert res["found"] == 0
+
+
+def test_body_only_semantic_requires_substantive_text(
+    clean_database, as_user, monkeypatch
+):
+    if not db.VECTOR_AVAILABLE:
+        pytest.skip("no pgvector")
+
+    import embeddings
+
+    monkeypatch.setattr(embeddings, "get_provider", lambda: None)
+    uid = db.current_user_id.get()
+    persona_store.save(
+        "projects",
+        {
+            "projects": [
+                {"name": "Project Twin", "description": "x"},
+                {"name": "MyGist", "description": "y"},
+            ],
+            "top_of_mind": [],
+        },
+    )
+    loaded = persona_store.load("projects")["projects"]
+    by_name = {p["name"]: p["id"] for p in loaded}
+    _set_pair_distance(by_name["Project Twin"], by_name["MyGist"], 0.02)
+
+    res = curator.run_for_user(uid)
+    assert res["checks_summary"]["duplicates"] == 0
+    assert res["found"] == 0
+
+
+def test_exact_normalized_titles_and_nfkd_folding_without_pgvector(
+    clean_database, as_user, monkeypatch
+):
+    monkeypatch.setattr(db, "VECTOR_AVAILABLE", False)
+    uid = db.current_user_id.get()
+    persona_store.save(
+        "projects",
+        {
+            "projects": [
+                {"name": "My-Gist!!", "description": "One"},
+                {"name": "my gist", "description": "Two"},
+                {"name": "José", "description": "Three"},
+                {"name": "Jose", "description": "Four"},
+            ],
+            "top_of_mind": [],
+        },
+    )
+
+    res = curator.run_for_user(uid)
+    assert res["checks_summary"]["duplicates"] == 2
+    notes = _notes()
+    assert len(notes) == 2
+    for row in notes:
+        assert row["confidence"] == 0.98
+        assert row["note"].startswith("Exact duplicate title:")
+        assert "exact match" in row["rationale"]
+    joined = "\n".join(row["note"] for row in notes)
+    assert "My-Gist!!" in joined and "my gist" in joined
+    assert "José" in joined and "Jose" in joined
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "reason"),
+    [
+        (
+            {"name": "Jo", "relationship": "Friend"},
+            {"name": "Jo Starling", "relationship": "Friend"},
+            'Shared first name "jo" with matching relationship "friend"',
+        ),
+        (
+            {"name": "J. Starling", "relationship": "Friend"},
+            {"name": "Jo Starling", "relationship": "Friend"},
+            "Initial + surname match",
+        ),
+        (
+            {"name": "Brendan Starling", "relationship": "Friend"},
+            {"name": "Brenden Starling", "relationship": "Friend"},
+            "Near-identical spelling",
+        ),
+    ],
+)
+def test_person_name_matches(
+    clean_database, as_user, first, second, reason
+):
+    uid = db.current_user_id.get()
+    persona_store.save("circle", {"connections": [first, second]})
+
+    res = curator.run_for_user(uid)
+    assert res["checks_summary"]["duplicates"] == 1
+    (row,) = _notes()
+    assert row["confidence"] == 0.85
+    assert row["note"].startswith("Possible duplicate name:")
+    assert "name match" in row["rationale"]
+    assert reason in row["evidence"]
+
+
+def test_semantic_corroborated_ledger_duplicate(
+    clean_database, as_user, monkeypatch
+):
+    if not db.VECTOR_AVAILABLE:
+        pytest.skip("no pgvector")
+
+    import embeddings
+    from tests.test_search_query import VocabProvider
+
+    monkeypatch.setattr(embeddings, "get_provider", lambda: VocabProvider())
+    uid = db.current_user_id.get()
+    persona_store.save(
+        "projects",
+        {
+            "projects": [
+                {"name": "Ledger", "description": "A js dashboard"},
+                {"name": "Ledger rewrite", "description": "A javascript dashboard"},
+            ],
+            "top_of_mind": [],
+        },
+    )
+    search_index._EXECUTOR.submit(lambda: None).result(timeout=10)
+    search_index.sync_index(
+        uid, "projects", persona_store.load("projects"), embed_sync=True
+    )
+
+    res = curator.run_for_user(uid)
+    assert res["checks_summary"]["duplicates"] == 1
+    (row,) = _notes()
+    assert row["confidence"] == 0.75
+    assert row["note"].startswith("Similar entries in projects:")
+    assert "dist=" not in row["note"] and "dist=" not in row["evidence"]
+    assert "%" in row["evidence"]
+    assert 'shared title term "ledger"' in row["evidence"]
+    assert "similar content" in row["rationale"]
+    assert curator.health_digest(uid)["hygiene"]["duplicate_candidates"] == 1
+
+
+def test_semantic_corroborated_renamed_body_identical_entries(
+    clean_database, as_user, monkeypatch
+):
+    if not db.VECTOR_AVAILABLE:
+        pytest.skip("no pgvector")
+
+    import embeddings
+
+    monkeypatch.setattr(embeddings, "get_provider", lambda: None)
+    uid = db.current_user_id.get()
+    description = (
+        "A detailed shared workspace that keeps personal context organized "
+        "across every project and daily workflow without losing important notes."
+    )
+    persona_store.save(
+        "projects",
+        {
+            "projects": [
+                {"name": "Project Twin", "description": description},
+                {"name": "MyGist", "description": description},
+            ],
+            "top_of_mind": [],
+        },
+    )
+    loaded = persona_store.load("projects")["projects"]
+    by_name = {p["name"]: p["id"] for p in loaded}
+    _set_pair_distance(by_name["Project Twin"], by_name["MyGist"], 0.04)
+
+    res = curator.run_for_user(uid)
+    assert res["checks_summary"]["duplicates"] == 1
+    (row,) = _notes()
+    assert row["confidence"] == 0.75
+    assert row["note"].startswith("Similar entries in projects:")
+    assert "dist=" not in row["note"] and "dist=" not in row["evidence"]
+    assert "%" in row["evidence"]
+
+
+def test_duplicate_ranking_and_sub_cap_keep_other_checks(
+    clean_database, as_user, monkeypatch
+):
+    if not db.VECTOR_AVAILABLE:
+        pytest.skip("no pgvector")
+
+    import embeddings
+    from tests.test_search_query import VocabProvider
+
+    monkeypatch.setattr(embeddings, "get_provider", lambda: VocabProvider())
+    uid = db.current_user_id.get()
+    server.execute_modify(
+        "add",
+        "goal",
+        {
+            "title": "Overdue Renewal",
+            "status": "active",
+            "target_date": (date.today() - timedelta(days=9)).isoformat(),
+        },
+    )
+    projects = []
+    for name in ("Alpha Beta", "Gamma Delta", "Epsilon Zeta", "Eta Theta", "Iota Kappa"):
+        projects.append({"name": name, "description": "x"})
+        projects.append({"name": name, "description": "y"})
+    projects.extend(
+        [
+            {"name": "Ledger", "description": "A js dashboard"},
+            {"name": "Ledger rewrite", "description": "A javascript dashboard"},
+            {
+                "name": "Link Holder",
+                "description": "z",
+                "related": [{"id": "project_deadbeef"}],
+            },
+        ]
+    )
+    persona_store.save(
+        "projects",
+        {"projects": projects, "current_learning": [], "top_of_mind": []},
+    )
+    persona_store.save(
+        "circle",
+        {
+            "connections": [
+                {"name": "Jo", "relationship": "Friend"},
+                {"name": "Jo Starling", "relationship": "Friend"},
+            ]
+        },
+    )
+    search_index._EXECUTOR.submit(lambda: None).result(timeout=10)
+    search_index.sync_index(
+        uid, "projects", persona_store.load("projects"), embed_sync=True
+    )
+    search_index.sync_index(
+        uid, "circle", persona_store.load("circle"), embed_sync=True
+    )
+
+    res = curator.run_for_user(uid)
+    assert res["checks_summary"]["duplicates"] == curator.MAX_DUPLICATES_PER_RUN
+    assert res["checks_summary"]["passed_target_dates"] == 1
+    assert res["checks_summary"]["dangling_links"] == 1
+    assert res["found"] == 8
+    assert res["filed"] == 8
+    assert res["over_cap"] == 0
+
+    notes = _notes()
+    exact_notes = [n for n in notes if n["note"].startswith("Exact duplicate title:")]
+    name_notes = [n for n in notes if n["note"].startswith("Possible duplicate name:")]
+    semantic_notes = [n for n in notes if n["note"].startswith("Similar entries")]
+    assert len(exact_notes) == 5
+    assert len(name_notes) == 1
+    assert semantic_notes == []
+    assert any("Overdue Renewal" in n["note"] for n in notes)
+    assert any("project_deadbeef" in n["note"] for n in notes)
+
+
+def test_rejected_semantic_finding_stays_suppressed_when_distance_drifts(
+    clean_database, as_user, monkeypatch
+):
+    if not db.VECTOR_AVAILABLE:
+        pytest.skip("no pgvector")
+
+    import embeddings
+
+    monkeypatch.setattr(embeddings, "get_provider", lambda: None)
+    uid = db.current_user_id.get()
+    persona_store.save(
+        "projects",
+        {
+            "projects": [
+                {"name": "Ledger", "description": "A js dashboard"},
+                {"name": "Ledger rewrite", "description": "A javascript dashboard"},
+            ],
+            "top_of_mind": [],
+        },
+    )
+    loaded = persona_store.load("projects")["projects"]
+    by_name = {p["name"]: p["id"] for p in loaded}
+    _set_pair_distance(by_name["Ledger"], by_name["Ledger rewrite"], 0.12)
+
+    first = curator.run_for_user(uid)
+    assert first["filed"] == 1
+    (row,) = _notes()
+    assert row["note"].startswith("Similar entries")
+    assert "dist=" not in row["note"]
+    assert "%" not in row["note"]
+    proposals_store.resolve(row["id"], "rejected")
+
+    _set_pair_distance(by_name["Ledger"], by_name["Ledger rewrite"], 0.14)
+    second = curator.run_for_user(uid)
+    assert second["filed"] == 0
+    assert second["suppressed"] == 1
+    assert _notes() == []
+
+
+# ---------------------------------------------------------------------------
 # 3. Disabled sections skipped
 # ---------------------------------------------------------------------------
 
@@ -311,12 +837,19 @@ def test_disabled_sections_generate_zero_findings(clean_database, as_user):
 
 def test_batch_id_origin_tombstone_and_cap(clean_database, as_user):
     uid = db.current_user_id.get()
-    for i in range(5):
+    titles = [
+        "Renew passport",
+        "Book dentist",
+        "Fix bicycle",
+        "Plan holiday",
+        "Call landlord",
+    ]
+    for i, title in enumerate(titles):
         server.execute_modify(
             "add",
             "goal",
             {
-                "title": f"Late Goal {i}",
+                "title": title,
                 "status": "active",
                 "target_date": (date.today() - timedelta(days=10 + i)).isoformat(),
             },
@@ -562,32 +1095,42 @@ def test_digest_email_title_caps_per_category_and_total(clean_database, monkeypa
     tok = db.current_user_id.set(uid)
     try:
         settings_store.set_health_digest_email(True)
-        # 12 passed goals (> 10 per-category cap)
-        for i in range(12):
+        goal_labels = [
+            "Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot",
+            "Golf", "Hotel", "India", "Juliet", "Kilo", "Lima",
+        ]
+        # 12 passed goals (> 10 per-category cap), distinct enough not to be duplicates.
+        for i, label in enumerate(goal_labels):
             server.execute_modify(
                 "add",
                 "goal",
                 {
-                    "title": f"GoalItem_{i:02d}",
+                    "title": f"Overdue {label}",
                     "status": "active",
                     "target_date": (date.today() - timedelta(days=2 + i)).isoformat(),
                 },
             )
         # 10 stale projects + 10 dangling-link projects -> exceeds 25 total cap across categories
+        item_labels = [
+            "Alpha", "Bravo", "Charlie", "Delta", "Echo",
+            "Foxtrot", "Golf", "Hotel", "India", "Juliet",
+        ]
+        stale_names = [f"Stale {label} project" for label in item_labels]
+        link_names = [f"Link {label} project" for label in item_labels]
         projects = []
-        for i in range(10):
-            projects.append({"name": f"StaleProj_{i:02d}", "description": "s"})
-        for i in range(10):
+        for name in stale_names:
+            projects.append({"name": name, "description": "s"})
+        for i, name in enumerate(link_names):
             projects.append(
                 {
-                    "name": f"LinkProj_{i:02d}",
+                    "name": name,
                     "description": "l",
                     "related": [{"id": f"domain_missing_{i}"}],
                 }
             )
         persona_store.save("projects", {"projects": projects, "current_learning": [], "top_of_mind": []})
         for p in persona_store.load("projects")["projects"]:
-            if p["name"].startswith("StaleProj_"):
+            if p["name"].startswith("Stale "):
                 _age_search(p["id"], 200)
     finally:
         db.current_user_id.reset(tok)
@@ -596,9 +1139,9 @@ def test_digest_email_title_caps_per_category_and_total(clean_database, monkeypa
     assert len(sent_mails) == 1
     text = sent_mails[0]["text"]
 
-    shown_goals = [f"GoalItem_{i:02d}" for i in range(12) if f"GoalItem_{i:02d}" in text]
-    shown_stale = [f"StaleProj_{i:02d}" for i in range(10) if f"StaleProj_{i:02d}" in text]
-    shown_links = [f"LinkProj_{i:02d}" for i in range(10) if f"LinkProj_{i:02d}" in text]
+    shown_goals = [f"Overdue {label}" for label in goal_labels if f"Overdue {label}" in text]
+    shown_stale = [name for name in stale_names if name in text]
+    shown_links = [name for name in link_names if name in text]
 
     assert len(shown_goals) == 10
     assert len(shown_stale) == 10
