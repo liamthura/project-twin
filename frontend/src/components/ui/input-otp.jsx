@@ -39,9 +39,7 @@ function InputOTPSlot({ index, className, ref, ...props }) {
       data-slot="input-otp-slot"
       data-active={isActive || undefined}
       className={cn(
-        "relative flex h-11 w-9 items-center justify-center rounded-md border border-input",
-        "bg-muted/30 font-mono text-base uppercase transition-colors",
-        isActive && "z-10 bg-background ring-2 ring-ring ring-offset-1 ring-offset-background",
+        "mygist-otp-slot relative flex w-9 items-center justify-center font-mono text-base uppercase transition-colors",
         className,
       )}
       {...props}

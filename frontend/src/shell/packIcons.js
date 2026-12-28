@@ -3,6 +3,7 @@ import {
   BookOpenIcon,
   BrainIcon,
   ClockCounterClockwiseIcon,
+  FadersIcon,
   FilmStripIcon,
   GearIcon,
   HeartIcon,
@@ -27,7 +28,7 @@ const PACK_ICONS = {
   knowledge: { Icon: BrainIcon, name: "brain" },
   projects: { Icon: KanbanIcon, name: "kanban" },
   lifestyle: { Icon: HeartIcon, name: "heart" },
-  preferences: { Icon: GearIcon, name: "gear" },
+  preferences: { Icon: FadersIcon, name: "faders" },
   profile: { Icon: UserIcon, name: "user" },
 };
 
@@ -38,6 +39,7 @@ export const ASSISTANTS_ICON = ArrowsLeftRightIcon;
 export const PORTABILITY_ICON = IdentificationCardIcon;
 export const TRUST_ICON = ShieldCheckIcon;
 export const SETTINGS_ICON = GearIcon;
+export const PREFERENCES_ICON = FadersIcon;
 
 /** A pack's icon, falling back to a generic one so a new pack still renders. */
 export function packIcon(key) {

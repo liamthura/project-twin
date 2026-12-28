@@ -107,4 +107,20 @@ describe("AlignedSelect", () => {
     fireEvent.pointerDown(screen.getByRole("button", { name: "Outside" }));
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
+
+  it("styles an empty placeholder with text-field-placeholder", () => {
+    render(
+      <AlignedSelect
+        aria-label="Autonomy"
+        options={OPTIONS}
+        value=""
+        placeholder="Choose a mode…"
+        onValueChange={vi.fn()}
+      />,
+    );
+
+    const placeholder = screen.getByText("Choose a mode…");
+    expect(placeholder.className).toContain("text-field-placeholder");
+    expect(placeholder.className).not.toContain("text-muted-foreground");
+  });
 });

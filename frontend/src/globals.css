@@ -37,6 +37,17 @@
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-field-bg: var(--field-bg);
+  --color-field-bg-hover: var(--field-bg-hover);
+  --color-field-bg-focus: var(--field-bg-focus);
+  --color-field-bg-disabled: var(--field-bg-disabled);
+  --color-field-border: var(--field-border);
+  --color-field-border-hover: var(--field-border-hover);
+  --color-field-border-focus: var(--field-border-focus);
+  --color-field-border-error: var(--field-border-error);
+  --color-field-text: var(--field-text);
+  --color-field-placeholder: var(--field-placeholder);
+  --color-field-disabled-text: var(--field-disabled-text);
 
   /* Brand & Editorial Band layer */
   --color-ground-inverse: var(--ground-inverse);
@@ -70,6 +81,7 @@
   --radius-menu: var(--r-menu);
   --radius-mat: var(--r-mat);
   --radius-mat-inner: var(--r-mat-inner);
+  --radius-field: var(--field-radius);
 
   /* Font-neutral slots */
   --font-sans: var(--font-app-sans);
@@ -152,6 +164,28 @@
     /* Deliberately darker than --border: WCAG 1.4.11 >=3:1 control boundary.
        Verify with: node design/app-contrast.mjs */
     --input: #988F8B;
+
+    /* MYGIST-36: Dedicated text-field semantic tokens (Light).
+       Decoupled from --input so Checkbox/Switch keep their >=3:1 boundary.
+       Resting --field-border is intentionally subtle (tracked as -- in
+       design/app-contrast.mjs); focus/error are gated >=3:1. */
+    --field-bg: #FCFBFA;
+    --field-bg-hover: #FFFFFF;
+    --field-bg-focus: #FFFFFF;
+    --field-bg-disabled: #F3F2EE;
+    --field-border: #DDDAD5;
+    --field-border-hover: #C2BDB7;
+    --field-border-focus: #3D5DDB;
+    --field-border-error: #CA2B2B;
+    --field-ring-focus: 0 0 0 3px rgba(61, 93, 219, 0.18);
+    --field-ring-error: 0 0 0 3px rgba(202, 43, 43, 0.16);
+    --field-shadow-rest: inset 0 1px 1px rgba(28, 25, 23, 0.03);
+    --field-text: #1C1917;
+    --field-placeholder: #706A66;
+    --field-disabled-text: #8C8681;
+    --field-radius: var(--r-btn);
+    --field-height-desktop: 34px;
+    --field-height-mobile: 44px;
 
     /* MyGist Brand Primary (Cobalt) */
     --primary: #3D5DDB;
@@ -317,13 +351,20 @@
     --btn-disabled-border: rgba(28, 25, 23, 0.05);
 
     /* Architectural Left-Accent Rectangular Sidebar Nav (6px radius, 2px left accent bar) */
-    --nav-active-bg: #FFFFFF;
+    --nav-active-bg: #F3F2EE;
     --nav-active-border: var(--border-strong);
     --nav-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90);
-    --nav-hover-bg: rgba(255, 255, 255, 0.58);
+    --nav-hover-bg: #F7F6F3;
     --nav-icon-cobalt: #3D5DDB;
     --nav-icon-clay: #C95B2B;
     --nav-icon-verdigris: #2C6872;
+
+    /* MYGIST-34: Sidebar container & floating tray — Light */
+    --sidebar-bg: var(--card);
+    --sidebar-border: var(--border);
+    --sidebar-tray-border: var(--border-strong);
+    --sidebar-shadow-expanded: 0 1px 2px rgba(28, 25, 23, 0.03);
+    --sidebar-shadow-tray: 0 8px 22px -14px rgba(28, 25, 23, 0.18), 0 1px 3px rgba(28, 25, 23, 0.06);
 
     /* Recessed Rectangular Segmented Track (6px outer / 4px inner) */
     --seg-track-bg: #ECEAE5;
@@ -367,6 +408,22 @@
     --border-strong: #3B3A37;
     /* WCAG 1.4.11 >=3:1 control boundary on both card and paper */
     --input: #686864;
+
+    /* MYGIST-36: Dedicated text-field semantic tokens (Dark) */
+    --field-bg: #151514;
+    --field-bg-hover: #181817;
+    --field-bg-focus: #161615;
+    --field-bg-disabled: #181816;
+    --field-border: #2E2D2A;
+    --field-border-hover: #474540;
+    --field-border-focus: #5878FA;
+    --field-border-error: #E85454;
+    --field-ring-focus: 0 0 0 3px rgba(88, 120, 250, 0.25);
+    --field-ring-error: 0 0 0 3px rgba(232, 84, 84, 0.24);
+    --field-shadow-rest: inset 0 1px 2px rgba(0, 0, 0, 0.24);
+    --field-text: #F5F5F4;
+    --field-placeholder: #9A9490;
+    --field-disabled-text: #6E6A66;
 
     /* Brand Primary — Dark */
     --primary: #4367F9;
@@ -480,13 +537,20 @@
     --btn-disabled-border: rgba(255, 255, 255, 0.05);
 
     /* Architectural Left-Accent Rectangular Sidebar Nav — Dark */
-    --nav-active-bg: #201F1D;
-    --nav-active-border: rgba(255, 255, 255, 0.09);
+    --nav-active-bg: #242321;
+    --nav-active-border: var(--border-strong);
     --nav-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-    --nav-hover-bg: rgba(255, 255, 255, 0.04);
+    --nav-hover-bg: rgba(255, 255, 255, 0.045);
     --nav-icon-cobalt: #7592FF;
     --nav-icon-clay: #EC9670;
     --nav-icon-verdigris: #6AC0CD;
+
+    /* MYGIST-34: Sidebar container & floating tray — Dark */
+    --sidebar-bg: var(--card);
+    --sidebar-border: var(--border);
+    --sidebar-tray-border: var(--border-strong);
+    --sidebar-shadow-expanded: none;
+    --sidebar-shadow-tray: 0 12px 28px -12px rgba(0, 0, 0, 0.58), 0 1px 3px rgba(0, 0, 0, 0.36);
 
     /* Recessed Rectangular Segmented Track — Dark */
     --seg-track-bg: #141413;
@@ -1056,31 +1120,45 @@
 
 /* AlignedSelect — 70ms open / 0ms instant close */
 .mygist-select-trigger {
-  background: var(--btn-sec-bg);
-  border: 1px solid var(--btn-sec-border);
-  box-shadow: var(--btn-sec-shadow);
-  border-radius: var(--r-btn);
-  color: var(--foreground);
-  transition: background var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
+  box-shadow: var(--field-shadow-rest);
+  border-radius: var(--field-radius);
+  color: var(--field-text);
+  transition:
+    background var(--duration-fast) ease,
+    border-color var(--duration-fast) ease,
+    box-shadow var(--duration-fast) ease;
 }
 @media (hover: hover) and (pointer: fine) {
-  .mygist-select-trigger:not(:disabled):hover {
-    background: var(--btn-sec-bg-hover);
-    box-shadow: var(--btn-sec-shadow-hover);
+  .mygist-select-trigger:not(:disabled):not([data-disabled]):not([aria-expanded="true"]):not([data-state="open"]):hover {
+    background: var(--field-bg-hover);
+    border-color: var(--field-border-hover);
   }
 }
+.mygist-select-trigger:focus-visible,
 .mygist-select-trigger[aria-expanded="true"],
 .mygist-select-trigger[data-state="open"] {
-  background: var(--btn-sec-bg-hover);
-  box-shadow: var(--btn-sec-shadow-hover);
+  outline: none;
+  background: var(--field-bg-focus);
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring-focus);
+}
+.mygist-select-trigger[aria-invalid="true"],
+.mygist-select-trigger[data-invalid="true"] {
+  border-color: var(--field-border-error);
+}
+.mygist-select-trigger[aria-invalid="true"]:focus-visible,
+.mygist-select-trigger[data-invalid="true"]:focus-visible {
+  box-shadow: var(--field-ring-error);
 }
 .mygist-select-trigger:disabled,
 .mygist-select-trigger[data-disabled] {
   opacity: 1;
   cursor: not-allowed;
-  background: var(--btn-disabled-bg);
-  color: var(--btn-disabled-fg);
-  border-color: var(--btn-disabled-border);
+  background: var(--field-bg-disabled);
+  color: var(--field-disabled-text);
+  border-color: var(--border);
   box-shadow: none;
 }
 .mygist-select-menu {
@@ -1134,6 +1212,585 @@
   width: 2px;
   border-radius: 1px;
   background: var(--nav-accent, var(--primary));
+}
+
+/* ==========================================================================
+   MYGIST-36: Dedicated --field-* text field components
+   Subtle resting hairline, Cobalt focus ring, error state, 34px / 44px height
+   ========================================================================== */
+.mygist-field,
+.mygist-textarea {
+  width: 100%;
+  border-radius: var(--field-radius);
+  border: 1px solid var(--field-border);
+  background: var(--field-bg);
+  color: var(--field-text);
+  box-shadow: var(--field-shadow-rest);
+  font-size: 13.5px;
+  line-height: 1.4;
+  transition:
+    border-color 150ms var(--ease-standard),
+    background-color 150ms var(--ease-standard),
+    box-shadow 150ms var(--ease-standard);
+}
+.mygist-field {
+  height: var(--field-height-desktop);
+  padding: 0 10px;
+}
+.mygist-textarea {
+  min-height: 84px;
+  padding: 8px 10px;
+  resize: vertical;
+}
+.mygist-field::placeholder,
+.mygist-textarea::placeholder {
+  color: var(--field-placeholder);
+  opacity: 1;
+}
+.mygist-field:hover:not(:disabled):not(:focus):not([aria-invalid="true"]),
+.mygist-textarea:hover:not(:disabled):not(:focus):not([aria-invalid="true"]) {
+  background: var(--field-bg-hover);
+  border-color: var(--field-border-hover);
+}
+.mygist-field:focus,
+.mygist-textarea:focus {
+  outline: none;
+  background: var(--field-bg-focus);
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring-focus);
+}
+.mygist-field[aria-invalid="true"],
+.mygist-textarea[aria-invalid="true"] {
+  border-color: var(--field-border-error);
+}
+.mygist-field[aria-invalid="true"]:focus,
+.mygist-textarea[aria-invalid="true"]:focus {
+  border-color: var(--field-border-error);
+  box-shadow: var(--field-ring-error);
+}
+.mygist-field:disabled,
+.mygist-textarea:disabled {
+  cursor: not-allowed;
+  background: var(--field-bg-disabled);
+  color: var(--field-disabled-text);
+  border-color: var(--border);
+  box-shadow: none;
+  opacity: 1;
+}
+
+/* OTP slots share the --field-* token layer */
+.mygist-otp-slot {
+  height: var(--field-height-desktop);
+  border-radius: var(--field-radius);
+  border: 1px solid var(--field-border);
+  background: var(--field-bg);
+  color: var(--field-text);
+  box-shadow: var(--field-shadow-rest);
+  transition:
+    border-color var(--duration-fast) ease,
+    background-color var(--duration-fast) ease,
+    box-shadow var(--duration-fast) ease;
+}
+.mygist-otp-slot[data-active="true"],
+.mygist-otp-slot:focus-visible {
+  outline: none;
+  background: var(--field-bg-focus);
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring-focus);
+}
+.mygist-otp-slot[aria-invalid="true"] {
+  border-color: var(--field-border-error);
+}
+
+/* ==========================================================================
+   MYGIST-34: Desktop sidebar container & floating icon tray
+   ========================================================================== */
+.mygist-sidebar {
+  width: 248px;
+  max-height: calc(100dvh - 92px);
+  background: var(--sidebar-bg);
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--r-card);
+  box-shadow: var(--sidebar-shadow-expanded);
+  transition:
+    width 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 200ms ease,
+    border-color 200ms ease;
+  overflow: hidden;
+}
+.mygist-sidebar[data-collapsed="true"] {
+  width: 56px;
+  border-color: var(--sidebar-tray-border);
+  box-shadow: var(--sidebar-shadow-tray);
+}
+.mygist-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.mygist-sidebar[data-collapsed="true"] .mygist-sidebar-header {
+  justify-content: center;
+  padding: 8px 6px;
+}
+.mygist-sidebar-title {
+  padding-left: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.mygist-sidebar[data-collapsed="true"] .mygist-sidebar-title {
+  display: none;
+}
+.mygist-sidebar-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: var(--r-btn);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted-foreground);
+  transition:
+    background var(--duration-fast) ease,
+    color var(--duration-fast) ease;
+}
+.mygist-sidebar-toggle:hover {
+  background: var(--nav-hover-bg);
+  color: var(--foreground);
+}
+.mygist-sidebar[data-collapsed="true"] .mygist-sidebar-toggle {
+  width: 40px;
+  height: 34px;
+}
+.mygist-sidebar-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px;
+  flex: 1;
+  min-height: 0;
+  scrollbar-width: thin;
+}
+.mygist-sidebar[data-collapsed="true"] .mygist-sidebar-scroll {
+  padding: 8px 7px;
+}
+.mygist-sidebar-footer {
+  border-top: 1px solid var(--border);
+  padding: 8px;
+  flex-shrink: 0;
+}
+.mygist-sidebar[data-collapsed="true"] .mygist-sidebar-footer {
+  padding: 8px 7px;
+}
+.mygist-pillar-label {
+  padding: 4px 8px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  margin: 0;
+}
+.mygist-sidebar[data-collapsed="true"] .mygist-pillar-label {
+  display: none;
+}
+.mygist-sidebar-divider {
+  border: 0;
+  height: 1px;
+  background: var(--border);
+  margin: 8px 4px;
+}
+.mygist-sidebar[data-collapsed="true"] .mygist-sidebar-divider {
+  width: 24px;
+  margin: 8px auto;
+}
+.mygist-sidebar[data-collapsed="true"] .mygist-nav-item {
+  width: 40px;
+  height: 36px;
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+  margin: 0 auto;
+}
+.mygist-sidebar[data-collapsed="true"] .mygist-nav-item [data-caret-slot],
+.mygist-sidebar[data-collapsed="true"] .mygist-nav-label,
+.mygist-sidebar[data-collapsed="true"] .mygist-nav-meta,
+.mygist-sidebar[data-collapsed="true"] .mygist-manage-sections-label {
+  display: none;
+}
+.mygist-sidebar[data-collapsed="true"] .mygist-nav-icon {
+  width: 18px;
+  height: 18px;
+}
+.mygist-sidebar[data-collapsed="true"] .mygist-nav-item[aria-current="page"]::before {
+  left: 1px;
+  top: 5px;
+  bottom: 5px;
+}
+.mygist-tray-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 16px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: var(--r-tag);
+  font-family: var(--font-app-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
+  border: 1.5px solid var(--card);
+  pointer-events: none;
+}
+.mygist-tray-badge.tone-neutral {
+  background: var(--secondary);
+  color: var(--foreground);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.mygist-tray-badge.tone-destructive {
+  background: var(--destructive-tint);
+  color: var(--destructive-ink);
+  box-shadow: inset 0 0 0 1px var(--destructive-border);
+}
+.mygist-tray-badge.tone-clay {
+  background: var(--tint-clay);
+  color: var(--clay-ink);
+  box-shadow: inset 0 0 0 1px var(--clay-border);
+}
+.mygist-tray-tooltip {
+  position: fixed;
+  z-index: 90;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--r-btn);
+  background: var(--ground-inverse);
+  color: var(--on-inverse);
+  border: 1px solid var(--ground-inverse-border);
+  box-shadow: var(--shadow-overlay);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  animation: mygist-tooltip-in 140ms var(--ease-out-quint);
+}
+.mygist-tray-tooltip-meta {
+  font-family: var(--font-app-mono);
+  font-size: 11px;
+  color: var(--on-inverse-muted);
+}
+.mygist-tray-tooltip kbd {
+  font-family: var(--font-app-mono);
+  font-size: 10.5px;
+  padding: 1px 5px;
+  border-radius: var(--r-tag);
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--on-inverse);
+}
+@keyframes mygist-tooltip-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* ==========================================================================
+   MYGIST-35: Connected assistants scannable ledger
+   ========================================================================== */
+.mygist-search-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+}
+@media (min-width: 1024px) {
+  .mygist-search-wrap {
+    flex: 1 1 220px;
+    width: auto;
+    min-width: 180px;
+  }
+}
+.mygist-search-wrap > svg {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+.mygist-search-wrap .mygist-field {
+  padding-left: 32px;
+}
+.mygist-stale-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--r-card);
+  background: var(--card);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  flex-wrap: wrap;
+}
+.mygist-family-group {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+.mygist-family-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 0;
+  background: var(--secondary);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.mygist-family-header[aria-expanded="false"] {
+  border-bottom: 0;
+}
+.mygist-family-header:hover {
+  background: var(--secondary-hover, var(--secondary));
+}
+.mygist-asst-row-wrap {
+  border-top: 1px solid var(--border);
+}
+.mygist-asst-row-wrap:first-child {
+  border-top: 0;
+}
+.mygist-asst-row-btn {
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 14px;
+  border: 0;
+  background: var(--card);
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) auto auto minmax(120px, 0.9fr) 24px;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--duration-fast) ease;
+}
+.mygist-asst-row-btn:hover {
+  background: var(--nav-hover-bg);
+}
+.mygist-asst-row-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.mygist-asst-identity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.mygist-asst-name-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.mygist-asst-name {
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mygist-asst-handle {
+  font-family: var(--font-app-mono);
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mygist-asst-last {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  text-align: right;
+  white-space: nowrap;
+}
+.mygist-asst-chev {
+  color: var(--muted-foreground);
+  justify-self: end;
+  transition: transform var(--duration-fast) ease;
+}
+.mygist-asst-row-btn[aria-expanded="true"] .mygist-asst-chev {
+  transform: rotate(180deg);
+}
+.mygist-asst-detail {
+  border-top: 1px solid var(--border);
+  background: var(--secondary);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mygist-asst-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.mygist-asst-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mygist-asst-meta-k {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-foreground);
+}
+.mygist-asst-meta-v {
+  font-size: 12.5px;
+  color: var(--foreground);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.mygist-asst-detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.mygist-asst-consequence {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  max-width: 56ch;
+}
+.mygist-family-more-btn {
+  width: 100%;
+  padding: 9px 14px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.mygist-family-more-btn:hover {
+  background: var(--nav-hover-bg);
+}
+.mygist-matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  text-align: left;
+}
+.mygist-matrix-table th {
+  padding: 8px 14px;
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-foreground);
+  background: var(--secondary);
+  border-bottom: 1px solid var(--border);
+}
+.mygist-matrix-table td {
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+}
+.mygist-status-square {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  display: inline-block;
+}
+.mygist-status-square.tone-verdigris { background: var(--verdigris); }
+.mygist-status-square.tone-clay { background: var(--clay); }
+.mygist-status-square.tone-muted { background: var(--border-strong); }
+.mygist-status-square.tone-destructive { background: var(--destructive); }
+.mygist-status-square.tone-cobalt { background: var(--primary); }
+
+@media (max-width: 767px), (pointer: coarse) {
+  .mygist-field {
+    height: var(--field-height-mobile);
+    min-height: var(--field-height-mobile);
+    font-size: 16px;
+    padding: 0 12px;
+  }
+  .mygist-textarea {
+    min-height: 96px;
+    font-size: 16px;
+  }
+  .mygist-select-trigger {
+    height: var(--field-height-mobile);
+    min-height: var(--field-height-mobile);
+    font-size: 16px;
+  }
+  .mygist-otp-slot {
+    height: var(--field-height-mobile);
+    width: 44px;
+  }
+}
+@media (max-width: 767px) {
+  .mygist-asst-row-btn {
+    grid-template-columns: minmax(0, 1fr) auto 24px;
+    grid-template-rows: auto auto;
+    row-gap: 6px;
+    min-height: 58px;
+  }
+  .mygist-asst-identity { grid-column: 1 / 2; }
+  .mygist-asst-status-col { grid-column: 2 / 3; }
+  .mygist-asst-chev { grid-column: 3 / 4; grid-row: 1 / 3; }
+  .mygist-asst-scope-col { grid-column: 1 / 2; }
+  .mygist-asst-last { grid-column: 2 / 3; text-align: right; }
+  .mygist-asst-meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mygist-asst-detail-footer { flex-direction: column; align-items: stretch; }
+  .mygist-family-header { min-height: 48px; }
+  .mygist-family-more-btn { min-height: 44px; }
+}
+@media (max-width: 399px) {
+  /* Narrow phones: a long "Active token · 1m ago" timestamp leaves col 1
+     narrower than the 98px scope badge. Stack the timestamp on its own row
+     so scope and timestamp can never collide. */
+  .mygist-asst-row-btn {
+    grid-template-rows: auto auto auto;
+  }
+  .mygist-asst-scope-col { grid-column: 1 / 3; }
+  .mygist-asst-last {
+    grid-column: 1 / 3;
+    grid-row: 3;
+    text-align: left;
+  }
+  .mygist-asst-chev { grid-row: 1 / 4; }
 }
 
 /* Recessed segmented track & active thumb */

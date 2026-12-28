@@ -26,6 +26,15 @@ const T = {
     'destructive-ink': [166,29,29], 'warning-ink': [138,83,5],
     'success-tint': [234,247,238], 'destructive-tint': [254,242,242], 'warning-tint': [254,247,230],
     'input-border': [152,143,139],
+    // MYGIST-36 finalized --field-* tokens (Light)
+    'field-bg': [252,251,250],
+    'field-bg-focus': [255,255,255],
+    'field-border': [221,218,213],
+    'field-border-hover': [194,189,183],
+    'field-border-focus': [61,93,219],
+    'field-border-error': [202,43,43],
+    'field-text': [28,25,23],
+    'field-placeholder': [112,106,102],
     'switch-off': [220,218,217],
     'switch-off-on-muted': [212,210,209],
     'ground-inverse': [28,25,23],
@@ -55,6 +64,15 @@ const T = {
     'destructive-ink': [252,165,165], 'warning-ink': [252,211,77],
     'success-tint': [21,43,30], 'destructive-tint': [51,25,26], 'warning-tint': [45,35,18],
     'input-border': [104,104,100],
+    // MYGIST-36 finalized --field-* tokens (Dark)
+    'field-bg': [21,21,20],
+    'field-bg-focus': [22,22,21],
+    'field-border': [46,45,42],
+    'field-border-hover': [71,69,64],
+    'field-border-focus': [88,120,250],
+    'field-border-error': [232,84,84],
+    'field-text': [245,245,244],
+    'field-placeholder': [154,148,144],
     'switch-off': [62,60,59],
     'switch-off-on-muted': [69,68,66],
     'ground-inverse': [39,35,33],
@@ -99,8 +117,21 @@ const PAIRS = [
   ['ink / clay-tint',        'ink', 'clay-tint', 4.5, 'text', 'delegate offer heading'],
 
   // Control boundaries (WCAG 1.4.11 >=3:1)
-  ['input border / card',    'input-border', 'card', 3.0, 'boundary', 'field, chip, switch track'],
+  ['input border / card',    'input-border', 'card', 3.0, 'boundary', 'Checkbox / Switch boundary (legacy --input untouched)'],
   ['input border / paper',   'input-border', 'paper', 3.0, 'boundary', 'control edges on page ground'],
+
+  // MYGIST-36 Text-field tokens (--field-*): text/placeholder >=4.5, focus/error >=3.0.
+  // Resting/hover --field-border are intentionally subtle (tracked as -- per Liam's sign-off).
+  ['field-text / field-bg',              'field-text', 'field-bg', 4.5, 'text', 'entered text on resting field surface'],
+  ['field-text / field-bg-focus',        'field-text', 'field-bg-focus', 4.5, 'text', 'entered text on focused field surface'],
+  ['field-placeholder / field-bg',       'field-placeholder', 'field-bg', 4.5, 'text', 'placeholder on resting field surface'],
+  ['field-placeholder / field-bg-focus', 'field-placeholder', 'field-bg-focus', 4.5, 'text', 'placeholder on focused field surface'],
+  ['field-border-focus / card',          'field-border-focus', 'card', 3.0, 'boundary', 'focused text-field boundary on card'],
+  ['field-border-focus / field-bg-focus','field-border-focus', 'field-bg-focus', 3.0, 'boundary', 'focused text-field boundary on its fill'],
+  ['field-border-error / card',          'field-border-error', 'card', 3.0, 'boundary', 'invalid text-field boundary on card'],
+  ['field-border-error / field-bg-focus','field-border-error', 'field-bg-focus', 3.0, 'boundary', 'invalid text-field boundary on focused fill'],
+  ['field-border / card (resting)',      'field-border', 'card', null, 'boundary', 'resting text-field hairline — subtle by design, Liam sign-off'],
+  ['field-border-hover / card',          'field-border-hover', 'card', null, 'boundary', 'hover text-field hairline — gentle step-up'],
 
   // Switch state & thumb pairs
   ['switch off / switch on', 'switch-off', 'link', 3.0, 'state', 'Switch off vs on track'],
