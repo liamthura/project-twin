@@ -1907,20 +1907,6 @@ def apply_promotion(
     else:
         suggested = preview.get("suggested_values") or {}
         clean = _validate_patch(suggested, allowed_names, declared)
-    if check == "passed_target_dates":
-        clean = dict(clean)
-        if "status" in clean:
-            status_def = declared.get("status") or {
-                "type": "enum",
-                "values": ["active", "achieved", "paused", "dropped"],
-            }
-            _validate_value("status", clean["status"], status_def)
-        if "target_date" in clean:
-            _validate_value(
-                "target_date",
-                clean["target_date"],
-                declared.get("target_date") or {"type": "date"},
-            )
     was_q, scan_flags = _check_integrity(
         proposal, clean, entity_type, allow_quarantine_release, acknowledge
     )

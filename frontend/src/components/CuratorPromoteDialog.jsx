@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowsLeftRightIcon, WarningIcon } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
@@ -83,7 +83,7 @@ function titleForPreview(preview) {
     case "unlink_entity":
       return `Remove broken link in ${section}`;
     case "keep_or_edit":
-      return `Update status in ${section}`;
+      return `Review stale entry in ${section}`;
     case "merge_or_link":
       return `Merge or link duplicate in ${section}`;
     default:
@@ -132,10 +132,16 @@ export default function CuratorPromoteDialog({
   const [needsAck, setNeedsAck] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [swapped, setSwapped] = useState(false);
+  const [initialPrimaryId, setInitialPrimaryId] = useState("");
+  const [refreshingPrimary, setRefreshingPrimary] = useState(false);
+  const previewSeqRef = useRef(0);
 
   useEffect(() => {
-    if (!isOpen || !proposalId) return undefined;
-    let cancelled = false;
+    if (!isOpen || !proposalId) {
+      previewSeqRef.current += 1;
+      return undefined;
+    }
+    const seq = ++previewSeqRef.current;
     setPreview(null);
     setLoading(true);
     setError(null);
@@ -145,24 +151,29 @@ export default function CuratorPromoteDialog({
     setServerFlags([]);
     setNeedsAck(false);
     setSwapped(false);
+    setInitialPrimaryId("");
+    setRefreshingPrimary(false);
     getCuratorPreview(proposalId)
       .then((data) => {
-        if (cancelled) return;
+        if (previewSeqRef.current !== seq) return;
         setPreview(data);
+        setInitialPrimaryId(
+          data?.target?.entity_id || data?.target?.id || data?.target?.entity || "",
+        );
         const next = cloneValues(data?.suggested_values || {});
         setValues(next);
         setInitialValues(cloneValues(next));
       })
       .catch((err) => {
-        if (!cancelled) {
-          setError(err?.detail || err?.message || "Could not prepare the curator preview.");
-        }
+        if (previewSeqRef.current !== seq) return;
+        setError(err?.detail || err?.message || "Could not prepare the curator preview.");
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (previewSeqRef.current !== seq) return;
+        setLoading(false);
       });
     return () => {
-      cancelled = true;
+      previewSeqRef.current += 1;
     };
   }, [isOpen, proposalId]);
 
@@ -228,6 +239,9 @@ export default function CuratorPromoteDialog({
     : preview?.secondary || preview?.target;
   const effectivePrimaryId = swapped ? secondaryId : targetId;
   const effectiveSecondaryId = swapped ? targetId : secondaryId;
+  const primaryIsSwapped = Boolean(
+    initialPrimaryId && effectivePrimaryId && effectivePrimaryId !== initialPrimaryId,
+  );
 
   const setFieldValue = (key, value) => {
     setValues((current) => ({ ...current, [key]: value }));
@@ -251,13 +265,16 @@ export default function CuratorPromoteDialog({
   }
 
   async function applyMode(mode) {
-    if (submitting || !preview || stale) return;
+    if (submitting || refreshingPrimary || !preview || stale) return;
     setSubmitting(true);
     setError(null);
     try {
       const payload = { mode };
-      const needsData = mode === "edit_entity" || mode === "merge_entities";
-      if (needsData) payload.data = buildData();
+      if (mode === "edit_entity") {
+        payload.data = buildData();
+      } else if (mode === "merge_entities" && (!swapped || edited)) {
+        payload.data = buildData();
+      }
       if (preview.promote_mode === "merge_or_link") {
         payload.entity_id = effectivePrimaryId;
         payload.secondary_entity_id = effectiveSecondaryId;
@@ -278,9 +295,8 @@ export default function CuratorPromoteDialog({
     } catch (err) {
       if (err?.status === 422 || err?.code === "secret_must_be_removed") {
         setServerFlags(Array.isArray(err?.flags) ? err.flags : []);
-        setError(
-          "Secret detected — remove the secret value below before applying.",
-        );
+        setInitialValues(cloneValues(values));
+        setError(null);
       } else if (
         err?.status === 409 ||
         err?.code === "quarantine_requires_acknowledgement"
@@ -320,9 +336,48 @@ export default function CuratorPromoteDialog({
     }
   }
 
+  async function swapPrimary() {
+    if (!preview || !targetId || !secondaryId || refreshingPrimary || submitting) return;
+    const currentPrimary = effectivePrimaryId || targetId;
+    const nextPrimary = currentPrimary === targetId ? secondaryId : targetId;
+    const prevSwapped = swapped;
+    const nextSwappedLocally = nextPrimary === secondaryId;
+    const seq = ++previewSeqRef.current;
+    setSwapped(nextSwappedLocally);
+    setRefreshingPrimary(true);
+    setError(null);
+    try {
+      const data = await getCuratorPreview(proposal.id, {
+        primaryEntityId: nextPrimary,
+      });
+      if (previewSeqRef.current !== seq) return;
+      if (data) {
+        setPreview(data);
+        const next = cloneValues(data?.suggested_values || {});
+        setValues(next);
+        setInitialValues(cloneValues(next));
+        setServerFlags([]);
+        setNeedsAck(false);
+        setAcknowledged(false);
+        const returnedPrimary =
+          data?.target?.entity_id || data?.target?.id || data?.target?.entity || "";
+        setSwapped(returnedPrimary === nextPrimary ? false : nextSwappedLocally);
+      }
+    } catch (err) {
+      if (previewSeqRef.current !== seq) return;
+      setSwapped(prevSwapped);
+      setError(err?.detail || err?.message || "Could not refresh the merged draft.");
+    } finally {
+      if (previewSeqRef.current === seq) {
+        setRefreshingPrimary(false);
+      }
+    }
+  }
+
   const primaryDisabled =
     submitting ||
     loading ||
+    refreshingPrimary ||
     !preview ||
     (requiresAck && !acknowledged) ||
     (hasSecret && !edited);
@@ -355,7 +410,7 @@ export default function CuratorPromoteDialog({
             ))}
           </select>
           {invalid && (
-            <p className="text-xs text-destructive">Remove the secret value from this field.</p>
+            <p className="text-xs text-destructive-ink">Remove the secret value from this field.</p>
           )}
         </div>
       );
@@ -409,7 +464,7 @@ export default function CuratorPromoteDialog({
             onChange={(e) => setFieldValue(field.key, e.target.value)}
           />
           {invalid && (
-            <p className="text-xs text-destructive">Remove the secret value from this field.</p>
+            <p className="text-xs text-destructive-ink">Remove the secret value from this field.</p>
           )}
         </div>
       );
@@ -423,7 +478,7 @@ export default function CuratorPromoteDialog({
             type="date"
             value={value ?? ""}
             aria-invalid={invalid || undefined}
-            className={`min-h-[34px] max-md:min-h-[44px] ${FIELD_CLASS}`}
+            className={`min-h-[34px] max-md:min-h-[44px] [color-scheme:light] dark:[color-scheme:dark] ${FIELD_CLASS}`}
             style={style}
             onChange={(e) => setFieldValue(field.key, e.target.value)}
           />
@@ -455,15 +510,17 @@ export default function CuratorPromoteDialog({
           onChange={(e) => setFieldValue(field.key, e.target.value)}
         />
         {invalid && (
-          <p className="text-xs text-destructive">Remove the secret value from this field.</p>
+          <p className="text-xs text-destructive-ink">Remove the secret value from this field.</p>
         )}
       </div>
     );
   };
 
-  const stringDiff = preview?.diff?.find(
-    (d) => typeof d.before === "string" && typeof d.after === "string",
-  );
+  const shortValue = (value) => {
+    const text = String(value ?? "").replace(/\s+/g, " ").trim();
+    if (!text) return "(empty)";
+    return text.length > 60 ? `${text.slice(0, 59).trimEnd()}…` : text;
+  };
   const diffEntries = preview?.diff || [];
   const activeStringLength = (diff) => {
     if (diff.field in values && typeof values[diff.field] === "string") {
@@ -471,6 +528,23 @@ export default function CuratorPromoteDialog({
     }
     return Number(diff.after_chars ?? String(diff.after ?? "").length);
   };
+  const isOverlongDiff = (diff) => {
+    if (
+      typeof diff?.before !== "string" ||
+      typeof diff?.after !== "string" ||
+      diff.recommended_max_chars == null
+    ) {
+      return false;
+    }
+    const beforeChars = Number(diff.before_chars ?? diff.before.length);
+    const afterChars = activeStringLength(diff);
+    return (
+      preview?.subkind === "overlong_field" ||
+      beforeChars > diff.recommended_max_chars ||
+      afterChars > diff.recommended_max_chars
+    );
+  };
+  const stringDiff = diffEntries.find(isOverlongDiff);
   const relatedDiff = diffEntries.find((d) => d.field === "related");
   const relatedBefore = Array.isArray(relatedDiff?.before) ? relatedDiff.before : [];
   const relatedAfterIds = new Set(
@@ -483,7 +557,7 @@ export default function CuratorPromoteDialog({
     <Dialog open={Boolean(isOpen)} onOpenChange={(o) => !o && !submitting && closeDialog?.()}>
       <DialogContent
         data-slot="curator-promote-dialog"
-        className="max-w-[660px] gap-0 overflow-y-auto p-6 sm:max-w-[660px] max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:max-h-[92dvh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-[var(--r-card)]"
+        className="max-w-[660px] gap-0 overflow-y-auto p-6 max-md:inset-x-0 max-md:bottom-0 max-md:top-auto max-md:max-h-[92dvh] max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-b-none max-md:rounded-t-[var(--r-card)]"
       >
         <DialogHeader className="pr-8">
           <DialogTitle>{title}</DialogTitle>
@@ -640,12 +714,13 @@ export default function CuratorPromoteDialog({
                 {diffEntries.length > 0 && (
                   <div className="flex flex-wrap gap-2" data-slot="diff-summary">
                     {diffEntries.map((diff) => {
-                      if (typeof diff.before === "string" && typeof diff.after === "string") {
+                      const diffLabel = diff.label || humanize(diff.field);
+                      if (isOverlongDiff(diff)) {
                         const afterChars = activeStringLength(diff);
                         const beforeChars = Number(
                           diff.before_chars ?? diff.before.length,
                         );
-                        const recommended = diff.recommended_max_chars ?? 2000;
+                        const recommended = diff.recommended_max_chars;
                         const target = recommended === 2000 ? 1800 : recommended;
                         const underTarget = afterChars <= target;
                         const overRecommended = afterChars > recommended;
@@ -664,6 +739,24 @@ export default function CuratorPromoteDialog({
                               : overRecommended
                                 ? `over ${num(recommended)} recommended`
                                 : `under ${num(recommended)} limit`}
+                          </span>
+                        );
+                      }
+                      if (typeof diff.before === "string" && typeof diff.after === "string") {
+                        const afterVal =
+                          diff.field in values && typeof values[diff.field] === "string"
+                            ? values[diff.field]
+                            : diff.after;
+                        return (
+                          <span
+                            key={diff.field}
+                            className="inline-flex max-w-full items-center gap-1 rounded-sm border border-border bg-secondary px-2 py-0.5 text-[11.5px] font-medium text-foreground"
+                            data-slot="diff-value"
+                          >
+                            <span className="shrink-0">{diffLabel}:</span>{" "}
+                            <span className="truncate">{shortValue(diff.before)}</span>{" "}
+                            <span aria-hidden="true">→</span>{" "}
+                            <span className="truncate">{shortValue(afterVal)}</span>
                           </span>
                         );
                       }
@@ -759,8 +852,10 @@ export default function CuratorPromoteDialog({
                           type="button"
                           variant="outline"
                           size="sm"
-                          onClick={() => setSwapped((v) => !v)}
-                          aria-pressed={swapped}
+                          onClick={swapPrimary}
+                          disabled={refreshingPrimary || submitting}
+                          aria-pressed={primaryIsSwapped}
+                          aria-busy={refreshingPrimary || undefined}
                         >
                           <ArrowsLeftRightIcon size={14} weight="regular" aria-hidden="true" />
                           Swap primary
@@ -772,7 +867,7 @@ export default function CuratorPromoteDialog({
                 )}
 
                 {error && (
-                  <p role="alert" className="text-sm text-destructive">
+                  <p role="alert" className="text-sm text-destructive-ink">
                     {error}
                   </p>
                 )}
@@ -781,19 +876,21 @@ export default function CuratorPromoteDialog({
           </div>
         )}
 
-        <DialogFooter className="sticky -bottom-6 -mx-6 -mb-6 mt-4 flex-col gap-2 border-t bg-background px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <DialogFooter className="sticky -bottom-6 -mx-6 -mb-6 mt-4 flex flex-col gap-2 border-t bg-background px-6 py-4 md:flex-row md:items-center md:justify-between">
           {!loading && (
-            <span className="hidden text-xs text-muted-foreground sm:inline">
-              Updates {sectionTitle} · Reversible in Time Machine
+            <span className="hidden text-xs text-muted-foreground md:inline">
+              {stale
+                ? "Dismissing removes this outdated finding from Review"
+                : `Updates ${sectionTitle} · Reversible in Time Machine`}
             </span>
           )}
-          <div className="flex flex-col-reverse gap-2 max-sm:w-full max-sm:[&>*]:min-h-[44px] sm:flex-row sm:items-center">
+          <div className="flex flex-col-reverse gap-2 max-md:w-full max-md:[&>*]:min-h-[44px] md:flex-row md:items-center">
             <Button
               type="button"
               variant="outline"
               onClick={() => !submitting && closeDialog?.()}
               disabled={submitting}
-              className="max-sm:w-full"
+              className="max-md:w-full"
             >
               Cancel
             </Button>
@@ -802,7 +899,7 @@ export default function CuratorPromoteDialog({
                 type="button"
                 onClick={dismissFinding}
                 disabled={submitting}
-                className="max-sm:w-full"
+                className="max-md:w-full"
               >
                 Dismiss finding
               </Button>
@@ -813,7 +910,7 @@ export default function CuratorPromoteDialog({
                   variant="outline"
                   onClick={() => applyMode("link_entities")}
                   disabled={primaryDisabled}
-                  className="max-sm:w-full"
+                  className="max-md:w-full"
                 >
                   Keep separate & link
                 </Button>
@@ -821,7 +918,7 @@ export default function CuratorPromoteDialog({
                   type="button"
                   onClick={() => applyMode("merge_entities")}
                   disabled={primaryDisabled}
-                  className="max-sm:w-full"
+                  className="max-md:w-full"
                 >
                   Merge entries
                 </Button>
@@ -834,7 +931,7 @@ export default function CuratorPromoteDialog({
                     variant="danger-outline"
                     onClick={() => applyMode("remove_entity")}
                     disabled={primaryDisabled}
-                    className="max-sm:w-full"
+                    className="max-md:w-full"
                   >
                     Remove entry
                   </Button>
@@ -844,7 +941,7 @@ export default function CuratorPromoteDialog({
                   variant="outline"
                   onClick={() => applyMode("keep_entity")}
                   disabled={primaryDisabled}
-                  className="max-sm:w-full"
+                  className="max-md:w-full"
                 >
                   Keep as is
                 </Button>
@@ -852,7 +949,7 @@ export default function CuratorPromoteDialog({
                   type="button"
                   onClick={() => applyMode("edit_entity")}
                   disabled={primaryDisabled}
-                  className="max-sm:w-full"
+                  className="max-md:w-full"
                 >
                   Apply edit
                 </Button>
@@ -865,7 +962,7 @@ export default function CuratorPromoteDialog({
                     variant="danger-outline"
                     onClick={() => applyMode("remove_entity")}
                     disabled={primaryDisabled}
-                    className="max-sm:w-full"
+                    className="max-md:w-full"
                   >
                     Remove entry
                   </Button>
@@ -874,7 +971,7 @@ export default function CuratorPromoteDialog({
                   type="button"
                   onClick={() => applyMode(primaryMode)}
                   disabled={primaryDisabled}
-                  className="max-sm:w-full"
+                  className="max-md:w-full"
                 >
                   {primaryLabel}
                 </Button>

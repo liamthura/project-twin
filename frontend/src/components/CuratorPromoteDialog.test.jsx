@@ -113,7 +113,7 @@ describe("CuratorPromoteDialog", () => {
 
     const dialog = await screen.findByRole("dialog");
     expect(dialog.className).toContain("max-w-[660px]");
-    expect(dialog.className).toContain("max-sm:bottom-0");
+    expect(dialog.className).toContain("max-md:bottom-0");
     expect(screen.getByRole("heading", { name: "Trim entry in Learning log" })).toBeInTheDocument();
     expect(screen.getByText(/learn_a1b2c3d4/)).toBeInTheDocument();
     expect(screen.getAllByText("Field hygiene · Overlong field").length).toBeGreaterThan(0);
@@ -170,6 +170,8 @@ describe("CuratorPromoteDialog", () => {
     await screen.findByText("This entry's details field is already under 2,000 characters.");
     expect(screen.getByText("This finding is out of date.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Apply edit" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Updates Learning log/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Dismissing removes this outdated finding/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Dismiss finding" }));
     await waitFor(() => expect(rejectProposal).toHaveBeenCalledWith(PROPOSAL.id));
     expect(onResolved).toHaveBeenCalledWith(
@@ -197,6 +199,9 @@ describe("CuratorPromoteDialog", () => {
     });
     renderDialog();
     expect(await screen.findByText(/Secret detected in details/)).toBeInTheDocument();
+    const helper = screen.getByText("Remove the secret value from this field.");
+    expect(helper).toHaveClass("text-destructive-ink");
+    expect(helper).not.toHaveClass("text-destructive");
     const button = screen.getByRole("button", { name: "Apply edit" });
     expect(button).toBeDisabled();
     const details = screen.getByLabelText("Details");
@@ -207,6 +212,7 @@ describe("CuratorPromoteDialog", () => {
     await waitFor(() => expect(promoteProposal).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(details).toHaveAttribute("aria-invalid", "true"));
     expect(screen.getByText(/Secret detected in details/)).toBeInTheDocument();
+    await waitFor(() => expect(button).toBeDisabled());
   });
 
   it("requires acknowledgement for a non-secret quarantine flag and sends acknowledge_flags", async () => {
@@ -308,6 +314,11 @@ describe("CuratorPromoteDialog", () => {
     expect(screen.getByText("connection_a")).toBeInTheDocument();
     expect(screen.getByText("connection_b")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Swap primary" }));
+    await waitFor(() =>
+      expect(getCuratorPreview).toHaveBeenCalledWith(PROPOSAL.id, {
+        primaryEntityId: "connection_b",
+      }),
+    );
     await user.click(screen.getByRole("button", { name: "Keep separate & link" }));
     await waitFor(() =>
       expect(promoteProposal).toHaveBeenCalledWith(
@@ -320,6 +331,156 @@ describe("CuratorPromoteDialog", () => {
       ),
     );
     expect(screen.getByRole("button", { name: "Merge entries" })).toBeInTheDocument();
+  });
+
+  it("recomputes the merge draft on Swap primary and submits the swapped primary's values on Merge entries", async () => {
+    const user = userEvent.setup();
+    const initialDuplicate = {
+      ...overlongPreview(),
+      check: "duplicates",
+      subkind: "exact",
+      promote_mode: "merge_or_link",
+      target: {
+        section: "circle",
+        section_title: "Circle",
+        entity_id: "connection_a",
+        id: "connection_a",
+        title: "Ada Lovelace",
+      },
+      secondary: {
+        section: "circle",
+        section_title: "Circle",
+        entity_id: "connection_b",
+        id: "connection_b",
+        title: "Ada Lovelace!",
+      },
+      current_values: { name: "Ada Lovelace", role: "Mathematician", notes: "First" },
+      suggested_values: {
+        name: "Ada Lovelace",
+        role: "Mathematician",
+        notes: "First\n\nSecond",
+      },
+      fields: [
+        { key: "name", label: "Name", type: "text", required: true },
+        { key: "role", label: "Role", type: "text", required: false },
+        { key: "notes", label: "Notes", type: "longtext", required: false },
+      ],
+      diff: [
+        {
+          field: "notes",
+          label: "Notes",
+          before: "First",
+          after: "First\n\nSecond",
+          before_chars: 5,
+          after_chars: 13,
+          recommended_max_chars: 2000,
+        },
+      ],
+    };
+    const swappedDuplicate = {
+      ...initialDuplicate,
+      target: initialDuplicate.secondary,
+      secondary: initialDuplicate.target,
+      current_values: { name: "Ada Lovelace!", role: "Analyst", notes: "Second" },
+      suggested_values: {
+        name: "Ada Lovelace!",
+        role: "Analyst",
+        notes: "Second\n\nFirst",
+      },
+      diff: [
+        {
+          field: "notes",
+          label: "Notes",
+          before: "Second",
+          after: "Second\n\nFirst",
+          before_chars: 6,
+          after_chars: 13,
+          recommended_max_chars: 2000,
+        },
+      ],
+    };
+    getCuratorPreview.mockImplementation((_id, opts) =>
+      Promise.resolve(
+        opts?.primaryEntityId === "connection_b" ? swappedDuplicate : initialDuplicate,
+      ),
+    );
+
+    renderDialog();
+    expect(await screen.findByLabelText("Name")).toHaveValue("Ada Lovelace");
+    expect(screen.getByLabelText("Role")).toHaveValue("Mathematician");
+    // Non-overlong duplicate longtext diff shows readable value delta, not char-limit template.
+    expect(document.querySelector('[data-slot="diff-value"]')).toHaveTextContent(
+      "Notes: First → First Second",
+    );
+    expect(screen.queryByText(/1,800 limit/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Current field/ })).not.toBeInTheDocument();
+
+    const swapBtn = screen.getByRole("button", { name: "Swap primary" });
+    await user.click(swapBtn);
+    await waitFor(() =>
+      expect(getCuratorPreview).toHaveBeenCalledWith(PROPOSAL.id, {
+        primaryEntityId: "connection_b",
+      }),
+    );
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("Ada Lovelace!"));
+    expect(screen.getByLabelText("Role")).toHaveValue("Analyst");
+    expect(screen.getByLabelText("Notes")).toHaveValue("Second\n\nFirst");
+    expect(swapBtn).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(screen.getByRole("button", { name: "Merge entries" }));
+    await waitFor(() =>
+      expect(promoteProposal).toHaveBeenCalledWith(
+        PROPOSAL.id,
+        expect.objectContaining({
+          mode: "merge_entities",
+          entity_id: "connection_b",
+          secondary_entity_id: "connection_a",
+          data: expect.objectContaining({
+            name: "Ada Lovelace!",
+            role: "Analyst",
+            notes: "Second\n\nFirst",
+          }),
+        }),
+      ),
+    );
+  });
+
+  it("renders a readable value delta instead of a char-limit badge for passed_target_dates", async () => {
+    getCuratorPreview.mockResolvedValue({
+      ...overlongPreview(),
+      check: "passed_target_dates",
+      subkind: null,
+      promote_mode: "edit_entity",
+      target: {
+        section: "goals",
+        section_title: "Goals",
+        entity_id: "goal_1",
+        id: "goal_1",
+        title: "Overdue goal",
+      },
+      current_values: { status: "active", target_date: "2026-12-01", notes: "" },
+      suggested_values: { status: "achieved", target_date: "2026-12-01", notes: "" },
+      fields: [
+        {
+          key: "status",
+          label: "Status",
+          type: "enum",
+          required: true,
+          values: ["active", "achieved", "paused", "dropped"],
+        },
+        { key: "target_date", label: "Target date", type: "date", required: false },
+        { key: "notes", label: "Notes", type: "longtext", required: false },
+      ],
+      diff: [{ field: "status", label: "Status", before: "active", after: "achieved" }],
+    });
+    renderDialog();
+    expect(await screen.findByRole("heading", { name: "Update status in Goals" })).toBeInTheDocument();
+    const delta = document.querySelector('[data-slot="diff-value"]');
+    expect(delta).toHaveTextContent("Status: active → achieved");
+    expect(screen.queryByText(/1,800 limit/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Current field/ })).not.toBeInTheDocument();
+    const dateInput = screen.getByLabelText("Target date");
+    expect(dateInput.className).toContain("dark:[color-scheme:dark]");
   });
 
   it("supports gone-quiet keep as is and edit modes", async () => {
@@ -346,7 +507,7 @@ describe("CuratorPromoteDialog", () => {
       can_remove: true,
     });
     renderDialog();
-    expect(await screen.findByRole("heading", { name: "Update status in Projects" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Review stale entry in Projects" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Keep as is" }));
     await waitFor(() =>
       expect(promoteProposal).toHaveBeenCalledWith(

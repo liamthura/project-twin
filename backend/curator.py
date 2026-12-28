@@ -1107,28 +1107,20 @@ def _compute_provenance_summary(user_id: str, persona: dict, enabled: set) -> di
                 (uid, live_ids),
             ).fetchall()
             link_rows = conn.execute(
-                "select distinct on (promoted_to) promoted_to, origin"
+                "select promoted_to,"
+                "       (array_agg(origin order by resolved_at desc nulls last,"
+                "                  created_at desc, id desc))[1] as origin,"
+                "       bool_or(origin = 'agent_proposed') as has_agent_proposed"
                 "  from persona_proposals"
                 " where user_id = %s"
                 "   and status in ('approved', 'promoted')"
                 "   and promoted_to = any(%s)"
-                " order by promoted_to, resolved_at desc nulls last,"
-                "          created_at desc, id desc",
-                (uid, live_ids),
-            ).fetchall()
-            agent_link_rows = conn.execute(
-                "select distinct promoted_to"
-                "  from persona_proposals"
-                " where user_id = %s"
-                "   and status in ('approved', 'promoted')"
-                "   and origin = 'agent_proposed'"
-                "   and promoted_to = any(%s)",
+                " group by promoted_to",
                 (uid, live_ids),
             ).fetchall()
         else:
             prov_rows = []
             link_rows = []
-            agent_link_rows = []
         total_row = conn.execute(
             "select count(*) as n from persona_proposals"
             " where user_id = %s"
@@ -1145,8 +1137,8 @@ def _compute_provenance_summary(user_id: str, persona: dict, enabled: set) -> di
     }
     agent_linked_ids = {
         str(r["promoted_to"])
-        for r in agent_link_rows
-        if r["promoted_to"] is not None
+        for r in link_rows
+        if r["promoted_to"] is not None and r["has_agent_proposed"]
     }
 
     buckets = {

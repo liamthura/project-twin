@@ -701,6 +701,70 @@ def test_duplicates_preview_merge_atomic_and_link(clean_database):
     assert all(r["via"] == "review" and r["origin"] == "curator" for r in revs)
 
 
+def test_duplicates_swap_primary_preview_and_merge_preserves_swapped_scalars(
+    clean_database,
+):
+    c, uid, auth, _tok = _client_auth("dupes-swap")
+
+    def seed():
+        persona_store.save(
+            "projects",
+            {
+                "projects": [
+                    {
+                        "id": "project_swap0001",
+                        "name": "Ledger",
+                        "description": "First copy details.",
+                        "tags": ["finance"],
+                    },
+                    {
+                        "id": "project_swap0002",
+                        "name": "ledger!",
+                        "description": "Second copy details.",
+                        "tags": ["legacy"],
+                    },
+                ],
+                "top_of_mind": [],
+            },
+        )
+        return curator.run_for_user(uid, cap=25)
+
+    _as(uid, seed)
+    notes = _as(uid, _pending_notes)
+    dupes = [n for n in notes if n["data"]["curator_check"] == "duplicates"]
+    assert len(dupes) == 1
+    pid = dupes[0]["id"]
+
+    swapped = c.get(
+        f"/api/proposals/{pid}/curator-preview",
+        params={"primary_entity_id": "project_swap0002"},
+        headers=auth,
+    ).json()
+    assert swapped["target"]["entity_id"] == "project_swap0002"
+    assert swapped["secondary"]["entity_id"] == "project_swap0001"
+    assert swapped["suggested_values"]["name"] == "ledger!"
+    assert swapped["suggested_values"]["description"].startswith("Second copy details.")
+
+    r = c.post(
+        f"/api/proposals/{pid}/promote",
+        headers=auth,
+        json={
+            "mode": "merge_entities",
+            "entity_id": "project_swap0002",
+            "secondary_entity_id": "project_swap0001",
+            "data": swapped["suggested_values"],
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["entity_id"] == "project_swap0002"
+    projects = persona_store.load("projects")["projects"]
+    assert len(projects) == 1
+    assert projects[0]["id"] == "project_swap0002"
+    assert projects[0]["name"] == "ledger!"
+    assert "First copy details." in projects[0]["description"]
+    assert "Second copy details." in projects[0]["description"]
+
+
 def test_duplicates_link_keeps_both_entries(clean_database):
     c, uid, auth, _tok = _client_auth("dupes-link")
 
