@@ -128,4 +128,26 @@ describe("Header", () => {
     expect(header.className).toContain("sticky");
     expect(header.querySelector(".h-\\[60px\\]")).not.toBeNull();
   });
+
+  it("renders the header search trigger with input-field styling rather than button chrome (MYGIST-41)", async () => {
+    const onSearch = vi.fn();
+    const { container } = renderHeader({ onSearch });
+    const trigger = container.querySelector('[data-slot="header-search-trigger"]');
+    expect(trigger).toBeInTheDocument();
+    expect(trigger.tagName).toBe("BUTTON");
+    expect(trigger).toHaveClass("mygist-search-field");
+    expect(trigger).not.toHaveClass("mygist-btn");
+    expect(trigger).not.toHaveClass("mygist-btn-secondary");
+    expect(trigger.querySelector(".mygist-btn__bg")).toBeNull();
+    expect(trigger).toHaveAttribute("aria-label", "Search");
+    expect(trigger).toHaveAttribute("aria-keyshortcuts", "Meta+K Control+K");
+    expect(trigger.querySelector("kbd")).not.toBeNull();
+    const mobileLabel = trigger.querySelector('[data-slot="header-search-label-mobile"]');
+    expect(mobileLabel).toBeInTheDocument();
+    expect(mobileLabel).toHaveClass("mygist-search-label-mobile");
+    expect(mobileLabel).toHaveTextContent("Search");
+
+    await userEvent.click(trigger);
+    expect(onSearch).toHaveBeenCalledTimes(1);
+  });
 });

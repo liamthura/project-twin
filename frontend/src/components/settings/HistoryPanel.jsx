@@ -1,16 +1,9 @@
 /**
- * Previous versions of a section, and a way back to one.
+ * Previous versions of a section, and a way back to one (MYGIST-42).
  *
- * Every write to the persona now keeps the version it displaced, which is what
- * makes an agent's mistake survivable -- before this, a tool call that
- * overwrote a project's notes with something wrong destroyed the old value
- * outright.
- *
- * Restore this opens a preview first: what restoring would bring back, remove
- * and change, compared with now (historyDiff.js). The restore itself happens
- * from the preview. It used to be one click with only the date, the writer and
- * an entry count to go on -- reversible, but picking the right version meant
- * restoring until one looked right.
+ * Surfaces each snapshot's actor badge and inline change summary directly from
+ * GET /api/history/{file_type} before clicking "Restore this", and deep-links
+ * into the full Time Machine view for that section.
  */
 import { useEffect, useState } from "react";
 import {
@@ -19,6 +12,8 @@ import {
   ClockCounterClockwiseIcon,
 } from "@phosphor-icons/react";
 
+import { resolveSnapshotActor } from "@/components/TimelineScrubber";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Label } from "@/components/ui/label";
@@ -34,9 +29,14 @@ import { api, getHistoryVersion, listHistory, revertHistory } from "@/lib/api.js
 import { formatInstant } from "@/renderers/isoDate";
 import { restoreChanges } from "./historyDiff";
 
-// Date and time: a section can change several times in a day, and the
-// versions are told apart by when. The same words as every other date.
 const whenText = (iso) => formatInstant(iso, { time: true });
+
+const ACTOR_BADGE_VARIANT = {
+  assistant: "verdigris",
+  curator: "clay",
+  import: "neutral",
+  web: "neutral",
+};
 
 /**
  * `fixedSection` scopes the panel to one section and drops the picker: opened
@@ -45,7 +45,13 @@ const whenText = (iso) => formatInstant(iso, { time: true });
  * keeps showing the pre-restore data, and the next autosave writes it back
  * over the version that was just restored.
  */
-export function HistoryPanel({ fixedSection = null, sectionTitle = null, pack = null, onRestored } = {}) {
+export function HistoryPanel({
+  fixedSection = null,
+  sectionTitle = null,
+  pack = null,
+  onRestored,
+  onOpenTimeMachine,
+} = {}) {
   const { toast } = useToast();
 
   const [packs, setPacks] = useState([]);
@@ -68,15 +74,11 @@ export function HistoryPanel({ fixedSection = null, sectionTitle = null, pack = 
         if (cancelled) return;
         const enabled = (s.packs || []).filter((p) => p.enabled);
         setPacks(enabled);
-        // Pick one so the panel opens on something rather than on a prompt to
-        // choose. Projects if it is there, since it is the section that changes
-        // most and the one most worth being able to undo.
         const preferred = enabled.find((p) => p.key === "projects") || enabled[0];
         if (preferred) setSection(preferred.key);
         else setLoading(false);
       })
       .catch(() => {
-        /* non-fatal: the picker stays empty and says so */
         if (!cancelled) setLoading(false);
       });
     return () => {
@@ -124,7 +126,7 @@ export function HistoryPanel({ fixedSection = null, sectionTitle = null, pack = 
       toast({
         title: "Section restored",
         description: `${sectionTitle || section} is back to how it was on ${whenText(
-          version.replaced_at
+          version.replaced_at,
         )}. This is itself undoable.`,
         variant: "success",
       });
@@ -144,33 +146,46 @@ export function HistoryPanel({ fixedSection = null, sectionTitle = null, pack = 
 
   return (
     <div className="space-y-4">
-      <div className="space-y-2">
-        {!fixedSection && (
-          <>
-            <Label htmlFor="history-section">Section</Label>
-            <Select value={section} onValueChange={setSection}>
-              <SelectTrigger id="history-section">
-                <SelectValue placeholder="Choose a section" />
-              </SelectTrigger>
-              <SelectContent>
-                {packs.map((pack) => (
-                  <SelectItem key={pack.key} value={pack.key}>
-                    {pack.title}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </>
-        )}
-        {/* Scoped, the dialog around it already says this. */}
-        {!fixedSection && (
+      {!fixedSection && (
+        <div className="space-y-2">
+          <Label htmlFor="history-section">Section</Label>
+          <Select value={section} onValueChange={setSection}>
+            <SelectTrigger id="history-section">
+              <SelectValue placeholder="Choose a section" />
+            </SelectTrigger>
+            <SelectContent>
+              {packs.map((p) => (
+                <SelectItem key={p.key} value={p.key}>
+                  {p.title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <p className="text-xs text-muted-foreground">
             The last {versions.length === 1 ? "version" : "versions"} of this
             section, kept automatically whenever anything writes to it. Restoring
             one can itself be undone.
           </p>
-        )}
-      </div>
+        </div>
+      )}
+
+      {onOpenTimeMachine && section && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-muted-foreground">
+            Compare saves by day or undo a past import in Time Machine.
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            data-slot="history-open-time-machine"
+            onClick={() => onOpenTimeMachine(section)}
+            className="w-full shrink-0 sm:w-auto"
+          >
+            <ClockCounterClockwiseIcon size={14} weight="regular" aria-hidden="true" />
+            Open in Time Machine
+          </Button>
+        </div>
+      )}
 
       {loading ? (
         <div role="status" className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
@@ -189,53 +204,115 @@ export function HistoryPanel({ fixedSection = null, sectionTitle = null, pack = 
           changes this section.
         </EmptyState>
       ) : (
-        <div className="divide-y rounded-lg border">
-          {versions.map((version) => (
-            <div key={version.id}>
-            <div className="flex flex-wrap items-center justify-between gap-3 p-3 sm:flex-nowrap">
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="text-sm font-medium tabular-nums">
-                  {whenText(version.replaced_at)}
-                </p>
-                <p className="break-words text-xs tabular-nums text-muted-foreground">
-                  {version.entity_count}{" "}
-                  {version.entity_count === 1 ? "entry" : "entries"}
-                  {version.written_by
-                    ? ` · replaced by ${version.written_by}`
-                    : " · replaced from the web app"}
-                </p>
-              </div>
-              {/* Red, because it overwrites what is there now; outlined, like
-                  Revoke and Unlink, because it is the trigger and not a final
-                  confirm -- and it can itself be undone from this list. */}
-              {preview?.id !== version.id && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  disabled={reverting !== null}
-                  onClick={() => openPreview(version)}
-                >
-                  <ArrowCounterClockwiseIcon
-                    size={14}
-                    weight="regular"
-                    className="shrink-0"
-                    aria-hidden="true"
+        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+          {versions.map((version, index) => {
+            const { actor, actorRole } = resolveSnapshotActor(version);
+            const badgeVariant = ACTOR_BADGE_VARIANT[actorRole] || "neutral";
+            const items = Array.isArray(version.change_summary?.items)
+              ? version.change_summary.items
+              : [];
+            const total = Number(version.change_summary?.total ?? items.length);
+            const visibleItems = items.slice(0, 3);
+            const isOldestEmpty =
+              index === versions.length - 1 && Number(version.entity_count ?? 0) === 0;
+
+            return (
+              <div key={version.id} data-slot="history-version-row">
+                <div className="flex flex-wrap items-start justify-between gap-3 p-3 sm:flex-nowrap">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-medium leading-[1.35] tabular-nums text-foreground">
+                        {whenText(version.replaced_at)}
+                      </p>
+                      <Badge variant={badgeVariant}>{actor}</Badge>
+                      <span className="text-xs leading-[1.35] tabular-nums text-muted-foreground">
+                        {version.entity_count}{" "}
+                        {version.entity_count === 1 ? "entry" : "entries"}
+                      </span>
+                    </div>
+
+                    <div data-slot="history-version-changes" className="space-y-1">
+                      {visibleItems.length > 0 ? (
+                        <>
+                          {visibleItems.map((item, idx) => (
+                            <p
+                              key={`${version.id}:c:${idx}`}
+                              className="flex flex-wrap items-center gap-1.5 text-xs leading-[1.4] text-muted-foreground"
+                            >
+                              {item.op === "added" && <Badge variant="success">Added</Badge>}
+                              {item.op === "changed" && <Badge variant="warning">Changed</Badge>}
+                              {item.op === "removed" && <Badge variant="destructive">Removed</Badge>}
+                              <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                                {item.op === "changed" ? (
+                                  <>
+                                    {item.entry && (
+                                      <span className="font-medium text-foreground">
+                                        {item.entry} ·{" "}
+                                      </span>
+                                    )}
+                                    {item.field && (
+                                      <span className="font-medium text-foreground">
+                                        {item.field}:{" "}
+                                      </span>
+                                    )}
+                                    <span className="line-through">{item.from ?? "(empty)"}</span>{" "}
+                                    <span aria-hidden="true">→</span>{" "}
+                                    <span className="sr-only">becomes</span>{" "}
+                                    <span className="font-medium text-foreground">
+                                      {item.to ?? "(empty)"}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <span className="font-medium text-foreground">
+                                    {item.entry || item.field || item.group}
+                                  </span>
+                                )}
+                              </span>
+                            </p>
+                          ))}
+                          {total > visibleItems.length && (
+                            <p className="text-xs text-muted-foreground tabular-nums">
+                              +{total - visibleItems.length} more
+                            </p>
+                          )}
+                        </>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          {isOldestEmpty ? "Initial snapshot" : "No field differences recorded"}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {preview?.id !== version.id && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full shrink-0 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
+                      disabled={reverting !== null}
+                      onClick={() => openPreview(version)}
+                    >
+                      <ArrowCounterClockwiseIcon
+                        size={14}
+                        weight="regular"
+                        className="shrink-0"
+                        aria-hidden="true"
+                      />
+                      Restore this
+                    </Button>
+                  )}
+                </div>
+                {preview?.id === version.id && (
+                  <RestorePreview
+                    preview={preview}
+                    reverting={reverting === version.id}
+                    onCancel={() => setPreview(null)}
+                    onRestore={() => handleRevert(version)}
                   />
-                  Restore this
-                </Button>
-              )}
-            </div>
-            {preview?.id === version.id && (
-              <RestorePreview
-                preview={preview}
-                reverting={reverting === version.id}
-                onCancel={() => setPreview(null)}
-                onRestore={() => handleRevert(version)}
-              />
-            )}
-            </div>
-          ))}
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
@@ -247,7 +324,7 @@ function RestorePreview({ preview, reverting, onCancel, onRestore }) {
   const { loading, groups } = preview;
   const matches = Array.isArray(groups) && groups.length === 0;
   return (
-    <div data-restore-preview className="space-y-3 border-t bg-muted/30 p-3 text-sm">
+    <div data-restore-preview className="space-y-3 border-t border-border bg-muted/30 p-3 text-sm">
       {loading ? (
         <p role="status" className="flex items-center gap-2 text-muted-foreground">
           <CircleNotchIcon size={16} weight="regular" className="animate-spin" aria-hidden="true" />
@@ -269,7 +346,7 @@ function RestorePreview({ preview, reverting, onCancel, onRestore }) {
               <ul className="space-y-1">
                 {g.back.map((name) => (
                   <li key={`b:${name}`} className="break-words [overflow-wrap:anywhere]">
-                    <span className="font-medium text-emerald-700 dark:text-emerald-300">Bring back</span> {name}
+                    <span className="font-medium text-success-ink">Bring back</span> {name}
                   </li>
                 ))}
                 {g.removed.map((name) => (

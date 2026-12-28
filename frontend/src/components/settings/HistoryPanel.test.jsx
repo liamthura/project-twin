@@ -21,12 +21,32 @@ vi.mock("@/lib/api.js", async (importOriginal) => {
         replaced_at: "2026-08-17T09:30:00+00:00",
         written_by: "Claude Code 1.2.3",
         entity_count: 3,
+        actor: "Claude Code",
+        actor_role: "assistant",
+        via: "assistant",
+        change_summary: {
+          added: 2,
+          changed: 2,
+          removed: 1,
+          total: 5,
+          items: [
+            { op: "added", group: "Projects", entry: "Atlas", field: null, from: null, to: null },
+            { op: "changed", group: "Projects", entry: "Ledger", field: "Notes", from: "Old", to: "New" },
+            { op: "removed", group: "Projects", entry: "Draft", field: null, from: null, to: null },
+            { op: "added", group: "Projects", entry: "Extra 1", field: null, from: null, to: null },
+            { op: "changed", group: "Projects", entry: "Extra 2", field: "Status", from: "idea", to: "active" },
+          ],
+        },
       },
       {
         id: 6,
         replaced_at: "2026-08-16T09:30:00+00:00",
         written_by: null,
         entity_count: 1,
+        actor: "Web app",
+        actor_role: "web",
+        via: "editor",
+        change_summary: { added: 0, changed: 0, removed: 0, total: 0, items: [] },
       },
     ]),
     revertHistory: vi.fn(async () => ({ status: "reverted" })),
@@ -60,19 +80,63 @@ async function restoreFrom(index) {
   fireEvent.click(within(preview).getByRole("button", { name: /restore this/i }));
 }
 
-describe("HistoryPanel", () => {
+describe("HistoryPanel (MYGIST-42)", () => {
   it("opens on projects, the section most worth being able to undo", async () => {
     render(<HistoryPanel />);
     await waitFor(() => expect(listHistory).toHaveBeenCalledWith("projects"));
   });
 
-  it("shows each version with its entry count and what caused the write", async () => {
-    render(<HistoryPanel />);
-    expect(await screen.findByText(/3 entries · replaced by Claude Code 1\.2\.3/))
-      .toBeInTheDocument();
-    // No client means a web-app write, said plainly rather than left blank or
-    // guessed at.
-    expect(screen.getByText(/1 entry · replaced from the web app/)).toBeInTheDocument();
+  it("renders version rows with actor badge, entry count, and up to 3 change lines plus +N more", async () => {
+    const { container } = render(<HistoryPanel />);
+    const rows = await waitFor(() => {
+      const found = container.querySelectorAll('[data-slot="history-version-row"]');
+      expect(found).toHaveLength(2);
+      return found;
+    });
+
+    // First row: Claude Code badge, 3 entries, 3 rendered diff items + "+2 more"
+    expect(within(rows[0]).getByText("Claude Code")).toBeInTheDocument();
+    expect(within(rows[0]).getByText(/3 entries/)).toBeInTheDocument();
+    const changes0 = rows[0].querySelector('[data-slot="history-version-changes"]');
+    expect(changes0).toBeInTheDocument();
+    expect(within(changes0).getByText(/Atlas/)).toBeInTheDocument();
+    expect(within(changes0).getByText(/Ledger/)).toBeInTheDocument();
+    expect(within(changes0).getByText(/Old/)).toBeInTheDocument();
+    expect(within(changes0).getByText(/New/)).toBeInTheDocument();
+    expect(within(changes0).getByText(/Draft/)).toBeInTheDocument();
+    expect(within(changes0).queryByText(/Extra 1/)).not.toBeInTheDocument();
+    expect(within(changes0).getByText(/\+2 more/)).toBeInTheDocument();
+
+    // Second row: Web app badge, 1 entry, quiet empty fallback
+    expect(within(rows[1]).getByText("Web app")).toBeInTheDocument();
+    expect(within(rows[1]).getByText(/1 entry/)).toBeInTheDocument();
+    const changes1 = rows[1].querySelector('[data-slot="history-version-changes"]');
+    expect(within(changes1).getByText(/No field differences recorded/i)).toBeInTheDocument();
+  });
+
+  it("shows Initial snapshot for the oldest empty row when change_summary is absent", async () => {
+    listHistory.mockResolvedValueOnce([
+      { id: 1, replaced_at: "2026-08-15T09:30:00+00:00", written_by: null, entity_count: 0 },
+    ]);
+    render(<HistoryPanel fixedSection="projects" />);
+    expect(await screen.findByText(/Initial snapshot/i)).toBeInTheDocument();
+  });
+
+  it("renders Open in Time Machine deep-link button when onOpenTimeMachine is passed", async () => {
+    const onOpenTimeMachine = vi.fn();
+    const { container } = render(
+      <HistoryPanel
+        fixedSection="preferences"
+        sectionTitle="Preferences"
+        onOpenTimeMachine={onOpenTimeMachine}
+      />,
+    );
+    await waitFor(() => expect(listHistory).toHaveBeenCalledWith("preferences"));
+    const btn = container.querySelector('[data-slot="history-open-time-machine"]');
+    expect(btn).toBeInTheDocument();
+    expect(btn).toHaveTextContent(/Open in Time Machine/i);
+    fireEvent.click(btn);
+    expect(onOpenTimeMachine).toHaveBeenCalledWith("preferences");
   });
 
   it("restores the version whose button was pressed", async () => {
@@ -131,8 +195,6 @@ describe("HistoryPanel", () => {
   });
 
   it("tells the page which section it restored, so the editor can refetch it", async () => {
-    // Without the refetch the editor keeps the pre-restore data, and the next
-    // autosave writes it straight back over the restore.
     const onRestored = vi.fn();
     render(<HistoryPanel fixedSection="preferences" onRestored={onRestored} />);
     await restoreFrom(0);

@@ -16,6 +16,13 @@ function formatFootprint(stats) {
   return tokens > 0 ? `${entryLabel} · ~${tokens.toLocaleString()}t` : entryLabel;
 }
 
+function formatEntryCount(stats) {
+  if (!stats) return null;
+  const entries = Number(stats.entities ?? 0);
+  if (entries === 0) return "Empty";
+  return `${entries} ${entries === 1 ? "entry" : "entries"}`;
+}
+
 export function SectionsPanel({ packs = [], onTogglePack }) {
   const [footprintBySection, setFootprintBySection] = useState({});
 
@@ -86,15 +93,13 @@ export function SectionsPanel({ packs = [], onTogglePack }) {
       </ul>
 
       {alwaysOn.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          Always on:{" "}
-          {alwaysOn
+        <p data-slot="sections-always-on" className="text-xs text-muted-foreground">
+          {`Always on: ${alwaysOn
             .map((p) => {
-              const fp = formatFootprint(footprintBySection[p.key]);
-              return fp ? `${p.title} (${fp})` : p.title;
+              const count = formatEntryCount(footprintBySection[p.key]);
+              return count ? `${p.title} (${count})` : p.title;
             })
-            .join(", ")}
-          .
+            .join(", ")}.`}
         </p>
       )}
     </div>

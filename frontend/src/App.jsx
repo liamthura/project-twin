@@ -476,10 +476,18 @@ export default function App() {
       }
       return;
     }
-    if (activeSection === "overview" || activeSection === "history") {
+    if (activeSection === "overview") {
       if (activeBand) {
-        setPlace({ section: activeSection, band: null });
-        goToRoute(activeSection, { replace: true });
+        setPlace({ section: "overview", band: null });
+        goToRoute("overview", { replace: true });
+      }
+      return;
+    }
+    if (activeSection === "history") {
+      const enabledSet = new Set(enabledKeys.split(",").filter(Boolean));
+      if (activeBand && !enabledSet.has(activeBand)) {
+        setPlace({ section: "history", band: null });
+        goToRoute("history", { replace: true });
       }
       return;
     }
@@ -495,6 +503,11 @@ export default function App() {
     }
   }, [enabledKeys, activeSection, activeBand, bandKeys, legacyWorkbench, defaultHomeSection]);
 
+  useEffect(() => {
+    setHistoryFor(null);
+  }, [activeSection]);
+
+  // Clear any open history modal when the route changes (above).
   // The welcome screen owns the URL while it is up -- it writes #/signin,
   // #/signup or #/forgot. Without this guard the tab sync ran anyway and
   // stamped #/profile over it, so someone looking at a sign-in form had an
@@ -1185,6 +1198,7 @@ export default function App() {
             {activeSection === "history" && (
               <TimeMachineView
                 packs={dynamicPacks}
+                initialSection={activeBand}
                 onRestored={refreshSection}
               />
             )}
@@ -1325,16 +1339,16 @@ export default function App() {
         sectionTitle={previewContext.title}
       />
 
-      {/* History, scoped to the section it was opened from. */}
+      {/* History, scoped to the section it was opened from (MYGIST-42). */}
       <Dialog open={historyFor !== null} onOpenChange={(open) => !open && setHistoryFor(null)}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>
-              History: {sectionTitles[historyFor] || historyFor}
+              Time Machine · {sectionTitles[historyFor] || historyFor}
             </DialogTitle>
             <DialogDescription>
-              Kept automatically whenever anything changes this section. A
-              restore can itself be undone.
+              Recent snapshots of this section in Time Machine. Restoring one
+              can itself be undone.
             </DialogDescription>
           </DialogHeader>
           {historyFor && (
@@ -1343,6 +1357,10 @@ export default function App() {
               sectionTitle={sectionTitles[historyFor]}
               pack={packs.find((p) => p.key === historyFor)}
               onRestored={refreshSection}
+              onOpenTimeMachine={(sec) => {
+                setHistoryFor(null);
+                navigate("history", sec);
+              }}
             />
           )}
         </DialogContent>

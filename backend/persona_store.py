@@ -877,26 +877,351 @@ def keep(entity_id: str) -> bool:
         return cur.rowcount > 0
 
 
+_DIFF_BOOKKEEPING = _BOOKKEEPING | frozenset({"id", "created_at"})
+_ACTOR_VERSION_RE = re.compile(r"\s+v?\d[\w.+-]*$")
+
+
+def _strip_actor_version(raw: str) -> str:
+    """Strip trailing semver/build suffix like 'Gemini 1.0.0' -> 'Gemini'."""
+    return _ACTOR_VERSION_RE.sub("", (raw or "").strip()).strip()
+
+
+def _format_import_actor(raw: str | None) -> str:
+    """Turn 'import:claude' or 'import:claude-code' into 'Claude' / 'Claude Code'."""
+    clean = re.sub(r"^import:\s*", "", str(raw or "").strip(), flags=re.IGNORECASE)
+    clean = _strip_actor_version(clean)
+    if not clean or clean.lower() == "unknown":
+        return "Import"
+    if clean == clean.lower():
+        parts = [p for p in re.split(r"[-_\s]+", clean) if p]
+        return " ".join(p[0].upper() + p[1:] for p in parts) if parts else "Import"
+    return clean
+
+
+def _resolve_history_actor(
+    row_written_by: str | None, rev_rows: list[dict] | None
+) -> tuple[str, str, str]:
+    """Return (actor, actor_role, via) for one persona_history row."""
+    if rev_rows:
+        rev = rev_rows[0]
+        via = (rev.get("via") or "editor").strip()
+        origin = (rev.get("origin") or "").strip()
+        rev_by = (rev.get("written_by") or "").strip()
+        raw_written = rev_by or (row_written_by or "").strip()
+        if origin == "curator":
+            return "Curator", "curator", via
+        if origin == "imported" or raw_written.lower().startswith("import:"):
+            return _format_import_actor(raw_written or "Import"), "import", via
+        if via in ("assistant", "review") and raw_written:
+            cleaned = _strip_actor_version(raw_written)
+            if cleaned and cleaned.lower() != "unknown":
+                return cleaned, "assistant", via
+        return "Web app", "web", via
+
+    raw_written = (row_written_by or "").strip()
+    if raw_written:
+        lower = raw_written.lower()
+        if "curator" in lower:
+            return "Curator", "curator", "assistant"
+        if lower.startswith("import:"):
+            return _format_import_actor(raw_written), "import", "assistant"
+        cleaned = _strip_actor_version(raw_written)
+        if cleaned and cleaned.lower() != "unknown":
+            return cleaned, "assistant", "assistant"
+    return "Web app", "web", "editor"
+
+
+def _get_at(blob: object, path: list[str] | None) -> object:
+    cur = blob
+    for seg in path or []:
+        if isinstance(cur, dict):
+            cur = cur.get(seg)
+        else:
+            return None
+    return cur
+
+
+def _humanise_field(name: str, fields: list[dict]) -> str:
+    for f in fields or []:
+        if f.get("name") == name and f.get("label"):
+            return str(f["label"])
+    words = str(name or "").replace("_", " ").strip()
+    return (words[0].upper() + words[1:]) if words else ""
+
+
+def _format_preview(value: object, max_len: int = 80) -> str:
+    if value is None or value == "" or value == []:
+        return "(empty)"
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, list):
+        if any(isinstance(v, dict) for v in value):
+            return f"{len(value)} {'item' if len(value) == 1 else 'items'}"
+        text = ", ".join(
+            str(v).strip() for v in value if v is not None and str(v).strip() != ""
+        )
+        if not text:
+            return "(empty)"
+    elif isinstance(value, dict):
+        parts = [
+            f"{str(k).replace('_', ' ')}: {v}"
+            for k, v in value.items()
+            if v is not None and v != ""
+        ]
+        text = " · ".join(parts)
+        if not text:
+            return "(empty)"
+    else:
+        text = str(value).strip()
+        if not text:
+            return "(empty)"
+    if len(text) > max_len:
+        return text[: max_len - 1] + "…"
+    return text
+
+
+def _values_equal(a: object, b: object) -> bool:
+    if a == b:
+        return True
+    if a in (None, "") and b in (None, ""):
+        return True
+    return False
+
+
+def _summarize_section_diff(
+    file_type: str,
+    before_norm: dict | None,
+    after_norm: dict | None,
+    max_items: int = 12,
+) -> dict:
+    """Manifest-driven diff between consecutive normalized section snapshots.
+
+    Walks `sections.PACK_META[file_type]["sections"]` so list entities,
+    singleton `fields` nodes, and bare `strings` lists all produce human-named
+    items while skipping server-stamped bookkeeping fields.
+    """
+    meta = sections.PACK_META.get(file_type)
+    if not meta:
+        return {"added": 0, "changed": 0, "removed": 0, "total": 0, "items": []}
+
+    pack_title = meta.get("title") or file_type
+    before_blob = before_norm if isinstance(before_norm, dict) else {}
+    after_blob = after_norm if isinstance(after_norm, dict) else {}
+
+    counts = {"added": 0, "changed": 0, "removed": 0}
+    items: list[dict] = []
+
+    def push(
+        op: str,
+        group: str,
+        entry: str | None = None,
+        field: str | None = None,
+        from_val: str | None = None,
+        to_val: str | None = None,
+    ) -> None:
+        counts[op] += 1
+        if len(items) < max_items:
+            items.append(
+                {
+                    "op": op,
+                    "group": group,
+                    "entry": entry,
+                    "field": field,
+                    "from": from_val,
+                    "to": to_val,
+                }
+            )
+
+    def visit(nodes: list[dict] | None, group_title: str | None = None) -> None:
+        for node in nodes or []:
+            kind = node.get("kind")
+            if kind == "group":
+                visit(node.get("sections"), node.get("title") or group_title)
+                continue
+            path = node.get("path")
+            bval = _get_at(before_blob, path)
+            aval = _get_at(after_blob, path)
+            if _values_equal(bval, aval):
+                continue
+            title = node.get("title") or group_title or pack_title
+            fields = (node.get("element") or {}).get("fields") or []
+
+            if kind == "list":
+                title_field = next(
+                    (f["name"] for f in fields if f.get("role") == "title" and f.get("name")),
+                    None,
+                ) or (node.get("element") or {}).get("identifier") or "title"
+                declared_order = [
+                    f["name"] for f in fields if f.get("name") and f["name"] not in _DIFF_BOOKKEEPING
+                ]
+
+                def item_key(obj: object, idx: int) -> str:
+                    if isinstance(obj, dict):
+                        k = obj.get("id") or obj.get(title_field)
+                        if k is not None and str(k) != "":
+                            return str(k)
+                    return f"__idx_{idx}"
+
+                def item_name(obj: object) -> str:
+                    if isinstance(obj, dict):
+                        raw = obj.get(title_field) or obj.get("title") or obj.get("name")
+                        if raw is not None and str(raw).strip():
+                            return _format_preview(str(raw).strip())
+                        return "Untitled entry"
+                    return _format_preview(obj)
+
+                before_list = bval if isinstance(bval, list) else []
+                after_list = aval if isinstance(aval, list) else []
+                before_by = {item_key(it, i): it for i, it in enumerate(before_list)}
+                after_by = {item_key(it, i): it for i, it in enumerate(after_list)}
+
+                for k, new_it in after_by.items():
+                    if k not in before_by:
+                        push("added", title, entry=item_name(new_it))
+                    else:
+                        old_it = before_by[k]
+                        if isinstance(old_it, dict) and isinstance(new_it, dict):
+                            all_keys = (set(old_it) | set(new_it)) - _DIFF_BOOKKEEPING
+                            ordered_keys = [fn for fn in declared_order if fn in all_keys] + sorted(
+                                all_keys - set(declared_order)
+                            )
+                            for fn in ordered_keys:
+                                ov, nv = old_it.get(fn), new_it.get(fn)
+                                if not _values_equal(ov, nv):
+                                    push(
+                                        "changed",
+                                        title,
+                                        entry=item_name(new_it),
+                                        field=_humanise_field(fn, fields),
+                                        from_val=_format_preview(ov),
+                                        to_val=_format_preview(nv),
+                                    )
+                        elif not _values_equal(old_it, new_it):
+                            push(
+                                "changed",
+                                title,
+                                entry=item_name(new_it),
+                                field=title,
+                                from_val=_format_preview(old_it),
+                                to_val=_format_preview(new_it),
+                            )
+
+                for k, old_it in before_by.items():
+                    if k not in after_by:
+                        push("removed", title, entry=item_name(old_it))
+
+            elif kind == "strings":
+                b_items = [str(v) for v in (bval if isinstance(bval, list) else []) if v is not None]
+                a_items = [str(v) for v in (aval if isinstance(aval, list) else []) if v is not None]
+                b_set = set(b_items)
+                a_set = set(a_items)
+                seen_added: set[str] = set()
+                for v in a_items:
+                    if v not in b_set and v not in seen_added:
+                        seen_added.add(v)
+                        push("added", title, entry=_format_preview(v))
+                seen_removed: set[str] = set()
+                for v in b_items:
+                    if v not in a_set and v not in seen_removed:
+                        seen_removed.add(v)
+                        push("removed", title, entry=_format_preview(v))
+
+            elif kind == "fields":
+                b_dict = bval if isinstance(bval, dict) else {}
+                a_dict = aval if isinstance(aval, dict) else {}
+                declared = [
+                    f["name"] for f in fields if f.get("name") and f["name"] not in _DIFF_BOOKKEEPING
+                ]
+                for fn in declared:
+                    ov, nv = b_dict.get(fn), a_dict.get(fn)
+                    if not _values_equal(ov, nv):
+                        push(
+                            "changed",
+                            title,
+                            entry=None,
+                            field=_humanise_field(fn, fields),
+                            from_val=_format_preview(ov),
+                            to_val=_format_preview(nv),
+                        )
+
+            else:
+                push(
+                    "changed",
+                    title,
+                    entry=None,
+                    field=title,
+                    from_val=_format_preview(bval),
+                    to_val=_format_preview(aval),
+                )
+
+    visit(meta.get("sections"))
+    total = counts["added"] + counts["changed"] + counts["removed"]
+    return {
+        "added": counts["added"],
+        "changed": counts["changed"],
+        "removed": counts["removed"],
+        "total": total,
+        "items": items,
+    }
+
+
 def history(file_type: str) -> list[dict]:
     """Previous versions of one section, newest first."""
     if file_type not in VALID_FILES:
         return []
+    user_id = db.current_user_id.get()
     with db.get_pool().connection() as conn:
         rows = conn.execute(
             "select id, written_by, replaced_at, data from persona_history"
             " where user_id = %s and file_type = %s"
             " order by replaced_at desc, id desc",
-            (db.current_user_id.get(), file_type),
+            (user_id, file_type),
         ).fetchall()
-    return [
-        {
-            "id": r["id"],
-            "written_by": r["written_by"] or None,
-            "replaced_at": r["replaced_at"].isoformat(),
-            "entity_count": len(_entities(file_type, r["data"])),
-        }
-        for r in rows
-    ]
+        if not rows:
+            return []
+        curr_row = conn.execute(
+            "select data from persona_data where user_id = %s and file_type = %s",
+            (user_id, file_type),
+        ).fetchone()
+        replaced_ats = [r["replaced_at"] for r in rows]
+        rev_rows = conn.execute(
+            "select created_at, written_by, via, origin"
+            "  from persona_entity_revisions"
+            " where user_id = %s and file_type = %s"
+            "   and created_at = any(%s)"
+            " order by id desc",
+            (user_id, file_type, replaced_ats),
+        ).fetchall()
+
+    revs_by_ts: dict = {}
+    for rev in rev_rows:
+        revs_by_ts.setdefault(rev["created_at"], []).append(rev)
+
+    spec = sections.SECTION_REGISTRY.get(file_type)
+    raw_curr = curr_row["data"] if curr_row is not None else (spec.default if spec else {})
+    current_norm = _normalize(file_type, copy.deepcopy(raw_curr))
+    norm_rows = [_normalize(file_type, copy.deepcopy(r["data"])) for r in rows]
+
+    out = []
+    for i, r in enumerate(rows):
+        before_norm = norm_rows[i]
+        after_norm = current_norm if i == 0 else norm_rows[i - 1]
+        actor, actor_role, via = _resolve_history_actor(
+            r["written_by"], revs_by_ts.get(r["replaced_at"])
+        )
+        out.append(
+            {
+                "id": r["id"],
+                "written_by": r["written_by"] or None,
+                "replaced_at": r["replaced_at"].isoformat(),
+                "entity_count": len(_entities(file_type, r["data"])),
+                "actor": actor,
+                "actor_role": actor_role,
+                "via": via,
+                "change_summary": _summarize_section_diff(file_type, before_norm, after_norm),
+            }
+        )
+    return out
 
 
 def version(file_type: str, history_id: int) -> dict | None:

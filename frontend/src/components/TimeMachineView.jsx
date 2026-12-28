@@ -6,7 +6,11 @@ import {
 } from "@phosphor-icons/react";
 
 import { EntityHistoryList } from "@/components/ProvenanceDrawer";
-import { TimelineScrubber, buildMilestones } from "@/components/TimelineScrubber";
+import {
+  TimelineScrubber,
+  buildMilestones,
+  resolveSnapshotActor,
+} from "@/components/TimelineScrubber";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -36,14 +40,15 @@ import {
   undoHistoryBatch,
 } from "@/lib/api.js";
 import { formatShortDate, formatSourceLabel } from "@/lib/overviewMetrics.js";
+import { formatInstant } from "@/renderers/isoDate";
 import { getAt, normalizeUi } from "@/renderers/paths";
 import { restoreChanges } from "@/components/settings/historyDiff";
-import { humanise, renderValue } from "@/components/proposalSummary";
 
-const showValue = (value) => renderValue(value ?? "") || "(empty)";
-const fieldLabel = (field) => {
-  const words = humanise(field);
-  return words.charAt(0).toUpperCase() + words.slice(1);
+const ROLE_BADGE = {
+  assistant: { label: "Assistant", variant: "verdigris" },
+  curator: { label: "Curator", variant: "clay" },
+  import: { label: "Import", variant: "neutral" },
+  web: { label: "Web app", variant: "neutral" },
 };
 
 /** Flatten indexed entries from a section so single-entry history is reachable. */
@@ -127,14 +132,54 @@ function summarizeDiff(groups) {
   return { bringBack, changed, removed, total: bringBack + changed + removed };
 }
 
+function groupDaySnapshotsByActor(snapshots = []) {
+  const byKey = new Map();
+  for (const snap of snapshots || []) {
+    const { actor, actorRole, via } = resolveSnapshotActor(snap);
+    const key = `${actorRole}:${actor.toLowerCase()}`;
+    if (!byKey.has(key)) {
+      byKey.set(key, {
+        key,
+        actor,
+        actorRole,
+        snapshots: [],
+      });
+    }
+    byKey.get(key).snapshots.push({
+      ...snap,
+      _actor: actor,
+      _actorRole: actorRole,
+      _via: via,
+    });
+  }
+  return [...byKey.values()].map((g) => ({
+    ...g,
+    saveCount: g.snapshots.length,
+  }));
+}
+
+function sumChangeSummaries(snapshots = []) {
+  let added = 0;
+  let changed = 0;
+  let removed = 0;
+  for (const snap of snapshots || []) {
+    const cs = snap?.change_summary;
+    if (!cs) continue;
+    added += Number(cs.added ?? 0);
+    changed += Number(cs.changed ?? 0);
+    removed += Number(cs.removed ?? 0);
+  }
+  return { added, changed, removed, total: added + changed + removed };
+}
+
 /**
- * Time Machine (#/history) — MYGIST-28 Wave 3.
+ * Time Machine (#/history and #/history/<section>) — MYGIST-37 & MYGIST-38.
  *
- * Timeline: Today-first visual milestone scrubber + as-of diff preview and
- * reversible section/entry restore. Imports & runs: applied batches with
- * 1-click undo and a 409 subsequent-edits conflict prompt.
+ * Timeline: compact Today-first by-day visual scrubber + same-day multi-agent
+ * comparison ledger with actor filtering, per-snapshot and day-level restore.
+ * Imports & runs: applied batches with 1-click undo and a 409 conflict prompt.
  */
-export function TimeMachineView({ packs = [], onRestored }) {
+export function TimeMachineView({ packs = [], initialSection = null, onRestored }) {
   const { toast } = useToast();
   const enabledPacks = useMemo(
     () => (packs || []).filter((p) => p.enabled !== false),
@@ -144,7 +189,12 @@ export function TimeMachineView({ packs = [], onRestored }) {
     (list) => list.find((p) => p.key === "projects")?.key || list[0]?.key || "profile",
     [],
   );
-  const [section, setSection] = useState(() => preferredSection(enabledPacks));
+  const [section, setSection] = useState(() => {
+    if (initialSection && enabledPacks.some((p) => p.key === initialSection)) {
+      return initialSection;
+    }
+    return preferredSection(enabledPacks);
+  });
   const [tab, setTab] = useState("timeline");
 
   const [history, setHistory] = useState([]);
@@ -152,10 +202,11 @@ export function TimeMachineView({ packs = [], onRestored }) {
   const [timelineLoading, setTimelineLoading] = useState(true);
   const [timelineError, setTimelineError] = useState(null);
   const [selectedIndex, setSelectedIndex] = useState(1);
+  const [actorFilter, setActorFilter] = useState("all");
   const [previewData, setPreviewData] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState(null);
-  const [restoring, setRestoring] = useState(false);
+  const [restoringId, setRestoringId] = useState(null);
 
   const [batches, setBatches] = useState([]);
   const [batchesLoading, setBatchesLoading] = useState(true);
@@ -174,6 +225,13 @@ export function TimeMachineView({ packs = [], onRestored }) {
     [packs],
   );
   const activePack = enabledPacks.find((p) => p.key === section) || enabledPacks[0];
+
+  useEffect(() => {
+    if (initialSection && enabledPacks.some((p) => p.key === initialSection)) {
+      setSection(initialSection);
+      setTab("timeline");
+    }
+  }, [initialSection, enabledPacks]);
 
   const loadTimeline = useCallback(async () => {
     setTimelineLoading(true);
@@ -224,6 +282,7 @@ export function TimeMachineView({ packs = [], onRestored }) {
 
   useEffect(() => {
     setSelectedIndex(1);
+    setActorFilter("all");
     setPreviewData(null);
     setPreviewError(null);
   }, [section]);
@@ -234,7 +293,11 @@ export function TimeMachineView({ packs = [], onRestored }) {
   const isLive = activeMilestone?.kind === "live";
 
   useEffect(() => {
-    if (!activeMilestone || isLive) {
+    setActorFilter("all");
+  }, [activeMilestone?.key]);
+
+  useEffect(() => {
+    if (!activeMilestone || isLive || !activeMilestone.asOf) {
       setPreviewData(null);
       setPreviewError(null);
       setPreviewLoading(false);
@@ -261,16 +324,33 @@ export function TimeMachineView({ packs = [], onRestored }) {
     };
   }, [activeMilestone?.key, isLive, section, activeMilestone?.asOf]);
 
-  const snapshotData = isLive ? currentData : previewData;
-  const diffGroups = useMemo(() => {
-    if (isLive || !snapshotData || !pack) return [];
+  const activeSnapshots = activeMilestone?.snapshots || [];
+  const actorGroups = useMemo(
+    () => groupDaySnapshotsByActor(activeSnapshots),
+    [activeSnapshots],
+  );
+  const visibleActorGroups = useMemo(() => {
+    if (actorFilter === "all") return actorGroups;
+    return actorGroups.filter((g) => g.key === actorFilter);
+  }, [actorGroups, actorFilter]);
+  const visibleSnapshots = useMemo(
+    () => visibleActorGroups.flatMap((g) => g.snapshots),
+    [visibleActorGroups],
+  );
+  const dayTotals = useMemo(
+    () => sumChangeSummaries(visibleSnapshots),
+    [visibleSnapshots],
+  );
+
+  const netDiffGroups = useMemo(() => {
+    if (isLive || !previewData || !pack) return [];
     try {
-      return restoreChanges(pack, currentData || {}, snapshotData || {});
+      return restoreChanges(pack, currentData || {}, previewData || {});
     } catch {
       return [];
     }
-  }, [isLive, snapshotData, pack, currentData]);
-  const diffSummary = useMemo(() => summarizeDiff(diffGroups), [diffGroups]);
+  }, [isLive, previewData, pack, currentData]);
+  const netDiffSummary = useMemo(() => summarizeDiff(netDiffGroups), [netDiffGroups]);
 
   const entries = useMemo(() => collectSectionEntries(pack, currentData), [pack, currentData]);
   useEffect(() => {
@@ -280,14 +360,14 @@ export function TimeMachineView({ packs = [], onRestored }) {
   }, [entries, entityId]);
   const activeEntity = entries.find((e) => e.id === entityId) || null;
 
-  const restoreSnapshot = async () => {
-    if (!activeMilestone?.historyId) return;
-    setRestoring(true);
+  const restoreById = async (historyId, label) => {
+    if (!historyId) return;
+    setRestoringId(historyId);
     try {
-      await revertHistory(section, activeMilestone.historyId);
+      await revertHistory(section, historyId);
       toast({
         title: "Snapshot restored",
-        description: `${sectionTitles[section] || activePack?.title || section} is back to ${activeMilestone.title}. This is itself undoable.`,
+        description: `${sectionTitles[section] || activePack?.title || section} is back to ${label}. This is itself undoable.`,
         variant: "success",
       });
       onRestored?.(section);
@@ -300,7 +380,7 @@ export function TimeMachineView({ packs = [], onRestored }) {
         variant: "destructive",
       });
     } finally {
-      setRestoring(false);
+      setRestoringId(null);
     }
   };
 
@@ -424,111 +504,202 @@ export function TimeMachineView({ packs = [], onRestored }) {
             aria-label="Snapshot comparison"
             className="space-y-3 rounded-lg border border-border bg-card p-4"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p
-                role="status"
-                aria-live="polite"
-                className="text-xs font-medium leading-[1.35] text-foreground tabular-nums"
-              >
-                Comparing {isLive ? "Today" : activeMilestone?.title || "snapshot"} with Today ·{" "}
-                {isLive ? 0 : diffSummary.total}{" "}
-                {!isLive && diffSummary.total === 1 ? "difference" : "differences"}
-              </p>
-              {!isLive && !previewLoading && !previewError && (
-                <Badge variant="neutral" className="tabular-nums">
-                  {diffSummary.bringBack} bring back · {diffSummary.changed} change · {diffSummary.removed} remove
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div role="status" aria-live="polite" className="min-w-0 space-y-0.5">
+                <p className="text-[13.5px] font-medium leading-[1.35] text-foreground tabular-nums">
+                  {activeSnapshots.length > 0
+                    ? `Changes on ${activeMilestone.label} · ${activeSnapshots.length} ${activeSnapshots.length === 1 ? "save" : "saves"} across ${actorGroups.length} ${actorGroups.length === 1 ? "actor" : "actors"}`
+                    : `Today · ${activeMilestone?.label || ""} · Live`}
+                </p>
+                {!isLive && (
+                  <p className="text-xs leading-[1.35] text-muted-foreground tabular-nums">
+                    {previewLoading
+                      ? "Comparing with Today…"
+                      : previewError
+                        ? previewError
+                        : `Net vs Today · ${netDiffSummary.total} ${netDiffSummary.total === 1 ? "difference" : "differences"}`}
+                  </p>
+                )}
+              </div>
+              {activeSnapshots.length > 0 && (
+                <Badge variant="neutral" className="shrink-0 tabular-nums">
+                  {dayTotals.added} added · {dayTotals.changed} changed · {dayTotals.removed} removed
                 </Badge>
               )}
             </div>
 
-            {previewLoading && (
-              <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-                <CircleNotchIcon size={15} weight="regular" className="animate-spin" aria-hidden="true" />
-                Loading snapshot…
-              </p>
-            )}
-            {previewError && (
-              <p role="alert" className="text-sm text-destructive">
-                {previewError}
-              </p>
-            )}
-
-            {!previewLoading && !previewError && isLive && (
-              <p className="text-sm text-muted-foreground">
-                This is your live persona. Choose an earlier milestone to preview differences before restoring.
-              </p>
-            )}
-
-            {!previewLoading && !previewError && !isLive && diffGroups.length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                This snapshot matches your live persona. Nothing would change.
-              </p>
-            )}
-
-            {!previewLoading && !previewError && !isLive && diffGroups.length > 0 && (
-              <div className="space-y-3 rounded-[var(--r-inset)] bg-secondary px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--border)]">
-                {diffGroups.map((group, gi) => (
-                  <div key={`${group.title}-${gi}`} className="space-y-1.5">
-                    <p className="text-xs font-medium leading-[1.35] text-foreground">{group.title}</p>
-                    <div className="space-y-1">
-                      {group.back.map((name) => (
-                        <p key={`b:${name}`} className="flex flex-wrap items-center gap-2 text-xs leading-[1.35] text-muted-foreground">
-                          <Badge variant="success">Bring back</Badge>
-                          <span className="break-words [overflow-wrap:anywhere] text-foreground">{name}</span>
-                        </p>
-                      ))}
-                      {group.removed.map((name) => (
-                        <p key={`r:${name}`} className="flex flex-wrap items-center gap-2 text-xs leading-[1.35] text-muted-foreground">
-                          <Badge variant="destructive">Remove</Badge>
-                          <span className="break-words [overflow-wrap:anywhere] text-foreground">{name}</span>
-                        </p>
-                      ))}
-                      {group.changed.map((change, ci) => (
-                        <div key={`c:${change.name || ci}`} className="space-y-1">
-                          {change.name && (
-                            <p className="text-xs font-medium leading-[1.35] text-foreground">{change.name}</p>
-                          )}
-                          {change.fields.map((field) => (
-                            <p key={`${field.field}`} className="flex flex-wrap items-center gap-2 text-xs leading-[1.35] text-muted-foreground">
-                              <Badge variant="warning">Change</Badge>
-                              <span className="break-words [overflow-wrap:anywhere]">
-                                <span className="font-medium text-foreground">{fieldLabel(field.field)}:</span>{" "}
-                                <span className="line-through">{showValue(field.from)}</span>{" "}
-                                <span aria-hidden="true">→</span>{" "}
-                                <span className="sr-only">becomes</span>{" "}
-                                <span className="font-medium text-foreground">{showValue(field.to)}</span>
-                              </span>
-                            </p>
-                          ))}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+            {actorGroups.length >= 2 && (
+              <div
+                data-slot="day-actor-filter"
+                role="group"
+                aria-label="Filter saves by actor"
+                className="mygist-seg-track inline-flex max-w-full flex-wrap items-center gap-2 p-1"
+              >
+                <button
+                  type="button"
+                  aria-pressed={actorFilter === "all"}
+                  onClick={() => setActorFilter("all")}
+                  className="mygist-seg-thumb inline-flex h-[30px] items-center justify-center px-2.5 text-xs font-medium tabular-nums max-md:min-h-[44px] max-md:px-3 max-md:text-[13px]"
+                >
+                  All ({activeSnapshots.length})
+                </button>
+                {actorGroups.map((group) => (
+                  <button
+                    key={group.key}
+                    type="button"
+                    aria-pressed={actorFilter === group.key}
+                    onClick={() => setActorFilter(group.key)}
+                    className="mygist-seg-thumb inline-flex h-[30px] items-center justify-center px-2.5 text-xs font-medium tabular-nums max-md:min-h-[44px] max-md:px-3 max-md:text-[13px]"
+                  >
+                    {group.actor} ({group.saveCount})
+                  </button>
                 ))}
+              </div>
+            )}
+
+            {isLive && activeSnapshots.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                This is your live persona. Choose an earlier day to inspect changes before restoring.
+              </p>
+            )}
+
+            {activeSnapshots.length > 0 && (
+              <div data-slot="day-actor-groups" className="space-y-3">
+                {visibleActorGroups.map((group) => {
+                  const roleBadge = ROLE_BADGE[group.actorRole] || ROLE_BADGE.assistant;
+                  return (
+                    <div
+                      key={group.key}
+                      data-slot="day-actor-group"
+                      className="overflow-hidden rounded-[var(--r-inset)] border border-border bg-card"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary px-3.5 py-2">
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          <span className="text-[13px] font-semibold leading-[1.3] text-foreground">
+                            {group.actor}
+                          </span>
+                          <Badge variant={roleBadge.variant}>{roleBadge.label}</Badge>
+                        </div>
+                        <span className="text-xs leading-[1.3] text-muted-foreground tabular-nums">
+                          {group.saveCount} {group.saveCount === 1 ? "save" : "saves"}
+                        </span>
+                      </div>
+
+                      <div className="divide-y divide-border">
+                        {group.snapshots.map((snap) => {
+                          const items = Array.isArray(snap.change_summary?.items)
+                            ? snap.change_summary.items
+                            : [];
+                          const totalChanges = Number(snap.change_summary?.total ?? items.length);
+                          const timeLabel = formatInstant(snap.replaced_at, { time: true });
+                          const busy = restoringId === snap.id;
+                          return (
+                            <div key={snap.id} className="space-y-2 px-3.5 py-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-xs font-medium leading-[1.35] text-muted-foreground tabular-nums">
+                                  {timeLabel}
+                                </span>
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  disabled={restoringId !== null}
+                                  onClick={() => restoreById(snap.id, timeLabel)}
+                                  aria-label={`Restore snapshot from ${group.actor} at ${timeLabel}`}
+                                  className="w-full shrink-0 sm:w-auto"
+                                >
+                                  {busy ? (
+                                    <CircleNotchIcon size={14} weight="regular" className="animate-spin" aria-hidden="true" />
+                                  ) : (
+                                    <ArrowCounterClockwiseIcon size={14} weight="regular" aria-hidden="true" />
+                                  )}
+                                  Restore
+                                </Button>
+                              </div>
+
+                              {items.length === 0 ? (
+                                <p className="text-xs leading-[1.4] text-muted-foreground">
+                                  No field differences recorded
+                                </p>
+                              ) : (
+                                <ul className="space-y-1.5">
+                                  {items.map((item, idx) => (
+                                    <li
+                                      key={`${snap.id}:${idx}`}
+                                      className="flex flex-wrap items-center gap-2 text-xs leading-[1.4] text-muted-foreground"
+                                    >
+                                      {item.op === "added" && <Badge variant="success">Added</Badge>}
+                                      {item.op === "changed" && <Badge variant="warning">Changed</Badge>}
+                                      {item.op === "removed" && <Badge variant="destructive">Removed</Badge>}
+                                      <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                                        {item.op === "changed" ? (
+                                          <>
+                                            {item.entry && (
+                                              <span className="font-medium text-foreground">
+                                                {item.entry} ·{" "}
+                                              </span>
+                                            )}
+                                            {item.field && (
+                                              <span className="font-medium text-foreground">
+                                                {item.field}:{" "}
+                                              </span>
+                                            )}
+                                            <span className="line-through">{item.from ?? "(empty)"}</span>{" "}
+                                            <span aria-hidden="true">→</span>{" "}
+                                            <span className="sr-only">becomes</span>{" "}
+                                            <span className="font-medium text-foreground">
+                                              {item.to ?? "(empty)"}
+                                            </span>
+                                          </>
+                                        ) : (
+                                          <>
+                                            <span className="font-medium text-foreground">
+                                              {item.entry || item.field || item.group}
+                                            </span>
+                                            {item.group && item.entry && item.group !== item.entry && (
+                                              <span className="text-muted-foreground"> · {item.group}</span>
+                                            )}
+                                          </>
+                                        )}
+                                      </span>
+                                    </li>
+                                  ))}
+                                  {totalChanges > items.length && (
+                                    <li className="text-xs text-muted-foreground tabular-nums">
+                                      +{totalChanges - items.length} more
+                                    </li>
+                                  )}
+                                </ul>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
               <p className="text-xs leading-[1.35] text-muted-foreground">
-                {isLive
+                {isLive && activeSnapshots.length === 0
                   ? "Live view · nothing to restore"
-                  : activeMilestone?.historyId
-                    ? "Preview only · Nothing changes until you restore."
-                    : "Point-in-time preview · no saved version to restore here."}
+                  : "Preview only · Nothing changes until you restore."}
               </p>
               {!isLive && activeMilestone?.historyId && (
                 <Button
                   variant="secondary"
                   size="sm"
-                  disabled={restoring || previewLoading || diffSummary.total === 0}
-                  onClick={restoreSnapshot}
+                  disabled={restoringId !== null || previewLoading || netDiffSummary.total === 0}
+                  onClick={() => restoreById(activeMilestone.historyId, activeMilestone.label)}
+                  className="w-full shrink-0 sm:w-auto"
                 >
-                  {restoring ? (
+                  {restoringId === activeMilestone.historyId ? (
                     <CircleNotchIcon size={14} weight="regular" className="animate-spin" aria-hidden="true" />
                   ) : (
                     <ArrowCounterClockwiseIcon size={14} weight="regular" aria-hidden="true" />
                   )}
-                  Restore this snapshot
+                  Restore before {activeMilestone.label}
                 </Button>
               )}
             </div>

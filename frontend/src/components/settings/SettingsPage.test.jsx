@@ -111,13 +111,18 @@ describe("SettingsPage (slimmed Wave 2)", () => {
 });
 
 describe("the Sections tab", () => {
-  it("lists optional sections with entry/token footprint from health-digest", async () => {
-    page({ tab: "sections" });
+  it("lists optional sections with entry/token footprint and excludes token estimates from Always on (MYGIST-43)", async () => {
+    const { container } = page({ tab: "sections" });
     expect(screen.getByRole("switch", { name: "Goals" })).toBeChecked();
     expect(screen.getByRole("switch", { name: "Media" })).not.toBeChecked();
     expect(screen.queryByRole("switch", { name: "Profile" })).not.toBeInTheDocument();
     expect(await screen.findByText(/6 entries · ~240t/)).toBeInTheDocument();
-    expect(screen.getByText(/Always on: Profile/)).toBeInTheDocument();
+
+    const alwaysOn = container.querySelector('[data-slot="sections-always-on"]');
+    expect(alwaysOn).toBeInTheDocument();
+    expect(alwaysOn.textContent).toBe("Always on: Profile (4 entries).");
+    expect(alwaysOn.textContent).not.toMatch(/~\d[\d,]*t/);
+    expect(alwaysOn.textContent).not.toMatch(/\)\s+\./);
   });
 
   it("says what switching one off does to AI clients", () => {

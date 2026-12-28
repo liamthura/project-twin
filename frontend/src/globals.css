@@ -928,13 +928,13 @@
 .mygist-timeline-track {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--tm-count, 1), minmax(0, 1fr));
   gap: 0;
 }
 .mygist-timeline-line {
   position: absolute;
-  left: 12.5%;
-  right: 12.5%;
+  left: calc(50% / var(--tm-count, 1));
+  right: calc(50% / var(--tm-count, 1));
   top: 36px;
   height: 2px;
   background: var(--border-strong);
@@ -943,10 +943,10 @@
 }
 .mygist-timeline-progress {
   position: absolute;
-  left: 12.5%;
+  left: calc(50% / var(--tm-count, 1));
   top: 36px;
   height: 2px;
-  width: calc(var(--tm-idx, 0) * 25%);
+  width: calc(var(--tm-idx, 0) * 100% / var(--tm-count, 1));
   background: var(--primary);
   pointer-events: none;
   z-index: 1;
@@ -955,6 +955,7 @@
 .mygist-timeline-node {
   position: relative;
   z-index: 2;
+  min-width: 0;
   margin: 0 3px;
   border: 1px solid transparent;
   border-radius: var(--r-inset);
@@ -984,13 +985,15 @@
 }
 .mygist-timeline-node-top {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 4px 6px;
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  max-width: 100%;
 }
 .mygist-timeline-delta {
   font-family: var(--font-app-mono);
@@ -1045,7 +1048,7 @@
 .mygist-timeline-pointer {
   position: absolute;
   bottom: -18px;
-  left: calc(16px + (100% - 32px) * (0.125 + var(--tm-idx, 0) * 0.25));
+  left: calc(16px + (100% - 32px) * (var(--tm-idx, 0) + 0.5) / var(--tm-count, 1));
   width: 1px;
   height: 18px;
   background: var(--primary);
@@ -1070,21 +1073,21 @@
   }
   .mygist-timeline-track {
     grid-template-columns: 1fr;
-    gap: 4px;
+    gap: 8px;
   }
   .mygist-timeline-line {
-    left: 13px;
+    left: 15px;
     right: auto;
-    top: 20px;
-    bottom: 20px;
+    top: 22px;
+    bottom: 22px;
     width: 2px;
     height: auto;
   }
   .mygist-timeline-progress {
-    left: 13px;
-    top: 20px;
+    left: 15px;
+    top: 22px;
     width: 2px;
-    height: calc(var(--tm-idx, 0) * 25%);
+    height: calc(var(--tm-idx, 0) * 100% / var(--tm-count, 1));
     transition: height var(--duration-med) var(--ease-out-quint);
   }
   .mygist-timeline-node {
@@ -1097,7 +1100,7 @@
     text-align: left;
     gap: 2px 10px;
     margin: 0;
-    padding: 9px 8px;
+    padding: 9px 10px;
     min-height: 44px;
   }
   .mygist-timeline-node-top {
@@ -1112,7 +1115,7 @@
     grid-area: cap;
   }
   .mygist-timeline-pointer {
-    left: 13px;
+    left: 28px;
     bottom: -18px;
     height: 18px;
   }
@@ -1300,6 +1303,34 @@
 }
 .mygist-otp-slot[aria-invalid="true"] {
   border-color: var(--field-border-error);
+}
+
+/* MYGIST-41: Header search trigger styled as a --field-* input control */
+.mygist-search-field {
+  height: var(--field-height-desktop);
+  border-radius: var(--field-radius);
+  border: 1px solid var(--field-border);
+  background: var(--field-bg);
+  color: var(--field-placeholder);
+  box-shadow: var(--field-shadow-rest);
+  cursor: text;
+  transition:
+    border-color 150ms var(--ease-standard),
+    background-color 150ms var(--ease-standard),
+    box-shadow 150ms var(--ease-standard),
+    color 150ms var(--ease-standard);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mygist-search-field:hover {
+    background: var(--field-bg-hover);
+    border-color: var(--field-border-hover);
+  }
+}
+.mygist-search-field:focus-visible {
+  outline: none;
+  background: var(--field-bg-focus);
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring-focus);
 }
 
 /* ==========================================================================
@@ -1758,6 +1789,31 @@
   .mygist-otp-slot {
     height: var(--field-height-mobile);
     width: 44px;
+  }
+  .mygist-search-field {
+    height: var(--field-height-mobile);
+    min-height: var(--field-height-mobile);
+  }
+}
+@media (max-width: 359px) {
+  /* Ultra-narrow phones (320px): keep header search as a crisp 44x44 --field-* icon trigger with zero clipped text */
+  .mygist-search-field {
+    width: var(--field-height-mobile);
+    min-width: var(--field-height-mobile);
+    padding-left: 0;
+    padding-right: 0;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .mygist-search-label-mobile {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  /* Allow section header action strip (Highlight + Preview + History) to wrap cleanly at 390/320px */
+  div:has(> [data-slot="provenance-toggle"]) {
+    max-width: 100%;
+    flex-shrink: 1;
   }
 }
 @media (max-width: 767px) {

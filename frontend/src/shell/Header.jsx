@@ -125,13 +125,17 @@ export function Header({
               aria-keyshortcuts="Meta+K Control+K"
               data-guide="search"
               data-slot="header-search-trigger"
-              className={`mygist-btn mygist-btn-secondary flex h-[34px] min-w-0 items-center justify-between gap-2 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground max-md:h-11 max-md:min-h-[44px] max-md:px-2.5 max-md:text-sm sm:w-full sm:max-w-[300px] md:max-w-[340px] ${FOCUS_RING}`}
+              className="mygist-search-field flex min-w-0 items-center justify-between gap-2 px-2.5 text-[13px] max-md:text-sm sm:w-full sm:max-w-[300px] md:max-w-[340px]"
             >
-              <span className="mygist-btn__bg" aria-hidden="true" />
               <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
                 <MagnifyingGlassIcon size={15} weight="regular" className="shrink-0" aria-hidden="true" />
                 <span className="hidden truncate sm:inline">Search persona or run command…</span>
-                <span className="truncate sm:hidden">Search</span>
+                <span
+                  data-slot="header-search-label-mobile"
+                  className="mygist-search-label-mobile truncate sm:hidden"
+                >
+                  Search
+                </span>
               </span>
               <kbd className="hidden shrink-0 rounded-sm border border-border-strong bg-card px-1.5 py-0.5 font-mono text-[11px] leading-[1.3] text-muted-foreground sm:inline">
                 {isMac ? "⌘K" : "Ctrl K"}
@@ -144,7 +148,11 @@ export function Header({
               <div
                 data-save-state={saveState}
                 className={`flex items-center gap-2 px-2 py-1 text-xs ${
-                  saveState === "unsaved" ? "rounded-md border border-border bg-background" : ""
+                  saveState === "unsaved"
+                    ? "rounded-md border border-border bg-background"
+                    : saveState === "saved"
+                      ? "max-[359px]:hidden"
+                      : ""
                 }`}
               >
                 <span
