@@ -1795,6 +1795,20 @@
     min-height: var(--field-height-mobile);
   }
 }
+@media (max-width: 359px) {
+  /* Ultra-narrow phones (320px): keep header search as a crisp 44x44 --field-* icon trigger with zero clipped text */
+  .mygist-search-field {
+    width: var(--field-height-mobile);
+    min-width: var(--field-height-mobile);
+    padding-left: 0;
+    padding-right: 0;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .mygist-search-label-mobile {
+    display: none;
+  }
+}
 @media (max-width: 767px) {
   /* Allow section header action strip (Highlight + Preview + History) to wrap cleanly at 390/320px */
   div:has(> [data-slot="provenance-toggle"]) {

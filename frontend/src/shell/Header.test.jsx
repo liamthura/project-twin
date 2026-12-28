@@ -142,6 +142,10 @@ describe("Header", () => {
     expect(trigger).toHaveAttribute("aria-label", "Search");
     expect(trigger).toHaveAttribute("aria-keyshortcuts", "Meta+K Control+K");
     expect(trigger.querySelector("kbd")).not.toBeNull();
+    const mobileLabel = trigger.querySelector('[data-slot="header-search-label-mobile"]');
+    expect(mobileLabel).toBeInTheDocument();
+    expect(mobileLabel).toHaveClass("mygist-search-label-mobile");
+    expect(mobileLabel).toHaveTextContent("Search");
 
     await userEvent.click(trigger);
     expect(onSearch).toHaveBeenCalledTimes(1);

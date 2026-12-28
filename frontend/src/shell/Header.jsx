@@ -130,7 +130,12 @@ export function Header({
               <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
                 <MagnifyingGlassIcon size={15} weight="regular" className="shrink-0" aria-hidden="true" />
                 <span className="hidden truncate sm:inline">Search persona or run command…</span>
-                <span className="truncate sm:hidden">Search</span>
+                <span
+                  data-slot="header-search-label-mobile"
+                  className="mygist-search-label-mobile truncate sm:hidden"
+                >
+                  Search
+                </span>
               </span>
               <kbd className="hidden shrink-0 rounded-sm border border-border-strong bg-card px-1.5 py-0.5 font-mono text-[11px] leading-[1.3] text-muted-foreground sm:inline">
                 {isMac ? "⌘K" : "Ctrl K"}
@@ -143,7 +148,11 @@ export function Header({
               <div
                 data-save-state={saveState}
                 className={`flex items-center gap-2 px-2 py-1 text-xs ${
-                  saveState === "unsaved" ? "rounded-md border border-border bg-background" : ""
+                  saveState === "unsaved"
+                    ? "rounded-md border border-border bg-background"
+                    : saveState === "saved"
+                      ? "max-[359px]:hidden"
+                      : ""
                 }`}
               >
                 <span
