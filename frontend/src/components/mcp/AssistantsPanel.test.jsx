@@ -406,7 +406,9 @@ describe("AssistantsPanel — MYGIST-35 scannable ledger", () => {
 
     const detail = row.querySelector('[data-slot="assistant-detail"]');
     expect(within(detail).getByText("OAuth 2.1 grant")).toBeInTheDocument();
-    expect(within(detail).getByText(/grant-1 · claude-code/)).toBeInTheDocument();
+    const grantIdValue = within(detail).getByText(/grant-1 · claude-code/);
+    expect(grantIdValue).toBeInTheDocument();
+    expect(grantIdValue.className).toContain("font-mono");
     expect(within(detail).getByText(/Revoking OAuth consent stops new tokens/)).toBeInTheDocument();
     expect(within(detail).getByRole("button", { name: /Hold for 1\.2 seconds to revoke OAuth consent for Claude Code/ })).toBeInTheDocument();
   });
@@ -549,6 +551,98 @@ describe("AssistantsPanel — MYGIST-35 scannable ledger", () => {
     const expired = rowFor("token:tok-expired");
     expect(within(expired).getByText("Expired")).toBeInTheDocument();
     expect(within(expired).getByText(/Expired ·/)).toBeInTheDocument();
+  });
+
+  it("classifies OAuth grants omitted from watchtower.grant_status as Never used even when their clientName family has active traffic", async () => {
+    const user = userEvent.setup();
+    // PR #117 list_grant_status only emits client_ids present in oauthAccessToken /
+    // oauthRefreshToken; never-used consents are omitted from grant_status.
+    listConnectedApps.mockResolvedValue([
+      {
+        id: "grant-cc-active",
+        clientId: "client_cc_active",
+        clientName: "Claude Code (mygist)",
+        scopes: [READ, PROPOSE],
+        createdAt: ago(10 * DAY),
+      },
+      {
+        id: "grant-cc-unused-1",
+        clientId: "client_cc_unused_1",
+        clientName: "Claude Code (mygist)",
+        scopes: [READ],
+        createdAt: ago(9 * DAY),
+      },
+      {
+        id: "grant-cc-unused-2",
+        clientId: "client_cc_unused_2",
+        clientName: "Claude Code (mygist)",
+        scopes: [READ],
+        createdAt: ago(8 * DAY),
+      },
+      {
+        id: "grant-cc-unused-3",
+        clientId: "client_cc_unused_3",
+        clientName: "Claude Code (mygist)",
+        scopes: [READ],
+        createdAt: ago(7 * DAY),
+      },
+      {
+        id: "grant-cc-unused-4",
+        clientId: "client_cc_unused_4",
+        clientName: "Claude Code (mygist)",
+        scopes: [READ],
+        createdAt: ago(6 * DAY),
+      },
+    ]);
+    listTokens.mockResolvedValue([]);
+    getWatchtower.mockResolvedValue({
+      grant_status: {
+        client_cc_active: { has_active_token: true, last_token_at: ago(2 * 60000) },
+      },
+      activity: [
+        {
+          client: "Claude Code (mygist)",
+          method: "tools/list",
+          tool: null,
+          calls: 1,
+          last_seen: ago(2 * 60000),
+        },
+        {
+          client: "Claude Code (mygist)",
+          method: "tools/call",
+          tool: "prime",
+          calls: 8,
+          last_seen: ago(60000),
+        },
+      ],
+    });
+
+    const { container } = render(<AssistantsPanel capabilities={CAPABILITIES} />);
+    await screen.findByText("5 connected assistants · 1 active · 0 idle · 4 never used");
+
+    const claudeGroup = screen.getByRole("region", { name: "Claude Code (mygist) group" });
+    expect(within(claudeGroup).getByText("1 active")).toBeInTheDocument();
+    expect(within(claudeGroup).getByText("4 unused")).toBeInTheDocument();
+    // >3 unused collapse hides the 4 omitted grants until expanded.
+    expect(claudeGroup.querySelectorAll('[data-slot="assistant-row"]')).toHaveLength(1);
+
+    await user.click(
+      within(claudeGroup).getByRole("button", {
+        name: /Show 4 never-used Claude Code \(mygist\) grants…/,
+      }),
+    );
+    expect(claudeGroup.querySelectorAll('[data-slot="assistant-row"]')).toHaveLength(5);
+
+    const rowFor = (uid) => container.querySelector(`[data-assistant-uid="${uid}"]`);
+    expect(rowFor("grant:grant-cc-active")).toHaveAttribute("data-assistant-status", "active");
+    expect(within(rowFor("grant:grant-cc-active")).getByText("Active")).toBeInTheDocument();
+
+    for (let i = 1; i <= 4; i += 1) {
+      const row = rowFor(`grant:grant-cc-unused-${i}`);
+      expect(row).toHaveAttribute("data-assistant-status", "unused");
+      expect(within(row).getByText("Never used")).toBeInTheDocument();
+      expect(within(row).queryByText("Active")).not.toBeInTheDocument();
+    }
   });
 
   it("generates a scoped bearer token using AlignedSelect and reveals the secret once", async () => {

@@ -6,7 +6,7 @@ function Textarea({ className, ref, ...props }) {
       ref={ref}
       data-slot="textarea"
       className={cn(
-        "mygist-textarea flex max-h-96 w-full min-w-0 [field-sizing:content] text-base placeholder:text-field-placeholder",
+        "mygist-textarea flex max-h-96 w-full min-w-0 [field-sizing:content] placeholder:text-field-placeholder",
         className,
       )}
       {...props}

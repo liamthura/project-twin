@@ -323,7 +323,7 @@ function AlignedSelect({
           "mygist-select-trigger inline-flex h-[34px] min-w-[184px] items-center justify-between gap-2.5 rounded-md px-3 text-[12.5px] font-medium leading-[1.3] whitespace-nowrap disabled:cursor-not-allowed max-md:h-11 max-md:min-h-[44px] max-md:text-sm coarse:min-h-11",
         )}
       >
-        <span className={cn("truncate", !selectedOption && "text-muted-foreground")}>
+        <span className={cn("truncate", !selectedOption && "text-field-placeholder")}>
           {selectedOption ? selectedOption.label : placeholder}
         </span>
         <CaretDownIcon

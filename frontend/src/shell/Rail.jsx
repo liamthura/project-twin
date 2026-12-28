@@ -276,8 +276,6 @@ export function Rail({
     .filter(Boolean)
     .join(" · ");
 
-  if (typeof document === "undefined") return null;
-
   return (
     <>
       <nav
@@ -362,7 +360,7 @@ export function Rail({
               )}
             </button>
 
-            {personaExpanded && (
+            {(collapsed || personaExpanded) && (
               <>
                 <ul className="space-y-0.5">
                   {packs.map((p) => {
@@ -496,6 +494,7 @@ export function Rail({
       </nav>
 
       {tooltip &&
+        typeof document !== "undefined" &&
         createPortal(
           <div
             id="mygist-tray-tooltip"

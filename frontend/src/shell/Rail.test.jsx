@@ -314,6 +314,29 @@ describe("Phase 13 MYGIST-34 sidebar container & floating icon tray", () => {
     expect(tooltip).toHaveTextContent("Collapse sidebar");
     expect(tooltip).toHaveTextContent("[");
   });
+
+  it("still shows Persona pack icons in the collapsed tray even if Persona was collapsed first", async () => {
+    const user = userEvent.setup();
+    renderRail();
+
+    const personaToggle = within(rail()).getByRole("button", { name: /^Persona$/i });
+    await user.click(personaToggle);
+    expect(personaToggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: "Profile" })).not.toBeInTheDocument();
+
+    await user.click(toggle());
+    expect(rail()).toHaveAttribute("data-collapsed", "true");
+    for (const p of PACKS) {
+      expect(within(rail()).getByRole("button", { name: p.title })).toBeInTheDocument();
+    }
+    expect(within(rail()).getByRole("button", { name: "Manage sections" })).toBeInTheDocument();
+
+    // Expanding the sidebar restores the user's collapsed Persona section state.
+    await user.click(toggle());
+    expect(rail()).toHaveAttribute("data-collapsed", "false");
+    expect(personaToggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: "Profile" })).not.toBeInTheDocument();
+  });
 });
 
 describe("the disclosure caret", () => {

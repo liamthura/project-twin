@@ -309,7 +309,7 @@ function AssistantRow({ row, expanded, onToggle, onRevoke }) {
               <span className="mygist-asst-meta-k">
                 {row.kind === "oauth" ? "Grant / Client ID" : "Token / Handle ID"}
               </span>
-              <span className="mygist-asst-meta-v mono">
+              <span className="mygist-asst-meta-v font-mono">
                 {row.kind === "oauth" ? `${row.id} · ${row.clientId}` : row.id}
               </span>
             </div>
@@ -480,9 +480,10 @@ export function AssistantsPanel({
       const lastTokenAt = gs?.last_token_at || null;
       const hasActiveToken = gs?.has_active_token === true;
       // grant_status is the per-grant truth once PR 1's /api/watchtower field
-      // lands. Until then (/api/watchtower has no map) fall back defensively
-      // to client-level activity so the panel still renders truthful states.
-      const lastUsedAt = gs ? lastTokenAt : act?.lastSeen || null;
+      // lands (never-used consents are omitted from the map). Until then
+      // (/api/watchtower has no map) fall back defensively to client-level
+      // activity so the panel still renders truthful states.
+      const lastUsedAt = grantStatus ? lastTokenAt : act?.lastSeen || null;
       const lastUsedTs = parseTime(lastUsedAt);
       const recent = lastUsedTs !== null && Date.now() - lastUsedTs <= DAY_MS;
       const status =
