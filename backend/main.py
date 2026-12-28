@@ -1993,6 +1993,8 @@ async def run_curator(body: CuratorRunRequest = Body(default_factory=CuratorRunR
         "mode": result["mode"],
         "found": result["found"],
         "filed": result["filed"],
+        "already_open": result["already_open"],
+        "dismissed": result["dismissed"],
         "suppressed": result["suppressed"],
         "over_cap": result["over_cap"],
         "checks_summary": result["checks_summary"],

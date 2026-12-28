@@ -25,8 +25,10 @@ def test_passed_target_date_is_proposed(clean_database, as_user):
     _passed_goal(days_ago=30)
     result = sweep_mod.sweep_user(db.current_user_id.get())
     assert result["filed"] == 1
-    (note,) = _notes()
-    assert "Ship the sweep" in note and "30 days ago" in note
+    (row,) = proposals_store.list_pending("note", mark_seen=False)
+    expected_date = (date.today() - timedelta(days=30)).isoformat()
+    assert "Ship the sweep" in row["note"] and expected_date in row["note"]
+    assert "30 days overdue" in row["evidence"]
 
 
 def test_a_goal_that_is_not_active_is_left_alone(clean_database, as_user):

@@ -158,6 +158,54 @@ function buildFreshnessBuckets(totalEntries, staleCount, recentChanges7d, staleL
   };
 }
 
+/**
+ * Resolve connected assistant count and deduplicated display names from a
+ * `/api/watchtower` payload (MYGIST-40). Prefers the authoritative `clients`
+ * array and falls back gracefully to `connection.total` / `connection.name`.
+ */
+export function resolveWatchtowerAssistants(watchtower) {
+  if (Array.isArray(watchtower?.clients)) {
+    const clients = watchtower.clients;
+    const seen = new Set();
+    const assistantNames = [];
+    for (const c of clients) {
+      const raw = String(c?.name || c?.label || c?.client_name || "").trim();
+      if (!raw) continue;
+      const key = raw.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      assistantNames.push(raw);
+    }
+    return {
+      clients,
+      assistantCount: clients.length,
+      assistantNames,
+    };
+  }
+
+  const connectionTotal = Number(watchtower?.connection?.total ?? 0);
+  if (connectionTotal > 0) {
+    const name = String(watchtower?.connection?.name || "").trim();
+    const assistantNames = name ? [name] : [];
+    return {
+      clients: assistantNames.map((n) => ({ name: n })),
+      assistantCount: connectionTotal,
+      assistantNames,
+    };
+  }
+
+  const legacyName = String(watchtower?.assistant?.name || "").trim();
+  if (legacyName) {
+    return {
+      clients: [{ name: legacyName }],
+      assistantCount: 1,
+      assistantNames: [legacyName],
+    };
+  }
+
+  return { clients: [], assistantCount: 0, assistantNames: [] };
+}
+
 function buildRecentChanges({ historyBatches = [], curatorRuns = [], digest, sectionTitles = {} }) {
   const items = [];
 
@@ -181,13 +229,13 @@ function buildRecentChanges({ historyBatches = [], curatorRuns = [], digest, sec
 
   const latestRun = curatorRuns[0] || digest?.last_curator_run;
   if (latestRun) {
-    const found = Number(latestRun.found_count ?? 0);
+    const filed = Number(latestRun.filed_count ?? 0);
     const stale = Number(digest?.hygiene?.stale_count ?? 0);
     const dupes = Number(digest?.hygiene?.duplicate_candidates ?? 0);
     const stamp = formatShortDate(latestRun.completed_at || latestRun.created_at);
     const summaryParts = [];
     if (stale > 0) summaryParts.push(`${stale} stale flagged`);
-    else if (found > 0) summaryParts.push(`${found} findings filed`);
+    else if (filed > 0) summaryParts.push(`${filed} ${filed === 1 ? "finding" : "findings"} filed`);
     else summaryParts.push("All checks clean");
     summaryParts.push(`${dupes} duplicates`);
     if (stamp) summaryParts.push(stamp);
@@ -291,15 +339,7 @@ export function computeOverviewMetrics({
   );
 
   // Connected assistants + Zero egress
-  const clients = Array.isArray(watchtower?.clients)
-    ? watchtower.clients
-    : watchtower?.assistant?.name
-      ? [{ name: watchtower.assistant.name }]
-      : [];
-  const assistantNames = clients
-    .map((c) => c?.name || c?.label || c?.client_name)
-    .filter(Boolean);
-  const assistantCount = assistantNames.length;
+  const { assistantCount, assistantNames } = resolveWatchtowerAssistants(watchtower);
   const externalServices = [];
   if (egress?.embeddings && egress.embeddings !== "none") externalServices.push(egress.embeddings);
   if (egress?.routing_fill && egress.routing_fill !== "none") externalServices.push(egress.routing_fill);

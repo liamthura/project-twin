@@ -264,6 +264,135 @@ describe("OverviewPage", () => {
     await waitFor(() => expect(curatorBtn).toHaveAttribute("data-state", "done"));
   });
 
+  it("MYGIST-39: shows 'All clean' when all findings were dismissed, '3 in Review' when already open, and '2 filed' when newly filed", async () => {
+    const user = userEvent.setup();
+
+    // Case 1: all 11 dismissed -> All clean (never "11 found")
+    setupPopulatedMocks();
+    runCurator.mockResolvedValue({
+      filed: 0,
+      found: 0,
+      already_open: 0,
+      dismissed: 11,
+      suppressed: 11,
+    });
+    const { unmount } = render(
+      <OverviewPage
+        packs={packsFixture.filter((p) => p.enabled)}
+        proposalCounts={{ entity: 0, note: 0, quarantined: 0, total: 0 }}
+        onNavigate={vi.fn()}
+      />,
+    );
+    const btn1 = screen.getByRole("button", { name: /Run Curator/i });
+    await user.click(btn1);
+    await waitFor(() => expect(btn1).toHaveAttribute("data-state", "done"));
+    expect(btn1).toHaveTextContent("All clean");
+    expect(btn1).not.toHaveTextContent("11 found");
+    unmount();
+
+    // Case 2: 0 new filed, 3 already open -> "3 in Review"
+    setupPopulatedMocks();
+    runCurator.mockResolvedValue({
+      filed: 0,
+      found: 3,
+      already_open: 3,
+      dismissed: 8,
+      suppressed: 11,
+    });
+    const r2 = render(
+      <OverviewPage
+        packs={packsFixture.filter((p) => p.enabled)}
+        proposalCounts={{ entity: 0, note: 3, quarantined: 0, total: 3 }}
+        onNavigate={vi.fn()}
+      />,
+    );
+    const btn2 = screen.getByRole("button", { name: /Run Curator/i });
+    await user.click(btn2);
+    await waitFor(() => expect(btn2).toHaveAttribute("data-state", "done"));
+    expect(btn2).toHaveTextContent("3 in Review");
+    r2.unmount();
+
+    // Case 3: 2 newly filed -> "2 filed"
+    setupPopulatedMocks();
+    runCurator.mockResolvedValue({
+      filed: 2,
+      found: 5,
+      already_open: 3,
+      dismissed: 0,
+      suppressed: 3,
+    });
+    render(
+      <OverviewPage
+        packs={packsFixture.filter((p) => p.enabled)}
+        proposalCounts={{ entity: 0, note: 5, quarantined: 0, total: 5 }}
+        onNavigate={vi.fn()}
+      />,
+    );
+    const btn3 = screen.getByRole("button", { name: /Run Curator/i });
+    await user.click(btn3);
+    await waitFor(() => expect(btn3).toHaveAttribute("data-state", "done"));
+    expect(btn3).toHaveTextContent("2 filed");
+  });
+
+  it("MYGIST-40: renders real watchtower.clients count, deduplicated client names, and syncs assistantCount via onDataLoaded", async () => {
+    setupPopulatedMocks();
+    const onDataLoaded = vi.fn();
+    getWatchtower.mockResolvedValue({
+      clients: [
+        { id: "g1", client_id: "c1", name: "Gemini", kind: "oauth", status: "active" },
+        { id: "g2", client_id: "c2", name: "Gemini", kind: "oauth", status: "idle" },
+        { id: "t1", client_id: "t1", name: "Claude Code", kind: "token", status: "active" },
+      ],
+      connection: { state: "connected", name: "Gemini", kind: "grant", total: 3 },
+      grant_status: { c1: { has_active_token: true, last_token_at: "2026-12-28T10:00:00Z" } },
+      assistant: { called: true, read: true, suggested: false, last_seen: "2026-12-28T10:00:00Z" },
+    });
+
+    render(
+      <OverviewPage
+        packs={packsFixture.filter((p) => p.enabled)}
+        proposalCounts={{ entity: 2, note: 1, quarantined: 2, total: 3 }}
+        onNavigate={vi.fn()}
+        onDataLoaded={onDataLoaded}
+      />,
+    );
+
+    const strip = await screen.findByLabelText("Persona provenance and trust summary");
+    await waitFor(() => expect(strip).toHaveTextContent("3 Assistants"));
+    expect(strip).toHaveTextContent("Gemini, Claude Code · Local storage only");
+    expect(strip).not.toHaveTextContent("Gemini, Gemini");
+    expect(onDataLoaded).toHaveBeenCalledWith(
+      expect.objectContaining({ assistantCount: 3 }),
+    );
+  });
+
+  it("MYGIST-40: renders +N overflow when more than 3 distinct client names are connected", async () => {
+    setupPopulatedMocks();
+    getWatchtower.mockResolvedValue({
+      clients: [
+        { id: "g1", name: "Gemini", kind: "oauth", status: "active" },
+        { id: "g2", name: "Claude Code", kind: "oauth", status: "active" },
+        { id: "g3", name: "Cursor", kind: "oauth", status: "idle" },
+        { id: "t1", name: "Codex", kind: "token", status: "active" },
+        { id: "t2", name: "Windsurf", kind: "token", status: "unused" },
+      ],
+      connection: { state: "connected", name: "Gemini", kind: "grant", total: 5 },
+      assistant: { called: true, read: true },
+    });
+
+    render(
+      <OverviewPage
+        packs={packsFixture.filter((p) => p.enabled)}
+        proposalCounts={{ entity: 2, note: 1, quarantined: 2, total: 3 }}
+        onNavigate={vi.fn()}
+      />,
+    );
+
+    const strip = await screen.findByLabelText("Persona provenance and trust summary");
+    await waitFor(() => expect(strip).toHaveTextContent("5 Assistants"));
+    expect(strip).toHaveTextContent("Gemini, Claude Code, Cursor +2 · Local storage only");
+  });
+
   it("auto-renders the empty-account launchpad without any Active/Waiting toggle", async () => {
     getHealthDigest.mockResolvedValue({
       tokens: {
