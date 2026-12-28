@@ -74,9 +74,11 @@ def report(user_id, since=None):
     mean the one being connected now, not one that called last week."""
     rows = mcp_activity.usage(user_id)
     tokens = sorted(db.list_tokens(user_id), key=lambda t: t["created_at"], reverse=True)
+    grants = db.list_grants(user_id)
     return {
         "activity": rows,
-        "connection": connection(db.list_grants(user_id), tokens, rows),
+        "connection": connection(grants, tokens, rows),
+        "grant_status": db.list_grant_status(user_id),
         "assistant": summary(after(rows, since)),
         "pending": proposals_store.pending_counts(),
     }

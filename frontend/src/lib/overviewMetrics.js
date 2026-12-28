@@ -305,15 +305,43 @@ export function computeOverviewMetrics({
   if (egress?.routing_fill && egress.routing_fill !== "none") externalServices.push(egress.routing_fill);
   const isZeroEgress = externalServices.length === 0;
 
-  // Provenance breakdown
-  const assistantApproved = historyBatches.reduce(
-    (sum, b) => sum + Number(b.entity_count ?? b.count ?? 0),
-    0,
-  );
-  const boundedAssistant = Math.min(totalEntries, assistantApproved);
-  const userAuthored = Math.max(0, totalEntries - boundedAssistant);
+  // Provenance breakdown: ground truth from digest.provenance only. Never
+  // infer from historyBatches (normal review approvals carry batch_id = null).
+  const rawProv = digest?.provenance;
+  const hasProvenance = Boolean(rawProv && typeof rawProv === "object");
+  const provenanceTotal = hasProvenance
+    ? Number(rawProv.total_entities ?? 0)
+    : 0;
+  const userAuthored = hasProvenance ? Number(rawProv.user_authored ?? 0) : 0;
+  const assistantApproved = hasProvenance
+    ? Number(rawProv.assistant_approved ?? 0)
+    : 0;
+  const imported = hasProvenance ? Number(rawProv.imported ?? 0) : 0;
+  const curatorApproved = hasProvenance
+    ? Number(rawProv.curator_approved ?? 0)
+    : 0;
+  const agentDirect = hasProvenance ? Number(rawProv.agent_direct ?? 0) : 0;
+  const assistantApprovalsTotal = hasProvenance
+    ? Number(rawProv.assistant_approvals_total ?? 0)
+    : 0;
+  const humanVerifiedEntities = hasProvenance
+    ? Number(rawProv.human_verified_entities ?? 0)
+    : 0;
+  const unverifiedDirectWrites = hasProvenance
+    ? Number(rawProv.unverified_direct_writes ?? 0)
+    : 0;
   const youAuthoredPct =
-    totalEntries > 0 ? Math.round((userAuthored / totalEntries) * 100) : 100;
+    provenanceTotal > 0
+      ? Math.round((userAuthored / provenanceTotal) * 100)
+      : hasProvenance
+        ? 100
+        : 0;
+  const humanVerifiedPct =
+    provenanceTotal > 0
+      ? Math.round((humanVerifiedEntities / provenanceTotal) * 100)
+      : hasProvenance
+        ? 100
+        : 0;
 
   const isEmptyAccount =
     totalEntries === 0 && readyCount === 0 && quarantinedCount === 0 && assistantCount === 0;
@@ -346,9 +374,18 @@ export function computeOverviewMetrics({
       ),
     },
     provenance: {
+      hasProvenance,
+      totalEntities: provenanceTotal,
       youAuthoredPct,
+      humanVerifiedPct,
       userAuthored,
-      assistantApproved: boundedAssistant,
+      assistantApproved,
+      imported,
+      curatorApproved,
+      agentDirect,
+      assistantApprovalsTotal,
+      humanVerifiedEntities,
+      unverifiedDirectWrites,
       assistantCount,
       assistantNames,
       isZeroEgress,

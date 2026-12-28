@@ -56,6 +56,7 @@ import auth_preflight
 import auth_proxy
 import context_receipts
 import curator
+import curator_promote
 import db
 import embeddings
 import feedback_store
@@ -1894,6 +1895,11 @@ class ResolveRequest(BaseModel):
     data: Optional[Dict[str, Any]] = None
     entity: Optional[str] = None
     acknowledge_flags: bool = False
+    # Curator findings (MYGIST-33): apply a reviewed preview action instead of
+    # creating a new note-derived entity.
+    mode: Optional[str] = None
+    entity_id: Optional[str] = None
+    secondary_entity_id: Optional[str] = None
 
 
 def _can_release_quarantine(request: Request) -> bool:
@@ -2373,6 +2379,25 @@ async def reject_proposal(proposal_id: str):
     return {"status": "rejected", "section": None}
 
 
+@app.get("/api/proposals/{proposal_id}/curator-preview")
+async def curator_preview(
+    proposal_id: str,
+    primary_entity_id: Optional[str] = None,
+):
+    """Read-only, zero-egress editable preview for a Curator finding."""
+    proposal = _load_resolvable(proposal_id)
+    if proposal.get("origin") != "curator":
+        raise HTTPException(
+            status_code=400, detail="only curator findings have a curator preview"
+        )
+    try:
+        return curator_promote.build_preview(
+            proposal, primary_entity_id=primary_entity_id
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 @app.post("/api/proposals/{proposal_id}/promote")
 async def promote_proposal(
     proposal_id: str,
@@ -2385,17 +2410,51 @@ async def promote_proposal(
     what the note became, and the row keeps the evidence and the client that
     proposed it. The agent-observation tag is applied on top wherever the
     target entity declares a `tags` field, which today is four of them.
+    Curator findings use the structured preview actions and never take the
+    generic add path.
     """
     proposal = _load_resolvable(proposal_id)
     if proposal["kind"] != "note":
         raise HTTPException(status_code=400, detail="only notes are promoted")
+    origin = proposal.get("origin") or "agent_proposed"
+    if origin == "curator":
+        if not body.mode:
+            raise HTTPException(
+                status_code=400,
+                detail="curator findings must be promoted via curator preview actions",
+            )
+        try:
+            return curator_promote.apply_promotion(
+                proposal,
+                body,
+                allow_quarantine_release=_can_release_quarantine(request),
+            )
+        except integrity_guard.SecretDetectedError as exc:
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "error": "secret_must_be_removed",
+                    "flags": exc.flags_as_dicts(),
+                },
+            )
+        except integrity_guard.QuarantineRequiresSessionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+        except integrity_guard.QuarantineRequiresAckError as exc:
+            return JSONResponse(
+                status_code=409,
+                content={
+                    "error": "quarantine_requires_acknowledgement",
+                    "flags": exc.flags_as_dicts(),
+                },
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
     if not body.entity or not body.data:
         raise HTTPException(status_code=400, detail="entity and data are required")
 
     entity = body.entity.lower()
     data = dict(body.data)
     was_quarantined = proposal["status"] == "quarantined"
-    origin = proposal.get("origin") or "agent_proposed"
 
     scan = integrity_guard.scan_payload(
         data=data, entity=entity, origin=origin

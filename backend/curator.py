@@ -236,7 +236,19 @@ def _add_finding(
     subkind: Optional[str] = None,
     confidence: Optional[float] = None,
     rationale: Optional[str] = None,
+    list_key: Optional[str] = None,
+    field_name: Optional[str] = None,
+    target_link_id: Optional[str] = None,
 ) -> None:
+    meta = {
+        "curator_check": check,
+        "subkind": subkind,
+        "section": section_hint,
+        "list_key": list_key,
+        "entity_ids": list(entity_ids),
+        "field_name": field_name,
+        "target_link_id": target_link_id,
+    }
     findings.append(
         {
             "check": check,
@@ -248,6 +260,7 @@ def _add_finding(
             "subkind": subkind,
             "confidence": confidence,
             "rationale": rationale,
+            "meta": meta,
         }
     )
 
@@ -294,6 +307,7 @@ def check_passed_target_dates(
                 ),
                 titles=[title],
                 entity_ids=[eid] if eid else [],
+                list_key="goals",
             )
 
 
@@ -327,6 +341,7 @@ def check_gone_quiet(
         if age_days is not None and age_days > windows[r["file_type"]]:
             title = str(r["title"] or r["entity_id"])
             eid = str(r["entity_id"])
+            location = search_index.entity_location(eid)
             _add_finding(
                 findings,
                 check="gone_quiet",
@@ -342,6 +357,7 @@ def check_gone_quiet(
                 ),
                 titles=[title],
                 entity_ids=[eid],
+                list_key=location[1] if location else None,
             )
 
 
@@ -540,6 +556,7 @@ def _match_duplicate_pair(a: dict, b: dict, dist: Optional[float]) -> Optional[d
                 f"Curator (duplicates · exact match): two entries in "
                 f"{file_type} share the same normalized name."
             ),
+            list_key=list_key,
         )
         return bucket[0]
 
@@ -566,6 +583,7 @@ def _match_duplicate_pair(a: dict, b: dict, dist: Optional[float]) -> Optional[d
                 f"Curator (duplicates · name match): closely matching names in "
                 f"{file_type}."
             ),
+            list_key=list_key,
         )
         return bucket[0]
 
@@ -597,6 +615,7 @@ def _match_duplicate_pair(a: dict, b: dict, dist: Optional[float]) -> Optional[d
             f"Curator (duplicates · similar content): high content overlap in "
             f"{file_type}."
         ),
+        list_key=list_key,
     )
     return bucket[0]
 
@@ -675,7 +694,7 @@ def check_dangling_links(
     enabled_sections: Optional[set[str]] = None,
 ) -> None:
     """Stored `related` IDs whose target no longer exists in persona_search."""
-    links: list[tuple[str, str, str, str]] = []
+    links: list[tuple[str, str, str, str, str]] = []
     for file_type, spec in sections.SECTION_REGISTRY.items():
         if enabled_sections is not None and file_type not in enabled_sections:
             continue
@@ -695,11 +714,21 @@ def check_dangling_links(
                 for link in item.get("related") or []:
                     target = link.get("id") if isinstance(link, dict) else link
                     if target:
-                        links.append((str(item["id"]), str(holder_title), str(target), file_type))
+                        links.append(
+                            (
+                                str(item["id"]),
+                                str(holder_title),
+                                str(target),
+                                file_type,
+                                list_key,
+                            )
+                        )
     if not links:
         return
-    resolved = search_index.resolve_titles(user_id, [t for _h, _ht, t, _f in links])
-    for holder_id, holder_title, target, file_type in links:
+    resolved = search_index.resolve_titles(
+        user_id, [t for _h, _ht, t, _f, _lk in links]
+    )
+    for holder_id, holder_title, target, file_type, list_key in links:
         if target not in resolved:
             _add_finding(
                 findings,
@@ -715,6 +744,8 @@ def check_dangling_links(
                 ),
                 titles=[holder_title],
                 entity_ids=[holder_id],
+                list_key=list_key,
+                target_link_id=target,
             )
 
 
@@ -761,6 +792,8 @@ def check_field_hygiene(
                         titles=[eid],
                         entity_ids=[eid],
                         subkind="blank_title",
+                        list_key=list_key,
+                        field_name=missing_field_label,
                     )
 
                 entry_title = search_index.flatten_entity(item)[0] or eid
@@ -783,6 +816,8 @@ def check_field_hygiene(
                             titles=[str(entry_title)],
                             entity_ids=[eid],
                             subkind="overlong_field",
+                            list_key=list_key,
+                            field_name=field_name,
                         )
 
 
@@ -893,6 +928,7 @@ def run_for_user(
                 note=finding["text"],
                 section_hint=finding["section_hint"],
                 confidence=finding.get("confidence"),
+                data=finding.get("meta"),
             )
             res = outcome["result"]
             if res == "stored":
@@ -1044,6 +1080,137 @@ def _tokens_for_payload(payload: object) -> tuple[int, int]:
     return chars, math.ceil(chars / 4)
 
 
+def _compute_provenance_summary(user_id: str, persona: dict, enabled: set) -> dict:
+    """Truthful authorship partition over live entities in enabled sections.
+
+    Buckets are mutually exclusive and sum to `total_entities`. Historical
+    approved/promoted proposals fill gaps where `persona_provenance` is absent
+    or only carries `kept_at` (pre-provenance review approvals).
+    """
+    uid = str(user_id)
+    live_ids: list[str] = []
+    for section_key in sections.PACK_META:
+        if section_key not in enabled:
+            continue
+        blob = persona.get(section_key) or {}
+        live_ids.extend(
+            str(eid) for eid in persona_store._entities(section_key, blob)
+        )
+    live_ids = sorted(set(live_ids))
+
+    with db.get_pool().connection() as conn:
+        if live_ids:
+            prov_rows = conn.execute(
+                "select entity_id, added_via, changed_via, proposal_id, origin"
+                "  from persona_provenance"
+                " where user_id = %s and entity_id = any(%s)",
+                (uid, live_ids),
+            ).fetchall()
+            link_rows = conn.execute(
+                "select promoted_to,"
+                "       (array_agg(origin order by resolved_at desc nulls last,"
+                "                  created_at desc, id desc))[1] as origin,"
+                "       bool_or(origin = 'agent_proposed') as has_agent_proposed"
+                "  from persona_proposals"
+                " where user_id = %s"
+                "   and status in ('approved', 'promoted')"
+                "   and promoted_to = any(%s)"
+                " group by promoted_to",
+                (uid, live_ids),
+            ).fetchall()
+        else:
+            prov_rows = []
+            link_rows = []
+        total_row = conn.execute(
+            "select count(*) as n from persona_proposals"
+            " where user_id = %s"
+            "   and status in ('approved', 'promoted')"
+            "   and origin = 'agent_proposed'",
+            (uid,),
+        ).fetchone()
+
+    prov_map = {str(r["entity_id"]): r for r in prov_rows}
+    links = {
+        str(r["promoted_to"]): r["origin"]
+        for r in link_rows
+        if r["promoted_to"] is not None
+    }
+    agent_linked_ids = {
+        str(r["promoted_to"])
+        for r in link_rows
+        if r["promoted_to"] is not None and r["has_agent_proposed"]
+    }
+
+    buckets = {
+        "user_authored": 0,
+        "assistant_approved": 0,
+        "imported": 0,
+        "curator_approved": 0,
+        "agent_direct": 0,
+    }
+    assistant_edited_user_entities = 0
+
+    for eid in live_ids:
+        pp = prov_map.get(eid) or {}
+        added_via = pp.get("added_via")
+        changed_via = pp.get("changed_via")
+        origin = pp.get("origin")
+        linked_origin = links.get(eid)
+        review_write = added_via == "review" or (
+            added_via is None and changed_via == "review"
+        )
+        effective_origin = origin or linked_origin
+        if effective_origin is None and review_write:
+            effective_origin = "agent_proposed"
+
+        if added_via == "assistant" or (
+            added_via is None and origin == "agent_direct"
+        ):
+            bucket = "agent_direct"
+        elif origin == "imported" or (
+            added_via == "review" and linked_origin == "imported"
+        ):
+            bucket = "imported"
+        elif origin == "curator" and added_via == "review":
+            bucket = "curator_approved"
+        elif (
+            (added_via == "review" and effective_origin == "agent_proposed")
+            or (
+                added_via is None
+                and changed_via == "review"
+                and effective_origin == "agent_proposed"
+            )
+            or (added_via is None and linked_origin == "agent_proposed")
+        ):
+            bucket = "assistant_approved"
+        else:
+            bucket = "user_authored"
+
+        buckets[bucket] += 1
+        if bucket == "user_authored" and changed_via == "review" and (
+            effective_origin == "agent_proposed"
+            or eid in agent_linked_ids
+        ):
+            assistant_edited_user_entities += 1
+
+    total_entities = len(live_ids)
+    agent_direct = buckets["agent_direct"]
+    return {
+        "total_entities": total_entities,
+        "user_authored": buckets["user_authored"],
+        "assistant_approved": buckets["assistant_approved"],
+        "imported": buckets["imported"],
+        "curator_approved": buckets["curator_approved"],
+        "agent_direct": agent_direct,
+        "assistant_approvals_total": (
+            int(total_row["n"]) if total_row is not None else 0
+        ),
+        "assistant_edited_user_entities": assistant_edited_user_entities,
+        "human_verified_entities": total_entities - agent_direct,
+        "unverified_direct_writes": agent_direct,
+    }
+
+
 def _compute_digest_with_findings(user_id: str) -> tuple[dict, list[dict]]:
     import server
 
@@ -1132,6 +1299,7 @@ def _compute_digest_with_findings(user_id: str) -> tuple[dict, list[dict]]:
         "receipts": mcp_activity.token_totals(uid),
         "hygiene": hygiene,
         "queue": queue,
+        "provenance": _compute_provenance_summary(uid, persona, enabled),
         "recent_changes_7d": int(changes_row["n"]) if changes_row else 0,
         "last_curator_run": last_curator_run,
     }

@@ -442,6 +442,45 @@ def list_grants(user_id: str) -> list[dict]:
         ).fetchall()
 
 
+def list_grant_status(user_id: str) -> dict:
+    """Per-client OAuth token liveness for the user's grants (read-only).
+
+    One indexed query over Better Auth's access/refresh token tables. A grant
+    is active when an unexpired, unrevoked access or refresh token exists;
+    `last_token_at` is the newest createdAt seen for that client.
+    """
+    with get_pool().connection() as conn:
+        rows = conn.execute(
+            'select client_id,'
+            '       greatest(max(created_at), max(refresh_created_at)) as last_token_at,'
+            '       coalesce(bool_or(active), false) as has_active_token'
+            '  from ('
+            '    select "clientId" as client_id, "createdAt" as created_at,'
+            '           null::timestamptz as refresh_created_at,'
+            '           (("expiresAt" is null or "expiresAt" > now())'
+            '            and revoked is null) as active'
+            '      from better_auth."oauthAccessToken"'
+            '     where "userId" = %s'
+            '    union all'
+            '    select "clientId", null, "createdAt",'
+            '           (("expiresAt" is null or "expiresAt" > now())'
+            '            and revoked is null)'
+            '      from better_auth."oauthRefreshToken"'
+            '     where "userId" = %s'
+            '  ) s'
+            ' group by client_id',
+            (str(user_id), str(user_id)),
+        ).fetchall()
+    status: dict = {}
+    for row in rows:
+        last = row["last_token_at"]
+        status[str(row["client_id"])] = {
+            "last_token_at": last.isoformat() if last else None,
+            "has_active_token": bool(row["has_active_token"]),
+        }
+    return status
+
+
 def revoke_token(user_id: str, token_id: str) -> bool:
     """Delete one of the user's tokens. False if it doesn't exist or isn't theirs."""
     try:

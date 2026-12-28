@@ -28,6 +28,7 @@ import ObservationCard from "./ObservationCard";
 import PromoteDialog, {
   defaultTarget, fillKey, missingRequired, promotedData, promotionTargets, startingValues,
 } from "./PromoteDialog";
+import CuratorPromoteDialog from "./CuratorPromoteDialog";
 
 const clip = (text, max = 40) =>
   text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
@@ -125,6 +126,7 @@ export default function ProposalsPanel({
   const [batches, setBatches] = useState([]);
   const [error, setError] = useState(null);
   const [promoting, setPromoting] = useState(null);
+  const [curatorPromoting, setCuratorPromoting] = useState(null);
   const [counts, setCounts] = useState({ entity: 0, note: 0, quarantined: 0, total: 0 });
   const [connection, setConnection] = useState(null);
   const [loaded, setLoaded] = useState(false);
@@ -566,6 +568,10 @@ export default function ProposalsPanel({
     .map((p) => ({ key: p.key, title: p.title || p.key, targets: promotionTargets(p) }));
 
   function openPromote(row, acknowledgeFlags = false) {
+    if (row.origin === "curator") {
+      setCuratorPromoting(row);
+      return;
+    }
     // Default to what the agent suggested, but only if that section can
     // actually hold a note -- otherwise fall back visibly rather than filing
     // somewhere the card never mentioned.
@@ -602,6 +608,50 @@ export default function ProposalsPanel({
       .catch(() => {
         // No suggestions is the dialog as it always was.
       });
+  }
+
+  function onCuratorResolved(result) {
+    const row = curatorPromoting;
+    setCuratorPromoting(null);
+    if (!row) return;
+    const id = row.id;
+    const status = result?.status || "promoted";
+    const section = result?.section || null;
+    const title =
+      status === "rejected"
+        ? "Dismissed finding"
+        : result?.mode === "merge_entities"
+          ? "Merged entries"
+          : result?.mode === "link_entities"
+            ? "Linked entries"
+            : result?.mode === "unlink_entity"
+              ? "Removed broken link"
+              : result?.mode === "keep_entity"
+                ? "Kept entry as is"
+                : result?.mode === "remove_entity"
+                  ? "Removed entry"
+                  : "Applied edit";
+    setRows((current) => current.filter((r) => r.id !== id));
+    setError(null);
+    refreshCounts();
+    if (section) onSectionChanged?.(section);
+    toast({
+      title,
+      variant: "success",
+      ...(section && onViewSection
+        ? {
+            duration: 10000,
+            action: (
+              <ToastAction
+                altText={`View in ${sectionTitles[section] || section}`}
+                onClick={() => onViewSection(section)}
+              >
+                View in {sectionTitles[section] || section}
+              </ToastAction>
+            ),
+          }
+        : {}),
+    });
   }
 
   const targetFor = (section, entity) =>
@@ -788,6 +838,12 @@ export default function ProposalsPanel({
         onChange={setPromoting}
         onCancel={() => setPromoting(null)}
         onConfirm={confirmPromote}
+      />
+      <CuratorPromoteDialog
+        proposal={curatorPromoting}
+        onClose={() => setCuratorPromoting(null)}
+        onResolved={onCuratorResolved}
+        sectionTitles={sectionTitles}
       />
 
       <div className="flex items-center justify-between gap-2">
@@ -992,7 +1048,8 @@ export default function ProposalsPanel({
                 key={row.id}
                 {...common}
                 place={row.section_hint && (sectionTitles[row.section_hint] || humanise(row.section_hint))}
-                canPromote={promotable.length > 0}
+                canPromote={row.origin === "curator" || promotable.length > 0}
+                deferQuarantineToDialog={row.origin === "curator"}
                 onPromote={(ack) => openPromote(row, ack === true)}
                 onDelete={() =>
                   isQuarantinedTab

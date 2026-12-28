@@ -61,6 +61,7 @@ vi.mock("@/lib/api", () => ({
   approveProposal: vi.fn(() => Promise.resolve({ status: "approved", section: "knowledge" })),
   rejectProposal: vi.fn(() => Promise.resolve({ status: "rejected", section: null })),
   promoteProposal: vi.fn(() => Promise.resolve({ status: "promoted", section: "lifestyle" })),
+  getCuratorPreview: vi.fn(() => Promise.resolve({})),
   suggestDestinations: vi.fn(() => Promise.resolve({ enabled: false, suggestions: [], confident: false })),
   fillFields: vi.fn(() => Promise.resolve({ enabled: false, values: {}, confidence: {} })),
   listStale: vi.fn(() => Promise.resolve([])),
@@ -112,6 +113,85 @@ describe("ProposalsPanel and the sections it compares against", () => {
     render(<ProposalsPanel packs={realPacks} onNeedSections={onNeedSections} />);
     await screen.findByRole("button", { name: /^approve /i });
     expect(onNeedSections).toHaveBeenCalledWith(["knowledge"]);
+  });
+});
+
+describe("ProposalsPanel curator findings", () => {
+  it("routes curator observations to CuratorPromoteDialog and keeps standard promotes unchanged", async () => {
+    const user = userEvent.setup();
+    const CURATOR_NOTE = {
+      id: "p-curator",
+      kind: "note",
+      origin: "curator",
+      note: "Curator overlong-field finding",
+      section_hint: "learning_log",
+      rationale: "Curator (field_hygiene): mechanical consistency finding in your persona.",
+      evidence: "field details is 3192 chars",
+      proposed_by: "curator",
+      data: {
+        curator_check: "field_hygiene",
+        subkind: "overlong_field",
+        section: "learning_log",
+        list_key: "entries",
+        entity_ids: ["learn_a1b2c3d4"],
+        field_name: "details",
+      },
+    };
+    api.listProposals.mockImplementation((kind) =>
+      Promise.resolve(kind === "entity" ? [ENTITY] : [CURATOR_NOTE]),
+    );
+    api.getCuratorPreview.mockResolvedValue({
+      proposal_id: "p-curator",
+      check: "field_hygiene",
+      subkind: "overlong_field",
+      promote_mode: "edit_entity",
+      stale_finding: false,
+      stale_reason: null,
+      target: {
+        section: "learning_log",
+        section_title: "Learning log",
+        entity_id: "learn_a1b2c3d4",
+        id: "learn_a1b2c3d4",
+        title: "Homelab server selection",
+      },
+      secondary: null,
+      current_values: { details: "x" },
+      suggested_values: { details: "Trimmed details" },
+      fields: [{ key: "details", label: "Details", type: "longtext", required: true }],
+      diff: [],
+      evidence: {
+        text: "field details is 3192 chars",
+        rationale: "Curator rationale",
+        check_label: "Field hygiene · Overlong field",
+        source_link_section: "learning_log",
+      },
+      can_remove: false,
+      integrity_flags: [],
+      requires_acknowledgement: false,
+    });
+    const onSectionChanged = vi.fn();
+    render(
+      <ProposalsPanel
+        initialTab="note"
+        packs={realPacks}
+        onSectionChanged={onSectionChanged}
+        sectionTitles={{ learning_log: "Learning log" }}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /^promote /i }));
+    await waitFor(() => expect(api.getCuratorPreview).toHaveBeenCalledWith("p-curator"));
+    expect(await screen.findByRole("heading", { name: "Trim entry in Learning log" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Promote to your persona" })).not.toBeInTheDocument();
+
+    api.promoteProposal.mockResolvedValueOnce({
+      status: "promoted",
+      mode: "edit_entity",
+      entity_id: "learn_a1b2c3d4",
+      section: "learning_log",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Apply edit" }));
+    await waitFor(() => expect(api.promoteProposal).toHaveBeenCalled());
+    await waitFor(() => expect(onSectionChanged).toHaveBeenCalledWith("learning_log"));
   });
 });
 
