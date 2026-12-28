@@ -167,8 +167,12 @@ def test_passed_target_dates_check(clean_database, as_user):
     assert res["found"] == 1
     assert res["checks_summary"]["passed_target_dates"] == 1
     (note,) = _notes()
+    expected_date = (date.today() - timedelta(days=12)).isoformat()
     assert "Past active goal" in note["note"]
-    assert "12 days ago" in note["note"]
+    assert expected_date in note["note"]
+    assert "12 days ago" not in note["note"]
+    assert "12 days overdue" in note["evidence"]
+    assert note["data"]["target_date"] == expected_date
 
 
 def test_gone_quiet_respects_read_count_and_kept_at(clean_database, as_user):
@@ -867,14 +871,250 @@ def test_batch_id_origin_tombstone_and_cap(clean_database, as_user):
     assert all(p["batch_id"] == first["run_id"] for p in pending)
     assert all(p["evidence"] and len(p["evidence"]) <= curator.MAX_EVIDENCE_CHARS for p in pending)
 
-    # Reject one finding -> permanently suppressed on subsequent runs.
+    # Reject one finding -> permanently suppressed on subsequent runs, and does
+    # NOT starve the remaining unfiled findings behind the per-run cap.
     proposals_store.resolve(pending[0]["id"], "rejected")
 
     second = curator.run_for_user(uid, cap=3)
-    assert second["found"] == 5
-    assert second["filed"] == 0
+    assert second["found"] == 4
+    assert second["filed"] == 2
+    assert second["already_open"] == 2
+    assert second["dismissed"] == 1
     assert second["suppressed"] == 3
-    assert len(_notes()) == 2
+    assert second["over_cap"] == 0
+    assert len(_notes()) == 4
+
+
+@pytest.mark.nodb
+def test_finding_structural_key_matches_new_and_legacy_rows():
+    new_goal_key = curator._finding_structural_key(
+        {
+            "curator_check": "passed_target_dates",
+            "subkind": None,
+            "entity_ids": ["goal_abc123"],
+            "field_name": None,
+            "target_link_id": None,
+            "target_date": "2026-10-01",
+        }
+    )
+    legacy_goal_key = curator._finding_structural_key(
+        {
+            "curator_check": "passed_target_dates",
+            "subkind": None,
+            "entity_ids": ["goal_abc123"],
+            "field_name": None,
+            "target_link_id": None,
+        },
+        note='Goal "Ship" is still active but its target date (2026-10-01) passed 10 days ago.',
+        evidence='Goal "Ship" (goal_abc123) target_date=2026-10-01, 10 days overdue',
+    )
+    moved_goal_key = curator._finding_structural_key(
+        {
+            "curator_check": "passed_target_dates",
+            "subkind": None,
+            "entity_ids": ["goal_abc123"],
+            "target_date": "2026-11-01",
+        }
+    )
+    assert new_goal_key == legacy_goal_key
+    assert new_goal_key != moved_goal_key
+
+    dup_a = curator._finding_structural_key(
+        {"curator_check": "duplicates", "subkind": "exact", "entity_ids": ["proj_2", "proj_1"]}
+    )
+    dup_b = curator._finding_structural_key(
+        {"curator_check": "duplicates", "subkind": "exact", "entity_ids": ["proj_1", "proj_2"]}
+    )
+    assert dup_a == dup_b
+
+
+def test_rejected_and_promoted_curator_findings_stay_suppressed_across_days(
+    clean_database,
+):
+    uid, auth = _register("curator-tombstones")
+    client = TestClient(main.app)
+    overdue_date = (date.today() - timedelta(days=15)).isoformat()
+
+    tok = db.current_user_id.set(uid)
+    try:
+        server.execute_modify(
+            "add",
+            "goal",
+            {
+                "title": "Overdue Launch",
+                "status": "active",
+                "target_date": overdue_date,
+            },
+        )
+        server.execute_modify(
+            "add",
+            "project",
+            {"name": "Quiet Relic", "description": "Untouched"},
+        )
+        server.execute_modify(
+            "add",
+            "project",
+            {
+                "name": "Verbose Project",
+                "description": "z" * (curator.OVERLONG_FIELD_CHARS + 120),
+            },
+        )
+        projects = {p["name"]: p["id"] for p in persona_store.load("projects")["projects"]}
+        _age_search(projects["Quiet Relic"], 200)
+
+        first = curator.run_for_user(uid)
+        assert first["filed"] == 3
+        assert first["found"] == 3
+        assert first["already_open"] == 0
+        assert first["dismissed"] == 0
+
+        pending = _notes()
+        assert len(pending) == 3
+
+        # Simulate legacy production rows with volatile day/char counts in note
+        # and data=NULL, resolved as rejected / promoted.
+        goal_note = next(p for p in pending if p["data"]["curator_check"] == "passed_target_dates")
+        quiet_note = next(p for p in pending if p["data"]["curator_check"] == "gone_quiet")
+        overlong_note = next(p for p in pending if p["data"]["curator_check"] == "field_hygiene")
+
+        with db.get_pool().connection() as conn:
+            conn.execute(
+                "update persona_proposals"
+                "   set data = null,"
+                "       note = %s,"
+                "       fingerprint = %s"
+                " where id = %s",
+                (
+                    f'Goal "Overdue Launch" is still active but its target date ({overdue_date}) passed 10 days ago. Achieved, dropped, or does it need a new date?',
+                    proposals_store.fingerprint("note", None, None, "legacy-goal-fp"),
+                    goal_note["id"],
+                ),
+            )
+            conn.execute(
+                "update persona_proposals"
+                "   set data = null,"
+                "       note = %s,"
+                "       fingerprint = %s"
+                " where id = %s",
+                (
+                    f'"Quiet Relic" ({projects["Quiet Relic"]}) has not changed in 120 days and has never been read back. Still true, or has it had its day?',
+                    proposals_store.fingerprint("note", None, None, "legacy-quiet-fp"),
+                    quiet_note["id"],
+                ),
+            )
+            conn.execute(
+                "update persona_proposals"
+                "   set data = null,"
+                "       note = %s,"
+                "       fingerprint = %s"
+                " where id = %s",
+                (
+                    f'"Verbose Project" ({projects["Verbose Project"]}) has an overlong "description" field (2,500 chars). Trim or split it to keep context lean?',
+                    proposals_store.fingerprint("note", None, None, "legacy-overlong-fp"),
+                    overlong_note["id"],
+                ),
+            )
+
+        proposals_store.resolve(goal_note["id"], "rejected")
+        proposals_store.resolve(quiet_note["id"], "rejected")
+        proposals_store.resolve(overlong_note["id"], "promoted")
+    finally:
+        db.current_user_id.reset(tok)
+
+    # Re-run via REST endpoint to verify response keys too.
+    r = client.post("/api/curator/run", headers=auth)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["filed"] == 0
+    assert body["found"] == 0
+    assert body["already_open"] == 0
+    assert body["dismissed"] == 3
+    assert body["suppressed"] == 3
+
+    digest = client.get("/api/health-digest", headers=auth).json()
+    assert digest["hygiene"]["passed_goals"] == 0
+    assert digest["hygiene"]["stale_count"] == 0
+    assert digest["hygiene"]["overlong_fields"] == 0
+
+
+def test_curator_cap_skips_tombstoned_and_open_findings(clean_database, as_user):
+    uid = db.current_user_id.get()
+    for i in range(5):
+        server.execute_modify(
+            "add",
+            "goal",
+            {
+                "title": f"Overdue Goal {i}",
+                "status": "active",
+                "target_date": (date.today() - timedelta(days=10 + i)).isoformat(),
+            },
+        )
+
+    first = curator.run_for_user(uid, cap=3)
+    assert first["filed"] == 3
+    assert first["found"] == 5
+    assert first["over_cap"] == 2
+    assert first["already_open"] == 0
+    assert first["dismissed"] == 0
+
+    pending = _notes()
+    assert len(pending) == 3
+    proposals_store.resolve(pending[0]["id"], "rejected")
+
+    second = curator.run_for_user(uid, cap=3)
+    assert second["filed"] == 2
+    assert second["already_open"] == 2
+    assert second["dismissed"] == 1
+    assert second["found"] == 4
+    assert second["over_cap"] == 0
+    assert second["suppressed"] == 3
+    assert len(_notes()) == 4
+
+    third = curator.run_for_user(uid, cap=3)
+    assert third["filed"] == 0
+    assert third["already_open"] == 4
+    assert third["dismissed"] == 1
+    assert third["found"] == 4
+    assert third["over_cap"] == 0
+    assert third["suppressed"] == 5
+
+
+def test_passed_goal_re_eligible_when_target_date_moves_forward(clean_database, as_user):
+    uid = db.current_user_id.get()
+    first_date = (date.today() - timedelta(days=40)).isoformat()
+    second_date = (date.today() - timedelta(days=10)).isoformat()
+
+    server.execute_modify(
+        "add",
+        "goal",
+        {
+            "title": "Ship Milestone",
+            "status": "active",
+            "target_date": first_date,
+        },
+    )
+    first = curator.run_for_user(uid)
+    assert first["filed"] == 1
+    (note,) = _notes()
+    proposals_store.resolve(note["id"], "rejected")
+
+    # Same target date stays dismissed.
+    same = curator.run_for_user(uid)
+    assert same["filed"] == 0
+    assert same["dismissed"] == 1
+    assert same["found"] == 0
+
+    # Pushing target_date forward (even if still past today) creates a fresh finding.
+    goals_blob = persona_store.load("goals")
+    goals_blob["goals"][0]["target_date"] = second_date
+    persona_store.save("goals", goals_blob)
+
+    moved = curator.run_for_user(uid)
+    assert moved["filed"] == 1
+    assert moved["found"] == 1
+    assert moved["dismissed"] == 0
+    assert len(_notes()) == 1
+    assert second_date in _notes()[0]["note"]
 
 
 # ---------------------------------------------------------------------------

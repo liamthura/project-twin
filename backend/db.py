@@ -434,7 +434,8 @@ def list_grants(user_id: str) -> list[dict]:
     are text and users.id is a uuid, hence the cast."""
     with get_pool().connection() as conn:
         return conn.execute(
-            'select k."name" as name, c."scopes" as scopes, c."createdAt" as created_at'
+            'select c."id" as id, c."clientId" as client_id,'
+            ' k."name" as name, c."scopes" as scopes, c."createdAt" as created_at'
             ' from better_auth."oauthConsent" c'
             ' left join better_auth."oauthClient" k on k."clientId" = c."clientId"'
             ' where c."userId" = %s order by c."createdAt" desc',

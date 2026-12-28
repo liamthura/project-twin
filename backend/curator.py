@@ -239,6 +239,7 @@ def _add_finding(
     list_key: Optional[str] = None,
     field_name: Optional[str] = None,
     target_link_id: Optional[str] = None,
+    target_date: Optional[str] = None,
 ) -> None:
     meta = {
         "curator_check": check,
@@ -248,6 +249,7 @@ def _add_finding(
         "entity_ids": list(entity_ids),
         "field_name": field_name,
         "target_link_id": target_link_id,
+        "target_date": target_date,
     }
     findings.append(
         {
@@ -296,8 +298,7 @@ def check_passed_target_dates(
                 findings,
                 check="passed_target_dates",
                 text=(
-                    f'Goal "{title}" is still active but its target '
-                    f"date ({raw}) passed {days_overdue} days ago. "
+                    f'Goal "{title}" is still active past its target date ({raw}). '
                     "Achieved, dropped, or does it need a new date?"
                 ),
                 section_hint="goals",
@@ -308,6 +309,7 @@ def check_passed_target_dates(
                 titles=[title],
                 entity_ids=[eid] if eid else [],
                 list_key="goals",
+                target_date=raw,
             )
 
 
@@ -346,9 +348,8 @@ def check_gone_quiet(
                 findings,
                 check="gone_quiet",
                 text=(
-                    f'"{title}" ({eid}) has not changed in '
-                    f"{age_days} days and has never been read back. Still "
-                    "true, or has it had its day?"
+                    f'"{title}" ({eid}) has gone quiet and has never been read back. '
+                    "Still true, or has it had its day?"
                 ),
                 section_hint=r["file_type"],
                 evidence=(
@@ -806,7 +807,7 @@ def check_field_hygiene(
                             check="field_hygiene",
                             text=(
                                 f'"{entry_title}" ({eid}) has an overlong "{field_name}" '
-                                f"field ({len(val):,} chars). Trim or split it to keep context lean?"
+                                f"field (over {OVERLONG_FIELD_CHARS:,} chars). Trim or split it to keep context lean?"
                             ),
                             section_hint=file_type,
                             evidence=(
@@ -842,6 +843,126 @@ def _summarize_checks(findings: list[dict]) -> dict[str, int]:
     return summary
 
 
+_TARGET_DATE_EVIDENCE_RE = re.compile(r"target_date=(\d{4}-\d{2}-\d{2})")
+_TARGET_DATE_PAREN_RE = re.compile(r"target date\s*\((\d{4}-\d{2}-\d{2})\)", re.IGNORECASE)
+_ISO_DATE_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
+
+
+def _extract_target_date(meta: dict, *, note: str = "", evidence: str = "") -> str:
+    raw = str(meta.get("target_date") or "")[:10]
+    if raw:
+        return raw
+    for pattern, text in (
+        (_TARGET_DATE_EVIDENCE_RE, evidence),
+        (_TARGET_DATE_PAREN_RE, note),
+        (_ISO_DATE_RE, f"{evidence} {note}"),
+    ):
+        match = pattern.search(text or "")
+        if match:
+            return match.group(1)
+    return ""
+
+
+def _finding_structural_key(
+    meta: dict | None,
+    *,
+    note: str = "",
+    evidence: str = "",
+) -> tuple | None:
+    """Stable identity key for a Curator finding independent of volatile phrasing."""
+    if not isinstance(meta, dict):
+        return None
+    check = meta.get("curator_check")
+    entity_ids = [str(eid) for eid in (meta.get("entity_ids") or []) if eid]
+    if not check or not entity_ids:
+        return None
+    subkind = str(meta.get("subkind") or "")
+    field_name = str(meta.get("field_name") or "")
+    target_link_id = str(meta.get("target_link_id") or "")
+    target_date = (
+        _extract_target_date(meta, note=note, evidence=evidence)
+        if check == "passed_target_dates"
+        else str(meta.get("target_date") or "")[:10]
+    )
+    return (
+        str(check),
+        subkind,
+        tuple(sorted(entity_ids)),
+        field_name,
+        target_link_id,
+        target_date,
+    )
+
+
+def _existing_curator_keys(
+    user_id: str,
+) -> tuple[set[str], set[tuple], set[str], set[tuple]]:
+    """Index open vs dismissed Curator proposals by fingerprint and structural key."""
+    import curator_promote
+
+    with db.get_pool().connection() as conn:
+        rows = conn.execute(
+            "select fingerprint, status, data, note, evidence, rationale, section_hint"
+            "  from persona_proposals"
+            " where user_id = %s"
+            "   and origin = 'curator'"
+            "   and status in ('pending', 'quarantined', 'rejected', 'promoted')",
+            (str(user_id),),
+        ).fetchall()
+
+    open_fps: set[str] = set()
+    open_keys: set[tuple] = set()
+    dismissed_fps: set[str] = set()
+    dismissed_keys: set[tuple] = set()
+
+    for row in rows:
+        fp = row.get("fingerprint")
+        meta = curator_promote.extract_finding_meta(row)
+        key = _finding_structural_key(
+            meta,
+            note=row.get("note") or "",
+            evidence=row.get("evidence") or "",
+        )
+        if row["status"] in ("pending", "quarantined"):
+            if fp:
+                open_fps.add(fp)
+            if key is not None:
+                open_keys.add(key)
+        else:
+            if fp:
+                dismissed_fps.add(fp)
+            if key is not None:
+                dismissed_keys.add(key)
+
+    return open_fps, open_keys, dismissed_fps, dismissed_keys
+
+
+def _partition_findings(
+    user_id: str, raw_findings: list[dict]
+) -> tuple[list[dict], list[dict], list[dict]]:
+    """Split raw findings into (new_candidates, already_open, dismissed)."""
+    open_fps, open_keys, dismissed_fps, dismissed_keys = _existing_curator_keys(user_id)
+    new_candidates: list[dict] = []
+    already_open: list[dict] = []
+    dismissed: list[dict] = []
+
+    for finding in raw_findings:
+        fp = proposals_store.fingerprint("note", None, None, finding["text"])
+        key = _finding_structural_key(
+            finding.get("meta"),
+            note=finding.get("text") or "",
+            evidence=finding.get("evidence") or "",
+        )
+        if fp in open_fps or (key is not None and key in open_keys):
+            already_open.append(finding)
+        elif fp in dismissed_fps or (key is not None and key in dismissed_keys):
+            dismissed.append(finding)
+        else:
+            new_candidates.append(finding)
+
+    return new_candidates, already_open, dismissed
+
+
 # ---------------------------------------------------------------------------
 # Run execution & ledger
 # ---------------------------------------------------------------------------
@@ -864,9 +985,13 @@ def run_for_user(
 
     token = db.current_user_id.set(uid)
     try:
-        _persona, _enabled, findings = _collect_findings(uid)
-        checks_summary = _summarize_checks(findings)
-        over_cap = max(0, len(findings) - effective_cap)
+        _persona, _enabled, raw_findings = _collect_findings(uid)
+        new_candidates, already_open, dismissed = _partition_findings(uid, raw_findings)
+        actionable = new_candidates + already_open
+        checks_summary = _summarize_checks(actionable)
+        over_cap = max(0, len(new_candidates) - effective_cap)
+        already_open_count = len(already_open)
+        dismissed_count = len(dismissed)
 
         if dry_run:
             return {
@@ -874,9 +999,11 @@ def run_for_user(
                 "user_id": uid,
                 "trigger": trigger,
                 "mode": "deterministic",
-                "found": len(findings),
+                "found": len(actionable),
                 "filed": 0,
-                "suppressed": 0,
+                "already_open": already_open_count,
+                "dismissed": dismissed_count,
+                "suppressed": already_open_count + dismissed_count,
                 "over_cap": over_cap,
                 "checks_summary": checks_summary,
                 "findings": [
@@ -886,7 +1013,7 @@ def run_for_user(
                         "section_hint": f["section_hint"],
                         "evidence": f["evidence"],
                     }
-                    for f in findings[:effective_cap]
+                    for f in new_candidates[:effective_cap]
                 ],
             }
 
@@ -900,8 +1027,8 @@ def run_for_user(
             run_id = str(row["id"])
 
         filed = 0
-        suppressed = 0
-        for finding in findings[:effective_cap]:
+        extra_suppressed = 0
+        for finding in new_candidates[:effective_cap]:
             rationale = finding.get("rationale") or (
                 f"Curator ({finding['check']}): mechanical consistency finding in your persona."
             )
@@ -944,7 +1071,9 @@ def run_for_user(
                     user_id=uid,
                 )
             else:
-                suppressed += 1
+                extra_suppressed += 1
+
+        suppressed_total = already_open_count + dismissed_count + extra_suppressed
 
         with db.get_pool().connection() as conn:
             conn.execute(
@@ -957,9 +1086,9 @@ def run_for_user(
                 "       completed_at = now()"
                 " where id = %s and user_id = %s",
                 (
-                    len(findings),
+                    len(actionable),
                     filed,
-                    suppressed,
+                    suppressed_total,
                     over_cap,
                     json.dumps(checks_summary),
                     run_id,
@@ -981,7 +1110,7 @@ def run_for_user(
         blob = settings_store.get_settings()
         sweep_entry = {
             "at": date.today().isoformat(),
-            "examined": len(findings),
+            "examined": len(actionable),
             "filed": filed,
         }
         if include_run_id_in_last_sweep:
@@ -994,9 +1123,11 @@ def run_for_user(
             "user_id": uid,
             "trigger": trigger,
             "mode": "deterministic",
-            "found": len(findings),
+            "found": len(actionable),
             "filed": filed,
-            "suppressed": suppressed,
+            "already_open": already_open_count,
+            "dismissed": dismissed_count,
+            "suppressed": suppressed_total,
             "over_cap": over_cap,
             "checks_summary": checks_summary,
         }
@@ -1215,7 +1346,9 @@ def _compute_digest_with_findings(user_id: str) -> tuple[dict, list[dict]]:
     import server
 
     uid = str(user_id)
-    persona, enabled, findings = _collect_findings(uid)
+    persona, enabled, raw_findings = _collect_findings(uid)
+    new_candidates, already_open, _dismissed = _partition_findings(uid, raw_findings)
+    findings = new_candidates + already_open
 
     scope_tokens: dict[str, int] = {}
     for scope_name in ("minimal", "professional", "full"):

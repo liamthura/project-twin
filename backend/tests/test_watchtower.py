@@ -1,4 +1,6 @@
 """What is connected, and what it has done: the rules behind GET /api/watchtower."""
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -85,6 +87,8 @@ def test_list_grants_reads_consents_with_their_client_name(as_user):
                      """ values ('k1', 'cid-1', %s, '["persona:read", "persona:propose"]', now(), now())""",
                      (user_id,))
     [grant] = db.list_grants(user_id)
+    assert grant["id"] == "k1"
+    assert grant["client_id"] == "cid-1"
     assert grant["name"] == "Claude Code"
     assert grant["scopes"] == ["persona:read", "persona:propose"]
 
@@ -208,3 +212,173 @@ def test_the_endpoint_takes_since(clean_database):
     body = client.get("/api/watchtower", headers=auth, params={"since": seen}).json()
     assert body["assistant"]["called"] is False
     assert body["connection"]["state"] == "connected"  # the account is still connected
+
+
+@pytest.mark.nodb
+def test_watchtower_clients_classifies_grants_and_tokens_consistently():
+    now = datetime(2026, 12, 28, 12, 0, 0, tzinfo=timezone.utc)
+    grants = [
+        {
+            "id": "g-unused",
+            "client_id": "cid-unused",
+            "name": "Unused App",
+            "scopes": ["persona:read"],
+            "created_at": now - timedelta(days=5),
+        },
+        {
+            "id": "g-idle",
+            "client_id": "cid-idle",
+            "name": "Idle App",
+            "scopes": ["persona:read"],
+            "created_at": now - timedelta(days=10),
+        },
+        {
+            "id": "g-recent",
+            "client_id": "cid-recent",
+            "name": "Recent App",
+            "scopes": ["persona:read", "persona:propose"],
+            "created_at": now - timedelta(days=4),
+        },
+        {
+            "id": "g-active",
+            "client_id": "cid-active",
+            "name": "Active OAuth",
+            "scopes": ["persona:read", "persona:propose"],
+            "created_at": now - timedelta(days=8),
+        },
+        {
+            "id": "g-nameless",
+            "client_id": None,
+            "name": None,
+            "scopes": ["persona:read"],
+            "created_at": now - timedelta(days=6),
+        },
+    ]
+    grant_status = {
+        "cid-active": {
+            "has_active_token": True,
+            "last_token_at": (now - timedelta(days=2)).isoformat(),
+        },
+        "cid-recent": {
+            "has_active_token": False,
+            "last_token_at": (now - timedelta(hours=3)).isoformat(),
+        },
+        "cid-idle": {
+            "has_active_token": False,
+            "last_token_at": (now - timedelta(days=3)).isoformat(),
+        },
+        # cid-unused intentionally omitted
+    }
+    tokens = [
+        {
+            "id": "t-active",
+            "label": "Active Token",
+            "scopes": ["persona:read", "persona:propose"],
+            "created_at": now - timedelta(days=12),
+            "last_used_at": now - timedelta(hours=1),
+            "expires_at": None,
+        },
+        {
+            "id": "t-idle",
+            "label": "Idle Token",
+            "scopes": ["persona:read"],
+            "created_at": now - timedelta(days=14),
+            "last_used_at": now - timedelta(days=2),
+            "expires_at": now + timedelta(days=10),
+        },
+        {
+            "id": "t-expired",
+            "label": "Expired Token",
+            "scopes": ["persona:read"],
+            "created_at": now - timedelta(days=20),
+            "last_used_at": now - timedelta(minutes=10),
+            "expires_at": now - timedelta(minutes=1),
+        },
+        {
+            "id": "t-unused",
+            "label": "",
+            "scopes": ["persona:read"],
+            "created_at": now - timedelta(days=1),
+            "last_used_at": None,
+            "expires_at": None,
+        },
+    ]
+
+    result = watchtower.clients(grants, tokens, grant_status, now=now)
+    by_id = {c["id"]: c for c in result}
+
+    assert by_id["g-active"]["status"] == "active"
+    assert by_id["g-active"]["kind"] == "oauth"
+    assert by_id["g-active"]["client_id"] == "cid-active"
+    assert by_id["g-recent"]["status"] == "active"
+    assert by_id["g-idle"]["status"] == "idle"
+    assert by_id["g-unused"]["status"] == "unused"
+    assert by_id["g-nameless"]["name"] == "Connected assistant"
+
+    assert by_id["t-active"]["status"] == "active"
+    assert by_id["t-active"]["kind"] == "token"
+    assert by_id["t-idle"]["status"] == "idle"
+    assert by_id["t-expired"]["status"] == "expired"
+    assert by_id["t-unused"]["status"] == "unused"
+    assert by_id["t-unused"]["name"] == "Unnamed token"
+
+    # Deterministic order: active (newest first) -> idle (newest first) -> expired -> unused (newest first)
+    assert [c["id"] for c in result] == [
+        "t-active",    # active, 1h ago
+        "g-recent",    # active, 3h ago
+        "g-active",    # active, 2d ago (active token)
+        "t-idle",      # idle, 2d ago
+        "g-idle",      # idle, 3d ago
+        "t-expired",   # expired
+        "t-unused",    # unused, created 1d ago
+        "g-unused",    # unused, created 5d ago
+        "g-nameless",  # unused, created 6d ago
+    ]
+
+
+def test_watchtower_endpoint_exposes_clients_for_grants_and_tokens(clean_database):
+    client = TestClient(main.app)
+    r = client.post("/api/auth/register", json={"username": "watch-clients"})
+    user_id = r.json()["user_id"]
+    auth = {"Authorization": f"Bearer {r.json()['token']}"}
+    token_id, _tok = db.create_token(
+        user_id,
+        "Cursor CLI",
+        token_scopes=["persona:read", "persona:propose"],
+    )
+    with db.get_pool().connection() as conn:
+        _better_auth_user(conn, user_id)
+        conn.execute(
+            'insert into better_auth."oauthClient" ("id", "clientId", "name", "redirectUris")'
+            " values ('c-claude', 'cid-claude', 'Claude Code', '[]')"
+        )
+        conn.execute(
+            'insert into better_auth."oauthConsent"'
+            ' ("id", "clientId", "userId", "scopes", "createdAt", "updatedAt")'
+            """ values ('k-claude', 'cid-claude', %s, '["persona:read", "persona:propose"]', now(), now())""",
+            (user_id,),
+        )
+        conn.execute(
+            'insert into better_auth."oauthAccessToken"'
+            ' ("id", "token", "clientId", "userId", "scopes", "createdAt", "expiresAt")'
+            " values ('at-claude', 'tok-claude', 'cid-claude', %s, '[]', now(), now() + interval '1 hour')",
+            (user_id,),
+        )
+
+    body = client.get("/api/watchtower", headers=auth).json()
+    assert "clients" in body
+    by_id = {c["id"]: c for c in body["clients"]}
+    assert "k-claude" in by_id
+    assert by_id["k-claude"]["kind"] == "oauth"
+    assert by_id["k-claude"]["client_id"] == "cid-claude"
+    assert by_id["k-claude"]["name"] == "Claude Code"
+    assert by_id["k-claude"]["status"] == "active"
+    assert by_id["k-claude"]["scopes"] == ["persona:read", "persona:propose"]
+    assert by_id["k-claude"]["last_used_at"] is not None
+
+    assert token_id in by_id
+    assert by_id[token_id]["kind"] == "token"
+    assert by_id[token_id]["name"] == "Cursor CLI"
+    assert by_id[token_id]["status"] == "unused"
+    assert by_id[token_id]["scopes"] == ["persona:read", "persona:propose"]
+    assert len(body["clients"]) == body["connection"]["total"]

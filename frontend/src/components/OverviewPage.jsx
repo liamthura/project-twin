@@ -28,7 +28,7 @@ import {
   listStale,
   runCurator,
 } from "@/lib/api.js";
-import { computeOverviewMetrics } from "@/lib/overviewMetrics.js";
+import { computeOverviewMetrics, resolveWatchtowerAssistants } from "@/lib/overviewMetrics.js";
 import { getWatchtower } from "@/lib/watchtower.js";
 
 /**
@@ -97,14 +97,10 @@ export function OverviewPage({
       const sectionCounts = Object.fromEntries(
         (digestRes?.tokens?.by_section || []).map((row) => [row.section, Number(row.entities ?? 0)]),
       );
-      const clients = Array.isArray(watchtowerRes?.clients)
-        ? watchtowerRes.clients
-        : watchtowerRes?.assistant?.name
-          ? [watchtowerRes.assistant]
-          : [];
+      const { assistantCount } = resolveWatchtowerAssistants(watchtowerRes);
       onDataLoaded({
         sectionCounts,
-        assistantCount: clients.length,
+        assistantCount,
         egress: egressRes,
       });
     }
@@ -154,9 +150,9 @@ export function OverviewPage({
   const handleRunCurator = async () => {
     const res = await runCurator();
     const filed = Number(res?.filed_count ?? res?.filed ?? 0);
-    const found = Number(res?.found_count ?? res?.found ?? filed);
+    const alreadyOpen = Number(res?.already_open ?? 0);
     if (filed > 0) setCuratorDoneText(`${filed} filed`);
-    else if (found > 0) setCuratorDoneText(`${found} found`);
+    else if (alreadyOpen > 0) setCuratorDoneText(`${alreadyOpen} in Review`);
     else setCuratorDoneText("All clean");
     await Promise.all([loadOverview(), onRefreshCounts?.()]);
   };
@@ -487,8 +483,14 @@ export function OverviewPage({
               </div>
               <span className="text-xs leading-[1.35] text-[var(--on-inverse-muted)]">
                 {metrics.provenance.assistantNames.length > 0
-                  ? `${metrics.provenance.assistantNames.slice(0, 3).join(", ")} · ${metrics.provenance.egressSummary}`
-                  : `No assistants connected yet · ${metrics.provenance.egressSummary}`}
+                  ? `${metrics.provenance.assistantNames.slice(0, 3).join(", ")}${
+                      metrics.provenance.assistantNames.length > 3
+                        ? ` +${metrics.provenance.assistantNames.length - 3}`
+                        : ""
+                    } · ${metrics.provenance.egressSummary}`
+                  : metrics.provenance.assistantCount > 0
+                    ? `${metrics.provenance.assistantCount} connected · ${metrics.provenance.egressSummary}`
+                    : `No assistants connected yet · ${metrics.provenance.egressSummary}`}
               </span>
             </div>
           </div>
