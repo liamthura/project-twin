@@ -110,7 +110,8 @@ def clients(grants, tokens, grant_status=None, now=None):
 
     for grant in grants or []:
         gid = grant.get("id")
-        client_id = grant.get("client_id") or grant.get("clientId") or gid
+        raw_client_id = grant.get("client_id") or grant.get("clientId")
+        client_id = raw_client_id or gid
         gs = None
         if client_id is not None and str(client_id) in status_map:
             gs = status_map[str(client_id)]
@@ -132,7 +133,7 @@ def clients(grants, tokens, grant_status=None, now=None):
         created_dt = _parse_dt(created_raw)
         sort_dt = last_used_dt or created_dt
         sort_ts = sort_dt.timestamp() if sort_dt is not None else 0.0
-        name = grant.get("name") or client_id or "Connected assistant"
+        name = grant.get("name") or raw_client_id or "Connected assistant"
 
         entries.append(
             (

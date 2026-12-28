@@ -1039,12 +1039,19 @@ def test_rejected_and_promoted_curator_findings_stay_suppressed_across_days(
 
 def test_curator_cap_skips_tombstoned_and_open_findings(clean_database, as_user):
     uid = db.current_user_id.get()
-    for i in range(5):
+    titles = [
+        "Submit tax return",
+        "Service car brakes",
+        "Organize garage shelves",
+        "Renew library card",
+        "Schedule eye exam",
+    ]
+    for i, title in enumerate(titles):
         server.execute_modify(
             "add",
             "goal",
             {
-                "title": f"Overdue Goal {i}",
+                "title": title,
                 "status": "active",
                 "target_date": (date.today() - timedelta(days=10 + i)).isoformat(),
             },
