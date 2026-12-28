@@ -1088,6 +1088,62 @@ async function verifyTheme(browser, theme) {
       mobile: true,
       ignore: [".driver-hint", ".driver-popover"], // driver.js onboarding hint chrome
     });
+    // Scope badge must never collide with the timestamp column; narrow phones
+    // stack the timestamp onto its own row (or keep >=8px horizontal gap).
+    const layoutCollisions = await mPage.evaluate(() => {
+      const bad = [];
+      document.querySelectorAll('[data-slot="assistant-row"]').forEach((row) => {
+        const scopeCol = row.querySelector(".mygist-asst-scope-col");
+        const lastCol = row.querySelector(".mygist-asst-last");
+        if (!scopeCol || !lastCol) return;
+        const badge = scopeCol.querySelector('[data-slot="badge"]') || scopeCol;
+        const s = badge.getBoundingClientRect();
+        const l = lastCol.getBoundingClientRect();
+        if (s.width === 0 || l.width === 0) return;
+        const verticallyOverlapping = Math.min(s.bottom, l.bottom) - Math.max(s.top, l.top) > 1;
+        if (verticallyOverlapping && s.right + 8 > l.left) {
+          bad.push(
+            `${row.getAttribute("data-assistant-uid")}: scope.right=${s.right.toFixed(1)} last.left=${l.left.toFixed(1)}`,
+          );
+        }
+        const rowRect = row.querySelector(".mygist-asst-row-btn").getBoundingClientRect();
+        if (s.right > rowRect.right + 0.5) {
+          bad.push(`${row.getAttribute("data-assistant-uid")}: scope overflows row (${s.right.toFixed(1)} > ${rowRect.right.toFixed(1)})`);
+        }
+      });
+      return bad;
+    });
+    assert(
+      layoutCollisions.length === 0,
+      `[${theme}/mobile-${vw}] assistant row overlap: ${layoutCollisions.slice(0, 4).join("; ")}`,
+    );
+    // Status-filter and layout-view segmented bars must have 0px horizontal overflow.
+    const filterOverflow = await mPage.evaluate(() => {
+      const bad = [];
+      const vwWidth = document.documentElement.clientWidth;
+      for (const selector of [
+        '[aria-label="Filter by connection status"]',
+        '[aria-label="Assistants layout view"]',
+      ]) {
+        const group = document.querySelector(selector);
+        if (!group) continue;
+        const gRect = group.getBoundingClientRect();
+        if (group.scrollWidth > group.clientWidth + 0.5 || gRect.right > vwWidth + 0.5) {
+          bad.push(`${selector}: scroll=${group.scrollWidth}/${group.clientWidth} right=${gRect.right.toFixed(1)}/${vwWidth}`);
+        }
+        group.querySelectorAll("button").forEach((btn) => {
+          const bRect = btn.getBoundingClientRect();
+          if (btn.scrollWidth > btn.clientWidth + 0.5 || bRect.right > gRect.right + 0.5) {
+            bad.push(`${btn.textContent.trim()}: ${btn.scrollWidth} > ${btn.clientWidth}`);
+          }
+        });
+      }
+      return bad;
+    });
+    assert(
+      filterOverflow.length === 0,
+      `[${theme}/mobile-${vw}] status filter label overflow: ${filterOverflow.join("; ")}`,
+    );
     // Core Phase 13 assistants controls meet 44px mobile touch targets.
     for (const buttonName of [/^All/, /^Active/, /^Idle/, /^Unused/, /^Grouped$/, /^Recent$/, /^Scope matrix$/, /^Connect assistant$/]) {
       const btn = mPage.getByRole("button", { name: buttonName }).first();
@@ -1096,12 +1152,20 @@ async function verifyTheme(browser, theme) {
         assert(h >= 43.5, `[${theme}/mobile-${vw}] assistants control "${buttonName}" height ${h} < 44`);
       }
     }
-    if (vw === 390 || theme === "light") {
-      await mPage.screenshot({
-        path: path.join(SHOT_DIR, `07-assistants-mobile-${theme}-${vw}.png`),
-        fullPage: false,
-      });
-    }
+    // Position the status filter bar just below the 60px sticky header so both
+    // the filter bar and the expanded first assistant row are clearly visible.
+    await mPage.evaluate(() => {
+      const filterBar = document.querySelector('[aria-label="Filter by connection status"]');
+      if (filterBar) {
+        const y = filterBar.getBoundingClientRect().top + window.scrollY - 72;
+        window.scrollTo(0, Math.max(0, y));
+      }
+    });
+    await mPage.waitForTimeout(120);
+    await mPage.screenshot({
+      path: path.join(SHOT_DIR, `07-assistants-mobile-${theme}-${vw}.png`),
+      fullPage: false,
+    });
     const mAligned = mPage.locator('[data-slot="aligned-select-trigger"]').first();
     await mAligned.scrollIntoViewIfNeeded();
     await mPage.waitForTimeout(180);

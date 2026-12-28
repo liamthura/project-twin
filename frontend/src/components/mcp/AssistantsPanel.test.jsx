@@ -328,6 +328,11 @@ describe("AssistantsPanel — MYGIST-35 scannable ledger", () => {
     expect(screen.getByRole("region", { name: "Bearer tokens group" })).toBeInTheDocument();
     await user.clear(search);
 
+    const statusFilter = screen.getByRole("group", { name: "Filter by connection status" });
+    // Below 380px the four status buttons become a 2x2 grid so "Unused 22" never clips.
+    expect(statusFilter.className).toContain("grid-cols-2");
+    expect(statusFilter.className).toContain("min-[380px]:grid-cols-4");
+
     await user.click(screen.getByRole("button", { name: /^Unused/ }));
     const ledger = () => container.querySelector('[data-slot="assistants-list"]');
     let rows = ledger().querySelectorAll('[data-slot="assistant-row"]');

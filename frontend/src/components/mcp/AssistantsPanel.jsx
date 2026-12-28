@@ -833,7 +833,7 @@ export function AssistantsPanel({
             </div>
             <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
               <div
-                className="mygist-seg-track grid grid-cols-4 items-center sm:inline-flex"
+                className="mygist-seg-track grid grid-cols-2 items-center min-[380px]:grid-cols-4 sm:inline-flex"
                 role="group"
                 aria-label="Filter by connection status"
               >
@@ -843,7 +843,7 @@ export function AssistantsPanel({
                     type="button"
                     aria-pressed={statusFilter === key}
                     onClick={() => setStatusFilter(key)}
-                    className={`mygist-seg-thumb inline-flex h-[30px] items-center justify-center gap-1 px-2 text-[12px] font-medium leading-[1.3] transition-colors max-md:h-11 max-md:min-h-[44px] max-md:text-sm ${FOCUS_RING}`}
+                    className={`mygist-seg-thumb inline-flex h-[30px] min-w-0 items-center justify-center gap-1 px-2 text-[12px] font-medium leading-[1.3] transition-colors max-md:h-11 max-md:min-h-[44px] max-md:text-sm ${FOCUS_RING}`}
                   >
                     <span>{label}</span>
                     <span className="font-mono text-[11px] tabular-nums max-md:text-xs">
